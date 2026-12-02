@@ -13,9 +13,9 @@ export function openMap(container, onPick, onError) {
   const map = new CityMap({container,center:[103.846,1.33],zoom:10, maxZoom:16, minZoom:8,
     attributionControl:false,dragRotate:false, pitchWithRotate:false, canvasContextAttributes:{antialias:true},
     style:{version:8,sources:{island:{type:'geojson',data:land}},layers:[
-      {id:'sea',type:'background',paint:{'background-color':token('--commerce-surface-subtle')}},
-      {id:'land',type:'fill',source:'island',paint:{'fill-color':token('--commerce-surface')}},
-      {id:'coast',type:'line',source:'island',paint:{'line-color':token('--commerce-control-border'),'line-width':1.5}}
+      {id:'sea',type:'background',paint:{'background-color':token('--kg-accent-soft-bg')}},
+      {id:'land',type:'fill',source:'island',paint:{'fill-color':token('--island-bg')}},
+      {id:'coast',type:'line',source:'island',paint:{'line-color':token('--kg-text-tertiary'),'line-width':1.5}}
     ]}});
   const markers = new Map();
   map.addControl(new NavigationControl({showCompass:false}), 'top-right');

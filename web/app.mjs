@@ -1,4 +1,6 @@
 import snapshot from 'edition-data';
+import {mountDashboard} from './dashboard.mjs';
+import {createDesignIcon} from 'design-icons';
 import {LngLat} from 'map-distance';
 import {board,filterListings,nearbyAlternatives} from '../src/launches.mjs';
 
@@ -16,17 +18,18 @@ const button = (title,cls,action) => {
 const dateLabel = (day, options) => new Intl.DateTimeFormat('en-SG',{...options,timeZone:'UTC'}).format(new Date(day+'T12:00:00Z'));
 const rows=snapshot.listings;
 const edition=snapshot.sample ? 'Sample edition' : 'Local edition';
-$('edition').textContent=edition; $('foot-edition').textContent=edition;
+const updateDashboard=mountDashboard(snapshot, day=>{
+  $('day').value=day;
+  if (!location.hash || location.hash==='#board') render(); else location.hash='board';
+});
+document.querySelector('.skip').addEventListener('click',event=>{
+  event.preventDefault(); $('main').focus();
+});
 $('day').value=snapshot.day; $('day').max=snapshot.day; $('since').max=snapshot.day;
 for (const key of ['area','category']) for (const value of [...new Set(rows.map(r=>r[key]))].sort()) $(key).add(new Option(value,value));
 let selected=null, mapMode=false, mapView=null, loading=null, visible=[], route='board';
 const listingUrl=id=>'#listing/'+encodeURIComponent(id);
 
-function dateCard(day) {
-  $('day-month').textContent=dateLabel(day,{month:'short',year:'numeric'});
-  $('day-number').textContent=day.slice(-2);
-  $('day-week').textContent=dateLabel(day,{weekday:'long'});
-}
 function metadata(row) {
   const meta=el('div',undefined,'listing-meta');
   meta.append(el('span',row.category,'tag'),el('span',row.area)); return meta;
@@ -46,8 +49,6 @@ function pick(id,fromMap=false) {
 }
 async function refreshMap() {
   $('map-panel').hidden=!mapMode;
-  $('list-button').setAttribute('aria-pressed',String(!mapMode));
-  $('map-button').setAttribute('aria-pressed',String(mapMode));
   if (!mapMode) { $('selection').hidden=true; return; }
   $('map-state').textContent='Loading the neighbourhood map…';
   try {
@@ -65,7 +66,9 @@ async function refreshMap() {
 }
 function resultRow(row,i) {
   const card=el('article',undefined,'row'); card.id='card-'+row.id; card.dataset.id=row.id;
-  card.append(el('span',String(i+1).padStart(2,'0'),'position'));
+  const rank=el('span',String(i+1).padStart(2,'0'),'position');
+  rank.setAttribute('aria-label','Position '+(i+1));
+  card.append(rank);
   const info=el('div'); info.append(link(row.name,listingUrl(row.id),'row-title'),el('p',row.summary),metadata(row));
   if (mapMode && row.coords) info.append(button('Locate on map','text-button',()=>{
     pick(row.id); $('map').querySelector('[data-id="'+row.id+'"]')?.focus();
@@ -75,7 +78,7 @@ function resultRow(row,i) {
     if (!notice) { notice=el('p'); notice.setAttribute('role','status'); info.append(notice); }
     notice.textContent=navigator.onLine?'Voting is closed for this edition (intake-unavailable).':'Offline. Your vote was not sent (intake-unavailable).';
   });
-  votes.setAttribute('aria-label','Vote for '+row.name+' · '+row.votes+' votes'); votes.append(el('small','votes'));
+  votes.setAttribute('aria-label','Vote for '+row.name+' · '+row.votes+' votes'); votes.prepend(createDesignIcon('ChevronDown')); votes.append(el('small','votes'));
   card.append(info,votes); return card;
 }
 function areaIndex() {
@@ -85,7 +88,9 @@ function areaIndex() {
   if (!areas.size) box.append(el('p','Approved neighbourhood listings will appear here.','empty'));
   for (const [area,count] of [...areas].sort(([a],[b])=>a.localeCompare(b))) {
     const node=button(area,'area-link',()=>{ $('area').value=area; $('category').value=''; $('since').value=''; location.hash='directory'; render(); });
-    node.append(el('span',String(count))); box.append(node);
+    const total=el('span',String(count),'area-count'); total.setAttribute('aria-label',count+' listings');
+    total.append(createDesignIcon('ChevronDown')); node.dataset.area=area;
+    node.append(total); box.append(node);
   }
 }
 function listing(id) {
@@ -96,7 +101,7 @@ function listing(id) {
   panel.append(metadata(row),el('h2','Launch details'));
   panel.append(el('p','Opened '+dateLabel(row.opened,{dateStyle:'long'})+' · Launched '+dateLabel(row.day,{dateStyle:'long'})+' · '+row.votes+' votes in this snapshot.'));
   if (row.coords) panel.append(button('Locate in the directory','text-button',()=>{
-    $('area').value=row.area; $('category').value=''; $('since').value=''; mapMode=true; selected=row.id; location.hash='directory';
+    $('area').value=row.area; $('category').value=''; $('since').value=''; selected=row.id; location.hash='map';
   }));
   const radius=el('select'); radius.setAttribute('aria-label','Alternative search radius');
   for (const km of [1,5,10,20]) radius.add(new Option(km+' km',String(km)));
@@ -117,42 +122,38 @@ function listing(id) {
 function render() {
   const hash=location.hash.slice(1);
   const isListing=hash.startsWith('listing/');
-  if (hash==='map') mapMode=true;
-  route=['directory','map'].includes(hash) || isListing ? 'directory':'board';
-  if (route==='board') mapMode=false;
-  $('browse-map').hidden=route!=='board'; $('view-controls').hidden=route!=='directory' || isListing;
-  for (const name of ['board','directory']) {
-    const nav=$('nav-'+name); if (route===name) nav.setAttribute('aria-current','page'); else nav.removeAttribute('aria-current');
+  mapMode=hash==='map';
+  route=mapMode || hash==='directory' || isListing ? 'directory':'board';
+  const activeNav=mapMode?'browse-map':'nav-'+route;
+  for (const id of ['nav-board','nav-directory','browse-map']) {
+    if (id===activeNav) $(id).setAttribute('aria-current','page'); else $(id).removeAttribute('aria-current');
   }
   $('workspace').hidden=isListing; $('listing').hidden=!isListing;
-  dateCard(route==='board'?$('day').value||snapshot.day:snapshot.day);
-  if (isListing) { listing(hash.slice(8)); return; }
+  if (isListing) { updateDashboard([],null,true); listing(hash.slice(8)); return; }
   const daily=route==='board';
-  $('heading').textContent=daily?'The launch board':'The local directory';
-  $('intro').textContent=daily?'Discover independent businesses opening across Singapore.':'Browse Singapore’s independent businesses by neighbourhood and category.';
+  $('heading').textContent=daily?'Launch board':mapMode?'Business map':'Business directory';
+  $('intro').textContent=daily?'Independent businesses opening across Singapore, ranked by votes.':mapMode?'Explore mapped businesses and their neighbourhoods.':'Browse independent businesses by neighbourhood and category.';
   $('results-title').textContent=daily?'Daily launches':'Business listings';
   $('date-label').hidden=!daily; $('since-label').hidden=daily;
   const ordered=daily?board(rows,$('day').value || snapshot.day):[...rows].sort((a,b)=>b.day.localeCompare(a.day)||a.name.localeCompare(b.name));
   visible=filterListings(ordered,{category:$('category').value,area:$('area').value,since:daily?'':$('since').value});
   if (!visible.some(r=>r.id===selected)) selected=null;
   $('result-count').textContent=visible.length+' '+(visible.length===1?'listing':'listings');
+  updateDashboard(visible, daily?$('day').value || snapshot.day:null, false);
+  for (const choice of $('overview').querySelectorAll('button')) {
+    if (choice.dataset.area===$('area').value) choice.setAttribute('aria-current','true');
+    else choice.removeAttribute('aria-current');
+  }
   $('results').replaceChildren(...visible.map(resultRow));
   if (!visible.length) $('results').append(el('p',rows.length?'No launches match this date and these filters.':'The first approved launch will appear here.','empty'));
   void refreshMap();
 }
 for (const id of ['day','area','category','since']) $(id).addEventListener('change',render);
-function changeView(map) {
-  mapMode=map;
-  const target=map?'#map':'#directory';
-  if (location.hash!==target) location.hash=target;
-  render();
-}
-$('list-button').onclick=()=>changeView(false); $('map-button').onclick=()=>changeView(true);
 window.addEventListener('hashchange',render);
 const small=matchMedia('(max-width:730px)');
 function positionMap() {
   if(small.matches) $('filters').after($('map-panel'),$('selection'));
-  else document.querySelector('.side').append($('map-panel'),$('selection'));
+  else document.querySelector('.area-panel').before($('map-panel'),$('selection'));
   mapView?.update(visible,selected);
 }
 positionMap(); small.addEventListener('change',positionMap);

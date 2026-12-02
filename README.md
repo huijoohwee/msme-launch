@@ -30,7 +30,7 @@ Votes in the current edition are snapshot counts. Pressing a vote control report
 - `npm run query -- --sample @today` queries the sample day. Use `npm run query -- '#category' Retail` for the live directory or omit arguments for discovery.
 - For an MCP host, register the executable `node` with the absolute path to `scripts/mcp.mjs` as its argument. Append `--sample` for fixtures. Stdio discovery exposes `query_launch_directory`. The WebMCP adapter registers the same read-only tool when a browser host exposes tool registration.
 - `npm run offer:assess -- path/to/private-draft.json` runs the commerce owner's read-only offer setup assessment. Its input is the owner's title/launch draft. Payment, checkout activation and featuring require separate evidence.
-- The map uses the exact FOSS MapLibre version from Graph's pinned manifest, Geo longitude bounds and local Natural Earth geometry distributed by world-atlas. Graph's source licence registry classifies its application code as private. The shared design-system toolbar and the Graph observation pattern serve as interface references. Map data and styles ship locally.
+- The map uses the exact FOSS MapLibre version from Graph's pinned manifest, Geo longitude bounds and local Natural Earth geometry distributed by world-atlas. Graph's source licence registry classifies its application code as private. The board, directory, map and listing screens use the native dashboard layout, header, cards, icons and toolbar from the pinned design system. Graph’s Agent Mission dashboard uses the same layout through its React adapter. Map data and styles ship locally.
 
 ## Verification and release
 

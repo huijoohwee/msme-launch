@@ -9,7 +9,12 @@ const workspace = process.env.MSME_OWNER_ROOT || dirname(dirname(common));
 export const pins = JSON.parse(readFileSync(join(root,'owners.json'),'utf8'));
 const assets = {
   'agentic-base': ['src/projectors.mjs','src/query.mjs','src/schema.mjs','src/errors.mjs','LICENSE'],
-  'agentic-design-system': ['site/toolbar.css','site/vendor/shared-ui-profile.css','site/vendor/typography.css','site/vendor/commerce-theme.css','LICENSE'],
+  'agentic-design-system': [
+    'site/dashboard.mjs','site/toolbar-icons.js','site/icons.json','site/toolbar.css',
+    'site/collection-layout.css','site/floating-panel.css','site/vendor/shared-ui-profile.css',
+    'site/vendor/typography.css','site/vendor/graph-profile.css','site/vendor/base-profile.css',
+    'site/THIRD-PARTY-NOTICES.txt','LICENSE',
+  ],
   'agentic-geo': ['src/core.mjs','LICENSE'],
   'agentic-graph': ['canvas/package.json','config/license-registry.json'],
   'agentic-commerce-os': ['public/local-first/launch.js','public/local-first/drafts.js','public/local-first/record-links.js','LICENSE'],

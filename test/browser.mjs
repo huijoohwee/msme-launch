@@ -37,9 +37,34 @@ try {
     await page.evaluate(async()=>{await navigator.serviceWorker.ready; if(!navigator.serviceWorker.controller) await new Promise(done=>navigator.serviceWorker.addEventListener('controllerchange',done,{once:true}));});
     await mkdir('.cache/checks',{recursive:true});
     await page.screenshot({path:'.cache/checks/board-'+width+'.png',fullPage:true});
-    await page.locator('#day').fill('2026-12-01');
-    assert.equal((await ids()).length,3);
-    await page.locator('#day').fill(snapshot.day);
+    const dashboard=page.getByRole('region',{name:'Dashboard content',exact:true});
+    assert.equal(await dashboard.locator('.agentic-dashboard-header h1').count(),1);
+    if(width===1280) {
+      for(const size of [320,500,731,1000,1233,1280]) {
+        await page.setViewportSize({width:size,height:850});
+        await page.waitForFunction(compact=>Boolean(document.querySelector('#main summary'))===compact,size<=730);
+        assert.ok(await page.evaluate(()=>{
+          const toolbar=document.querySelector('nav');
+          return document.documentElement.scrollWidth<=innerWidth && toolbar.scrollWidth<=toolbar.clientWidth+1;
+        }),'Toolbar or page overflows at '+size+' px');
+      }
+    }
+    const totals=dashboard.getByRole('list',{name:'Current view totals'});
+    const summary=dashboard.locator('summary').filter({hasText:'View totals'});
+    if(width===360) {
+      assert.equal(await totals.isVisible(),false);
+      await summary.click();
+    }
+    assert.deepEqual(await totals.locator('h2').allTextContents(),['3','79','3']);
+    await dashboard.getByRole('button',{name:'View launches for Tuesday, 1 December 2026'}).click();
+    assert.equal(await page.locator('#day').inputValue(),'2026-12-01');
+    assert.deepEqual(await ids(),['paper-harbour','little-mill','roving-repair']);
+    await page.selectOption('#area','Queenstown');
+    await dashboard.getByRole('button',{name:'View launches for Wednesday, 2 December 2026'}).click();
+    assert.deepEqual(await ids(),['second-stitch']);
+    assert.deepEqual(await totals.locator('h2').allTextContents(),['1','18','1']);
+    await page.selectOption('#area','');
+    if(width===360) await summary.click();
     await page.getByRole('link',{name:'Browse the map'}).click();
     await page.locator('.map-pin').first().waitFor({timeout:20000});
     await page.selectOption('#area','Queenstown'); await page.selectOption('#category','Services');
@@ -49,6 +74,7 @@ try {
     assert.deepEqual(await markers.evaluateAll(nodes=>nodes.map(n=>n.dataset.id)),['second-stitch']);
     await page.locator('#card-second-stitch').getByText('Locate on map').click();
     assert.equal(await markers.getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('nav [aria-current=page]').getAttribute('href'),'#map');
     await markers.click();
     assert.equal(await page.locator('#card-second-stitch a').evaluate(n=>n===document.activeElement),true);
     await page.selectOption('#category','Retail');
