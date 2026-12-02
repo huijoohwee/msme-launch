@@ -15,6 +15,7 @@ const assets = {
   ],
   'agentic-design-system': [
     'site/dashboard.mjs','site/toolbar-icons.js','site/icons.json','site/toolbar.css',
+    'site/calendar.mjs','site/calendar.css','site/popover-surface.css',
     'site/collection-layout.css','site/floating-panel.css','site/vendor/shared-ui-profile.css',
     'site/vendor/typography.css','site/vendor/graph-profile.css','site/vendor/base-profile.css',
     'site/THIRD-PARTY-NOTICES.txt','LICENSE',

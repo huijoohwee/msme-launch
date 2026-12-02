@@ -50,7 +50,7 @@ try {
     await page.screenshot({path:'.cache/checks/board-'+width+'.png',fullPage:true});
     const dashboard=page.getByRole('region',{name:'Dashboard content',exact:true});
     assert.equal(await dashboard.locator('.agentic-dashboard-header h1').count(),1);
-    assert.deepEqual(await dashboard.locator('time').allTextContents(),['2026-11-26','2026-12-02']);
+    assert.deepEqual(await dashboard.locator('.edition-calendar time').allTextContents(),['2026-11-26','2026-12-02']);
     const light=await page.locator('html').evaluate(node=>getComputedStyle(node).backgroundColor);
     await page.emulateMedia({colorScheme:'dark'});
     await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark');
@@ -75,8 +75,16 @@ try {
     }
     assert.deepEqual(await totals.locator('h2').allTextContents(),['3','79','3']);
     await dashboard.getByRole('button',{name:'View launches for Tuesday, 1 December 2026'}).click();
-    assert.equal(await page.locator('#day').inputValue(),'2026-12-01');
+    await trigger('Board date, 2026-12-01').waitFor();
     assert.deepEqual(await ids(),['paper-harbour','little-mill','roving-repair']);
+    await trigger('Board date, 2026-12-01').press('Enter');
+    const boardPicker=page.locator('.agentic-calendar-picker[aria-label="Board date navigator"]');
+    await boardPicker.waitFor();
+    assert.equal(await boardPicker.getByRole('button',{name:'2026-12-01',exact:true}).getAttribute('aria-pressed'),'true');
+    await boardPicker.getByRole('button',{name:'2026-12-02',exact:true}).click();
+    await trigger('Board date, 2026-12-02').waitFor();
+    assert.deepEqual(await ids(),agentRows.map(r=>r.id));
+    await dashboard.getByRole('button',{name:'View launches for Tuesday, 1 December 2026'}).click();
     await trigger('Area').press('ArrowDown');
     assert.equal(await menu('Area').getByRole('menuitemradio',{checked:true}).getAttribute('aria-label'),'All areas');
     await page.keyboard.press('q');
@@ -88,7 +96,42 @@ try {
     assert.deepEqual(await totals.locator('h2').allTextContents(),['1','18','1']);
     await choose('Area','All areas');
     if(width===360) await summary.click();
+    await page.getByRole('link',{name:'Directory',exact:true}).click();
+    const sincePicker=page.locator('.agentic-calendar-picker[aria-label="Launched since navigator"]');
+    const sinceTrigger=trigger('Launched since, Any date');
+    if(width===360) await sinceTrigger.tap();
+    else await sinceTrigger.click();
+    await sincePicker.waitFor();
+    // On a narrow viewport the anchored picker stays open while scrolling to its actions.
+    if(width===360) await page.evaluate(()=>window.scrollBy(0,240));
+    await page.waitForFunction(()=>{
+      const node=document.querySelector('.agentic-calendar-picker[aria-label="Launched since navigator"]:popover-open');
+      return node && node.getBoundingClientRect().bottom<=innerHeight;
+    },undefined,{timeout:5000});
+    assert.ok(await sincePicker.evaluate(node=>{
+      const box=node.getBoundingClientRect();
+      return node.matches('.agentic-popover-surface[popover="manual"]:popover-open') &&
+        box.left>=0 && box.top>=0 && box.right<=innerWidth && box.bottom<=innerHeight &&
+        node.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+    }));
+    await page.mouse.click(1,1);
+    assert.equal(await sincePicker.isVisible(),true);
+    assert.equal(await sincePicker.getByRole('button',{name:'2026-12-03',exact:true}).isDisabled(),true);
+    assert.deepEqual(await sincePicker.locator('th').allTextContents(),['Mon','Tue','Wed','Thu','Fri','Sat','Sun']);
+    await page.screenshot({path:'.cache/checks/launch-calendar-'+width+'.png'});
+    const latestDate=sincePicker.getByRole('button',{name:'2026-12-02',exact:true});
+    await page.evaluate(()=>document.addEventListener('click',event=>event.preventDefault(),{capture:true,once:true}));
+    await latestDate.click();
+    assert.equal(await sincePicker.isVisible(),true);
+    assert.equal((await ids()).length,snapshot.listings.length);
+    await latestDate.click();
+    assert.equal(await sincePicker.isVisible(),false);
+    assert.deepEqual((await ids()).sort(),agentRows.map(r=>r.id).sort());
     await page.getByRole('link',{name:'Browse the map'}).click();
+    await trigger('Launched since, 2026-12-02').click();
+    await sincePicker.getByRole('button',{name:'Clear date',exact:true}).click();
+    await sinceTrigger.waitFor();
+    assert.equal((await ids()).length,snapshot.listings.length);
     await page.locator('.map-pin').first().waitFor({timeout:20000});
     assert.equal(await page.locator('#area').isVisible(),false);
     assert.equal(await page.locator('#category').isVisible(),false);
@@ -139,7 +182,17 @@ try {
     await trigger('Theme: Dark').waitFor();
     assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
     assert.equal(await page.locator('#listing time').count(),2);
-    await page.locator('#nav-board').click(); await page.locator('.row').first().waitFor();
+    await page.getByRole('link',{name:'Directory',exact:true}).click();
+    await sinceTrigger.click();
+    await sincePicker.waitFor();
+    await sincePicker.getByRole('button',{name:'Close',exact:true}).press('Escape');
+    await sincePicker.waitFor({state:'hidden'});
+    assert.equal(await sinceTrigger.evaluate(node=>node===document.activeElement),true);
+    await sinceTrigger.press('Enter');
+    await latestDate.click();
+    assert.deepEqual((await ids()).sort(),agentRows.map(r=>r.id).sort());
+    await page.locator('#nav-board').click();
+    await page.getByRole('heading',{name:'Launch board',exact:true}).waitFor();
     assert.deepEqual(await ids(),agentRows.map(r=>r.id));
     await page.getByRole('button',{name:/Vote for Common Loaf/}).click();
     assert.match(await page.locator('#card-common-loaf [role=status]').innerText(),/intake-unavailable/);
@@ -151,7 +204,7 @@ try {
     await menu('Alternative search radius').waitFor({state:'detached'});
     await page.getByRole('heading',{name:'Launch board',exact:true}).waitFor();
     assert.deepEqual(errors,[]); assert.deepEqual(external,[]);
-    console.log(width+'px shared dropdown, board-day, route-parity, list-map-sync, offline permalink and board: passed');
+    console.log(width+'px shared calendar, dropdown, route parity, list-map sync and offline browsing: passed');
     await ctx.close();
   }
 } finally { await browser?.close(); server.closeAllConnections(); await new Promise(done=>server.close(done)); }

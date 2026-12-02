@@ -4,6 +4,7 @@
 @import "graph-profile";
 @import "shared-collection";
 @import "shared-panel";
+@import "shared-calendar";
 
 * { box-sizing:border-box }
 [hidden] { display:none !important }
@@ -37,7 +38,7 @@ button:where(:not(.agentic-form-control, .agentic-toolbar-item)) { font:inherit;
 .panel-heading > svg, .count { color:var(--kg-text-tertiary) }
 .count, .area-count, .position { font-family:var(--agentic-font-mono); font-variant-numeric:tabular-nums; font-size:var(--kg-text-xs) }
 .filters { display:flex; flex-wrap:wrap; gap:8px 12px; padding:0 18px 14px; border-bottom:var(--kg-surface-border) }
-label { display:grid; min-width:0; gap:4px; font-size:var(--kg-text-xs); font-weight:550; color:var(--kg-text-secondary) }
+.filters > label, .radius-field { display:grid; min-width:0; gap:4px; font-size:var(--kg-text-xs); font-weight:550; color:var(--kg-text-secondary) }
 .row { display:grid; grid-template-columns:2rem minmax(0,1fr) auto; align-items:start; gap:10px; padding:16px 18px; scroll-margin-block-start:var(--agentic-toolbar-dock-height) }
 .row + .row { border-top:var(--kg-surface-border) }
 .row[data-selected] { background:var(--kg-table-row-selected-bg) }

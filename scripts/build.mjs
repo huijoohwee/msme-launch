@@ -36,11 +36,12 @@ export async function buildEdition(sample=false) {
       tsconfigRaw:{compilerOptions:{useDefineForClassFields:false}},
       alias:{'map-engine':join(mapRoot,'src/index.ts'),'map-distance':join(mapRoot,'src/geo/lng_lat.ts'),'map-style':join(mapRoot,'dist/maplibre-gl.css'),
         'dashboard-owner':ownerFile('agentic-design-system','site/dashboard.mjs'),
+        'calendar-owner':ownerFile('agentic-design-system','site/calendar.mjs'),
         'dropdown-owner':dropdown,
         'design-icons':ownerFile('agentic-design-system','site/toolbar-icons.js'),
         'gateway-owner':ownerFile('agentic-gateway','resolver.mjs'),
         'longitude-owner':ownerFile('agentic-geo','src/core.mjs'),
-        ...Object.fromEntries(Object.entries({'shared-profile':'vendor/shared-ui-profile','shared-type':'vendor/typography','graph-profile':'vendor/graph-profile','base-profile':'vendor/base-profile','shared-collection':'collection-layout','shared-panel':'floating-panel'})
+        ...Object.fromEntries(Object.entries({'shared-profile':'vendor/shared-ui-profile','shared-type':'vendor/typography','graph-profile':'vendor/graph-profile','base-profile':'vendor/base-profile','shared-collection':'collection-layout','shared-panel':'floating-panel','shared-calendar':'calendar'})
           .map(([key,file])=>[key,ownerFile('agentic-design-system','site/'+file+'.css')]))},
       plugins:[{name:'owner-inputs',setup(ctx){
         // Base's byte-identical icon projection resolves to the registry already used by the toolbar.
