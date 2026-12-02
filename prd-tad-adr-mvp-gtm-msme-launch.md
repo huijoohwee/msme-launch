@@ -107,7 +107,7 @@ All pains are `unvalidated` until ML-H1 observes them.
 | ML-F7 | Could | As a founder I want a traction view for my launch | Given my launch, when I open the dashboard, then I see daily views, votes, reviews and direction requests | **ML-V7** Verify dashboard counts equal the event log for one launch by the `traction-count` check exiting 0 |
 | ML-F8 | Could | As an agent client I want to query launches by `/`, `@` and `#` routes | Given the resolver, when a route is discovered, then it returns the same records as the web board | **ML-V8** Verify route results equal board results for one day by the `route-parity` check exiting 0 |
 
-Check identifiers are planned. None exists yet.
+The original acceptance targets are retained. The repository implementation checkpoint below records the checks that now run locally.
 
 ### Success metrics
 
@@ -409,3 +409,15 @@ Observed in the local workspace on 2026-12-02 from each repository's README or n
 | PRD-TAD-ADR-MVP-GTM | CID | RAO | Updated Date |
 |---|---|---|---|
 | `PRD-TAD-ADR-MSME-LAUNCH-001@0.1.0` | C: new MSMEs lack a shared launch and discovery surface; owners for records, tokens, map, edge and checkout exist · I: one $0 board and directory reusing those owners · D: admit a product lane and ship the concierge board (Phase 1) | R: MSME Launch product owner · A: run the concierge test and build ML-C1 to ML-C3 · O: ML-V1 holds and ML-H1 is measured | 2026-12-02 |
+
+## Repository implementation checkpoint · 2026-12-02
+
+The admitted concierge edition implements the approved-record snapshot, ranked daily board, permanent listing links, filtered list and locally rendered map, offline shell, nearby alternatives and read-only agent routes. Six explicitly fictional records exercise the sample edition. The live dataset remains empty. The planning-stage statements above describe the input baseline.
+
+| Boundary | Current local result | Evidence |
+|---|---|---|
+| Source admission | Private repository and PRD-bound worktree admitted at base `799a84667de5060f3a1dc2eb4b4360caeab0849b` | Native START receipt |
+| Board, directory and offline | Mobile and desktop local browser proof | `npm run check:browser` |
+| Domain and agent parity | Approved-only projection, ordering, filter coverage, MCP stdio round trip | `npm run check` |
+| Moderation and commerce | Manual queue and closed intake. Draft review is available. Live votes and featured receipts remain open | `npm run curate`, `npm run offer:assess` |
+| Demand and delivery | No verified real submissions, revenue, hosted Dev or production candidate | [Product gates and release handoff](docs/handoff.md) |

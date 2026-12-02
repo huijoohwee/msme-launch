@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en-SG">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MSME Launch · Singapore</title>
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body data-agentic-typography>
+<a class="skip" href="#main">Skip to launches</a>
+<header class="app-bar">
+  <a class="brand" href="#board"><span class="brand-mark"><i data-agentic-design-icon="Rocket"></i></span>MSME Launch</a>
+  <div class="agentic-toolbar-dock">
+    <nav class="agentic-toolbar" data-scroll aria-label="Main navigation">
+      <a id="nav-board" class="agentic-toolbar-item" href="#board"><i data-agentic-design-icon="LayoutGrid"></i>Board</a>
+      <a id="nav-directory" class="agentic-toolbar-item" href="#directory"><i data-agentic-design-icon="List"></i>Directory</a>
+      <a id="browse-map" class="agentic-toolbar-item" href="#map" aria-label="Browse the map"><i data-agentic-design-icon="Map"></i>Map</a>
+      <button id="theme" type="button" class="agentic-toolbar-item" data-icon-only aria-label="Theme: System"><i data-agentic-design-icon="Palette"></i></button>
+    </nav>
+  </div>
+</header>
+<main id="main" tabindex="-1">
+  <div id="connection" role="status" hidden></div>
+  <div id="workspace" class="workspace">
+    <section class="feed" aria-labelledby="results-title">
+      <div class="panel-heading"><h2 id="results-title">Daily launches</h2><span class="count" id="result-count" aria-live="polite"></span></div>
+      <div class="filters agentic-form-controls" id="filters">
+        <div id="date-label"></div>
+        <label>Category <select id="category"><option value="">All categories</option></select></label>
+        <label>Area <select id="area"><option value="">All areas</option></select></label>
+        <div id="since-label" hidden></div>
+      </div>
+      <div id="results"></div>
+    </section>
+    <aside class="side">
+      <section id="map-panel" hidden aria-label="Launch locations"><div id="map" tabindex="0" aria-label="Singapore launch map"></div><p id="map-state" role="status"></p></section>
+      <section id="selection" hidden aria-live="polite"></section>
+      <div class="area-panel">
+        <div class="panel-heading"><h2>All neighbourhoods</h2><i data-agentic-design-icon="LocateFixed"></i></div>
+        <div id="overview"></div>
+      </div>
+    </aside>
+  </div>
+  <article id="listing" hidden></article>
+</main>
+<footer><span>MSME Launch</span><a href="./NOTICE.txt">Credits</a></footer>
+</body></html>

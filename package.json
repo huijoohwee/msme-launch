@@ -3,17 +3,34 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.22.0" },
+  "engines": {
+    "node": ">=22.22.0"
+  },
   "scripts": {
     "setup": "agentic-os setup",
     "doctor": "agentic-os doctor",
     "lane": "agentic-os start",
     "land": "agentic-os land",
-    "check": "node --test test/domain.test.mjs",
+    "check": "node --test test/domain.test.mjs && node scripts/build.mjs && node test/agents.mjs",
     "build": "node scripts/build.mjs",
-    "dev": "node scripts/serve.mjs"
+    "dev": "node scripts/serve.mjs --sample",
+    "preview": "node scripts/serve.mjs",
+    "check:browser": "node test/browser.mjs",
+    "curate": "node scripts/curate.mjs",
+    "successor": "agentic-os successor",
+    "release:common": "agentic-os release-common",
+    "sync:canonical": "agentic-os canonical-sync",
+    "query": "node scripts/query.mjs",
+    "offer:assess": "node scripts/offer.mjs",
+    "mcp": "node scripts/mcp.mjs"
   },
   "devDependencies": {
-    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/112a3f12e23b28408e57e7d4d68813bcaa2c157e"
+    "@modelcontextprotocol/sdk": "1.32.1",
+    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/3f0529c0a5a9c4cae69974ba3d9c1e5590767f4c",
+    "esbuild": "0.25.12",
+    "maplibre-gl": "6.4.1",
+    "playwright-core": "1.62.1",
+    "topojson-client": "3.1.0",
+    "world-atlas": "2.0.2"
   }
 }
