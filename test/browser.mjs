@@ -121,8 +121,8 @@ try {
     assert.deepEqual(await monthInput.evaluate(node=>{
       const css=getComputedStyle(node);
       const width=css.getPropertyValue('--agentic-control-border-width').trim();
-      return [css.borderTopWidth,css.outlineWidth,css.outlineOffset,css.boxShadow,width];
-    }),['1px','1px','-1px','none','1px']);
+      return [css.borderTopWidth,css.outlineWidth,css.outlineOffset,css.boxShadow,width,css.borderTopColor,css.outlineColor];
+    }),['1px','1px','-1px','none','1px','rgb(59, 130, 246)','rgb(59, 130, 246)']);
     assert.equal(await sincePicker.getByRole('button',{name:'2026-12-03',exact:true}).isDisabled(),true);
     assert.deepEqual(await sincePicker.locator('th').allTextContents(),['Mon','Tue','Wed','Thu','Fri','Sat','Sun']);
     await page.screenshot({path:'.cache/checks/launch-calendar-'+width+'.png'});
