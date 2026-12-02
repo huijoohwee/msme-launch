@@ -1,6 +1,7 @@
 import snapshot from 'edition-data';
 import {mountDashboard} from './dashboard.mjs';
 import {createDesignIcon} from 'design-icons';
+import {enhanceSelect} from 'dropdown-owner';
 import {LngLat} from 'map-distance';
 import {board,filterListings,nearbyAlternatives} from '../src/launches.mjs';
 
@@ -27,6 +28,8 @@ document.querySelector('.skip').addEventListener('click',event=>{
 });
 $('day').value=snapshot.day; $('day').max=snapshot.day; $('since').max=snapshot.day;
 for (const key of ['area','category']) for (const value of [...new Set(rows.map(r=>r[key]))].sort()) $(key).add(new Option(value,value));
+const filterMenus=['area','category'].map(id=>enhanceSelect($(id)));
+let radiusMenu;
 let selected=null, mapMode=false, mapView=null, loading=null, visible=[], route='board';
 const listingUrl=id=>'#listing/'+encodeURIComponent(id);
 
@@ -103,7 +106,9 @@ function listing(id) {
   if (row.coords) panel.append(button('Locate in the directory','text-button',()=>{
     $('area').value=row.area; $('category').value=''; $('since').value=''; selected=row.id; location.hash='map';
   }));
-  const radius=el('select'); radius.setAttribute('aria-label','Alternative search radius');
+  const radius=el('select');
+  const radiusField=el('label','Alternative search radius','radius-field');
+  radiusField.append(radius);
   for (const km of [1,5,10,20]) radius.add(new Option(km+' km',String(km)));
   radius.value='5';
   const alternatives=el('div');
@@ -116,7 +121,9 @@ function listing(id) {
     for (const {r,km} of others) { const item=el('li'); item.append(link(r.name,listingUrl(r.id)),document.createTextNode(' · '+km.toFixed(1)+' km')); list.append(item); }
     alternatives.append(list);
   }
-  panel.append(el('h2','Nearby alternatives'),radius,alternatives); radius.addEventListener('change',related); related();
+  panel.append(el('h2','Nearby alternatives'),radiusField,alternatives);
+  radiusMenu=enhanceSelect(radius);
+  radius.addEventListener('change',related); related();
   if (snapshot.sample) panel.append(el('p','This fictional listing illustrates a concierge launch.'));
 }
 function render() {
@@ -129,6 +136,8 @@ function render() {
     if (id===activeNav) $(id).setAttribute('aria-current','page'); else $(id).removeAttribute('aria-current');
   }
   $('workspace').hidden=isListing; $('listing').hidden=!isListing;
+  for (const menu of filterMenus) menu.refresh();
+  radiusMenu?.destroy(); radiusMenu=undefined;
   if (isListing) { updateDashboard([],null,true); listing(hash.slice(8)); return; }
   const daily=route==='board';
   $('heading').textContent=daily?'Launch board':mapMode?'Business map':'Business directory';

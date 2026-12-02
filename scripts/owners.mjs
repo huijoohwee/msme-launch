@@ -8,7 +8,11 @@ const common = execFileSync('git', ['rev-parse','--path-format=absolute','--git-
 const workspace = process.env.MSME_OWNER_ROOT || dirname(dirname(common));
 export const pins = JSON.parse(readFileSync(join(root,'owners.json'),'utf8'));
 const assets = {
-  'agentic-base': ['src/projectors.mjs','src/query.mjs','src/schema.mjs','src/errors.mjs','LICENSE'],
+  'agentic-base': [
+    'src/projectors.mjs','src/query.mjs','src/schema.mjs','src/errors.mjs',
+    'packages/views-react/src/controls/nativeSelect.ts','packages/views-react/src/controls/dropdownMenu.ts',
+    'packages/views-react/src/controls/icons.json','LICENSE',
+  ],
   'agentic-design-system': [
     'site/dashboard.mjs','site/toolbar-icons.js','site/icons.json','site/toolbar.css',
     'site/collection-layout.css','site/floating-panel.css','site/vendor/shared-ui-profile.css',

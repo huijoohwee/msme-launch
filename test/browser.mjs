@@ -15,7 +15,7 @@ try {
   const agentRows=(await api.invoke('@today')).native;
   assert.equal((await api.invoke('/launch')).native.reason,'concierge-only');
   for(const width of [360,1280]) {
-    const ctx=await browser.newContext({viewport:{width,height:850}});
+    const ctx=await browser.newContext({viewport:{width,height:850},hasTouch:width===360});
     await ctx.addInitScript(()=>Object.defineProperty(document,'modelContext',{configurable:true,value:{
       registerTool(tool){ window.directoryTestTool=tool; }
     }}));
@@ -27,6 +27,15 @@ try {
     assert.ok(response.headers()['content-security-policy']);
     await page.locator('.row').first().waitFor();
     const ids=()=>page.locator('.row').evaluateAll(nodes=>nodes.map(n=>n.dataset.id));
+    const trigger=name=>page.getByRole('button',{name,exact:true});
+    const menu=name=>page.getByRole('menu',{name,exact:true});
+    async function choose(name,label) {
+      if (width===360) await trigger(name).tap();
+      else await trigger(name).click();
+      await menu(name).getByRole('menuitemradio',{name:label,exact:true}).click();
+      assert.equal(await trigger(name).getAttribute('aria-expanded'),'false');
+      assert.equal(await trigger(name).locator('.agentic-menu-label').textContent(),label);
+    }
     assert.deepEqual(await ids(),agentRows.map(r=>r.id));
     assert.equal(await page.locator('#edition').textContent(),'Sample edition');
     await page.waitForFunction(()=>window.directoryTestTool?.name==='query_launch_directory');
@@ -59,15 +68,38 @@ try {
     await dashboard.getByRole('button',{name:'View launches for Tuesday, 1 December 2026'}).click();
     assert.equal(await page.locator('#day').inputValue(),'2026-12-01');
     assert.deepEqual(await ids(),['paper-harbour','little-mill','roving-repair']);
-    await page.selectOption('#area','Queenstown');
+    await trigger('Area').press('ArrowDown');
+    assert.equal(await menu('Area').getByRole('menuitemradio',{checked:true}).getAttribute('aria-label'),'All areas');
+    await page.keyboard.press('q');
+    assert.equal(await menu('Area').getByRole('menuitemradio',{name:'Queenstown'}).evaluate(node=>node===document.activeElement),true);
+    await page.keyboard.press('Enter');
+    assert.equal(await trigger('Area').evaluate(node=>node===document.activeElement),true);
     await dashboard.getByRole('button',{name:'View launches for Wednesday, 2 December 2026'}).click();
     assert.deepEqual(await ids(),['second-stitch']);
     assert.deepEqual(await totals.locator('h2').allTextContents(),['1','18','1']);
-    await page.selectOption('#area','');
+    await choose('Area','All areas');
     if(width===360) await summary.click();
     await page.getByRole('link',{name:'Browse the map'}).click();
     await page.locator('.map-pin').first().waitFor({timeout:20000});
-    await page.selectOption('#area','Queenstown'); await page.selectOption('#category','Services');
+    assert.equal(await page.locator('#area').isVisible(),false);
+    assert.equal(await page.locator('#category').isVisible(),false);
+    await trigger('Area').click();
+    assert.equal(await trigger('Area').locator('svg').count(),1);
+    assert.equal(await menu('Area').getByRole('menuitemradio',{checked:true}).locator('svg').count(),1);
+    assert.ok(await menu('Area').evaluate(node=>{
+      const box=node.getBoundingClientRect();
+      return node.matches('.agentic-menu.agentic-menu-popup') && box.left>=0 && box.top>=0 &&
+        box.right<=innerWidth && box.bottom<=innerHeight;
+    }));
+    const controlHeight=width===360?48:28;
+    assert.equal(await trigger('Area').evaluate(node=>node.offsetHeight),controlHeight);
+    assert.equal(await menu('Area').getByRole('menuitemradio',{checked:true}).evaluate(node=>node.offsetHeight),controlHeight);
+    await page.screenshot({path:'.cache/checks/area-menu-'+width+'.png'});
+    await trigger('Category').click();
+    assert.equal(await menu('Area').count(),0);
+    await page.keyboard.press('Escape');
+    assert.equal(await trigger('Category').evaluate(node=>node===document.activeElement),true);
+    await choose('Area','Queenstown'); await choose('Category','Services');
     const expected=(await api.invoke('#category',{category:'Services'})).native.filter(r=>r.area==='Queenstown');
     assert.deepEqual((await ids()).sort(),expected.map(r=>r.id).sort());
     const markers=page.locator('.map-pin');
@@ -77,9 +109,13 @@ try {
     assert.equal(await page.locator('nav [aria-current=page]').getAttribute('href'),'#map');
     await markers.click();
     assert.equal(await page.locator('#card-second-stitch a').evaluate(n=>n===document.activeElement),true);
-    await page.selectOption('#category','Retail');
+    await choose('Category','Retail');
     assert.equal(await markers.count(),0); assert.equal((await ids()).length,0);
-    await page.selectOption('#area',''); await page.selectOption('#category','');
+    await page.locator('#overview').getByRole('button',{name:/Joo Chiat/}).click();
+    assert.equal(await trigger('Area').locator('.agentic-menu-label').textContent(),'Joo Chiat');
+    assert.equal(await trigger('Category').locator('.agentic-menu-label').textContent(),'All categories');
+    await choose('Area','All areas');
+    await page.getByRole('link',{name:'Browse the map'}).click();
     await page.locator('.map-pin').first().waitFor();
     await page.waitForFunction(()=>document.querySelector('.maplibregl-canvas')?.width>0);
     if ((await page.locator('#map-state').innerText()).includes('unavailable')) throw Error(await page.locator('#map-state').innerText());
@@ -93,10 +129,14 @@ try {
     await page.getByRole('button',{name:/Vote for Common Loaf/}).click();
     assert.match(await page.locator('#card-common-loaf [role=status]').innerText(),/intake-unavailable/);
     await page.locator('#card-common-loaf .row-title').click();
-    await page.getByRole('combobox',{name:'Alternative search radius'}).selectOption('20');
+    await choose('Alternative search radius','20 km');
     assert.equal(await page.locator('#listing li a').textContent(),'Little Mill');
+    await trigger('Alternative search radius').click();
+    await page.locator('#nav-board').click();
+    await menu('Alternative search radius').waitFor({state:'detached'});
+    await page.getByRole('heading',{name:'Launch board',exact:true}).waitFor();
     assert.deepEqual(errors,[]); assert.deepEqual(external,[]);
-    console.log(width+'px board-day, route-parity, list-map-sync, offline permalink and board: passed');
+    console.log(width+'px shared dropdown, board-day, route-parity, list-map-sync, offline permalink and board: passed');
     await ctx.close();
   }
 } finally { await browser?.close(); server.closeAllConnections(); await new Promise(done=>server.close(done)); }

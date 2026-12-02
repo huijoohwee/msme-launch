@@ -10,8 +10,7 @@
 html { color-scheme:light; background:var(--kg-app-bg); color:var(--kg-text-primary) }
 body { min-height:100vh; margin:0 }
 a { color:inherit; text-underline-offset:.2em }
-button, input, select { font:inherit; color:inherit }
-button, select { cursor:pointer }
+button:where(:not(.agentic-form-control)) { font:inherit; color:inherit; cursor:pointer }
 :focus-visible { outline:var(--agentic-control-focus-width) solid var(--kg-focus-ring); outline-offset:var(--agentic-control-focus-offset) }
 .skip { position:fixed; z-index:calc(var(--agentic-toolbar-overlay-layer) + 1); top:8px; left:8px; transform:translateY(-160%); padding:8px; background:var(--kg-surface-bg) }
 .skip:focus { transform:none }
@@ -38,7 +37,6 @@ button, select { cursor:pointer }
 .count, .area-count, .position { font-family:var(--agentic-font-mono); font-variant-numeric:tabular-nums; font-size:var(--kg-text-xs) }
 .filters { display:flex; flex-wrap:wrap; gap:8px 12px; padding:0 18px 14px; border-bottom:var(--kg-surface-border) }
 label { display:grid; min-width:0; gap:4px; font-size:var(--kg-text-xs); font-weight:550; color:var(--kg-text-secondary) }
-select,input { max-width:100%; min-width:0; min-height:var(--agentic-control-height); padding:4px 7px; color:var(--kg-text-primary); border:var(--agentic-control-border); border-radius:var(--agentic-control-radius); background:var(--kg-surface-bg); font-size:var(--kg-text-sm); font-weight:400 }
 .row { display:grid; grid-template-columns:2rem minmax(0,1fr) auto; align-items:start; gap:10px; padding:16px 18px; scroll-margin-block-start:var(--agentic-toolbar-dock-height) }
 .row + .row { border-top:var(--kg-surface-border) }
 .row[data-selected] { background:var(--kg-table-row-selected-bg) }
@@ -67,6 +65,7 @@ select,input { max-width:100%; min-width:0; min-height:var(--agentic-control-hei
 #connection { border-inline-start:3px solid var(--kg-accent); background:var(--kg-surface-bg) }
 #listing { padding:var(--agentic-dashboard-inset); max-width:58rem }
 #listing h2 { margin:22px 0 8px }
+.radius-field { display:inline-grid }
 #listing p, #listing li { line-height:1.55 }
 #listing > .listing-meta { margin-top:14px }
 .text-button { border:0; background:transparent; padding:6px 0; font:inherit; color:var(--agentic-control-selected-foreground); text-decoration:underline; text-underline-offset:3px }

@@ -16,6 +16,10 @@ export const policy="default-src 'self'; script-src 'self'; style-src 'self'; im
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 export async function buildEdition(sample=false) {
   prepareOwners();
+  const dropdown = ownerFile('agentic-base','packages/views-react/src/controls/nativeSelect.ts');
+  const designIcons = ownerFile('agentic-design-system','site/icons.json');
+  const baseIcons = join(dirname(dropdown),'icons.json');
+  if (!(await readFile(baseIcons)).equals(await readFile(designIcons))) throw Error('dropdown-design-icons-pin-mismatch');
   const snapshot=await snapshotFor(sample);
   const identity=routeIdentity();
   const graph=JSON.parse(await readFile(ownerFile('agentic-graph','canvas/package.json')));
@@ -32,12 +36,17 @@ export async function buildEdition(sample=false) {
       tsconfigRaw:{compilerOptions:{useDefineForClassFields:false}},
       alias:{'map-engine':join(mapRoot,'src/index.ts'),'map-distance':join(mapRoot,'src/geo/lng_lat.ts'),'map-style':join(mapRoot,'dist/maplibre-gl.css'),
         'dashboard-owner':ownerFile('agentic-design-system','site/dashboard.mjs'),
+        'dropdown-owner':dropdown,
         'design-icons':ownerFile('agentic-design-system','site/toolbar-icons.js'),
         'gateway-owner':ownerFile('agentic-gateway','resolver.mjs'),
         'longitude-owner':ownerFile('agentic-geo','src/core.mjs'),
         ...Object.fromEntries(Object.entries({'shared-profile':'vendor/shared-ui-profile','shared-type':'vendor/typography','graph-profile':'vendor/graph-profile','base-profile':'vendor/base-profile','shared-collection':'collection-layout','shared-panel':'floating-panel'})
           .map(([key,file])=>[key,ownerFile('agentic-design-system','site/'+file+'.css')]))},
-      plugins:[{name:'snapshot',setup(ctx){
+      plugins:[{name:'owner-inputs',setup(ctx){
+        // Base's byte-identical icon projection resolves to the registry already used by the toolbar.
+        ctx.onResolve({filter:/^\.\/icons\.json$/},args=>{
+          if (args.resolveDir===dirname(dropdown)) return {path:designIcons};
+        });
         ctx.onResolve({filter:/^(edition-data|singapore-land|route-identity)$/},args=>({path:args.path,namespace:'generated'}));
         ctx.onLoad({filter:/.*/,namespace:'generated'},args=>({loader:'json',contents:JSON.stringify(args.path==='edition-data'?snapshot:args.path==='route-identity'?identity:land)}));
       }}]};
