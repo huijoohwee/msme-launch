@@ -116,6 +116,13 @@ try {
     }));
     await page.mouse.click(1,1);
     assert.equal(await sincePicker.isVisible(),true);
+    const monthInput=sincePicker.getByRole('textbox',{name:'Month (YYYY-MM)',exact:true});
+    await monthInput.press('ArrowLeft');
+    assert.deepEqual(await monthInput.evaluate(node=>{
+      const css=getComputedStyle(node);
+      const width=css.getPropertyValue('--agentic-control-border-width').trim();
+      return [css.borderTopWidth,css.outlineWidth,css.outlineOffset,css.boxShadow,width];
+    }),['1px','1px','-1px','none','1px']);
     assert.equal(await sincePicker.getByRole('button',{name:'2026-12-03',exact:true}).isDisabled(),true);
     assert.deepEqual(await sincePicker.locator('th').allTextContents(),['Mon','Tue','Wed','Thu','Fri','Sat','Sun']);
     await page.screenshot({path:'.cache/checks/launch-calendar-'+width+'.png'});
