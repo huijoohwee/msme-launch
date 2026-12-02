@@ -3,10 +3,15 @@ import {readFile,stat} from 'node:fs/promises';
 import {extname,resolve,sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {setContentSecurityPolicy} from 'agentic-os/content-security-policy';
+import {previewRevisionHeaders} from 'agentic-os/dev-release';
+import {root} from './owners.mjs';
 import {buildEdition,policy} from './build.mjs';
 
 export async function serve({sample=false,port=4179,dev=false}={}) {
+  const revisionHeaders=previewRevisionHeaders(root);
   const directory=await buildEdition(sample);
+  if (JSON.stringify(revisionHeaders)!==JSON.stringify(previewRevisionHeaders(root))) throw Error('Dev source changed during build');
+  const reviewInstance=process.env.AGENTIC_OS_REVIEW_INSTANCE;
   const mode=dev?'report-only':'enforce';
   const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.txt':'text/plain'};
   const server=createServer(async(req,res)=>{
@@ -18,7 +23,8 @@ export async function serve({sample=false,port=4179,dev=false}={}) {
       if(!file.startsWith(directory+sep) || !types[extname(file)]) {res.writeHead(404).end();return;}
       const meta=await stat(file);
       if(!meta.isFile()) {res.writeHead(404).end();return;}
-      const headers=new Headers({'Content-Type':types[extname(file)],'X-Content-Type-Options':'nosniff',
+      const headers=new Headers({...revisionHeaders,...(reviewInstance?{'X-Agentic-Review-Instance':reviewInstance}:{}),
+        'Content-Type':types[extname(file)],'X-Content-Type-Options':'nosniff',
         'Cache-Control':name.startsWith('/assets/')?'public, max-age=31536000, immutable':'no-cache'});
       setContentSecurityPolicy(headers,{mode,policy});
       res.writeHead(200,Object.fromEntries(headers));
