@@ -16,7 +16,7 @@ const link = (title,href,cls) => Object.assign(el('a',title,cls),{href});
 const button = (title,cls,action) => {
   const node=el('button',title,cls); node.type='button'; node.addEventListener('click',action); return node;
 };
-const dateLabel = (day, options) => new Intl.DateTimeFormat('en-SG',{...options,timeZone:'UTC'}).format(new Date(day+'T12:00:00Z'));
+const time = day => Object.assign(el('time',day),{dateTime:day});
 const rows=snapshot.listings;
 const edition=snapshot.sample ? 'Sample edition' : 'Local edition';
 const updateDashboard=mountDashboard(snapshot, day=>{
@@ -32,6 +32,37 @@ const filterMenus=['area','category'].map(id=>enhanceSelect($(id)));
 let radiusMenu;
 let selected=null, mapMode=false, mapView=null, loading=null, visible=[], route='board';
 const listingUrl=id=>'#listing/'+encodeURIComponent(id);
+
+function mountTheme() {
+  const key='msme-launch.theme';
+  const options=['system','light','dark'];
+  const names={system:'System',light:'Light',dark:'Dark'};
+  const system=matchMedia('(prefers-color-scheme: dark)');
+  const toggle=$('theme');
+  let mode='system';
+  try {
+    const stored=localStorage.getItem(key);
+    if (options.includes(stored)) mode=stored;
+  } catch {}
+  function apply() {
+    document.documentElement.dataset.theme=mode==='system'?(system.matches?'dark':'light'):mode;
+    toggle.title='Theme: '+names[mode];
+    toggle.setAttribute('aria-label',toggle.title);
+    mapView?.updateTheme();
+  }
+  toggle.addEventListener('click',()=>{
+    mode=options[(options.indexOf(mode)+1)%options.length];
+    try { localStorage.setItem(key,mode); } catch {}
+    apply();
+  });
+  system.addEventListener('change',apply);
+  window.addEventListener('storage',event=>{
+    if (event.key!==key && event.key!==null) return;
+    mode=options.includes(event.newValue)?event.newValue:'system';
+    apply();
+  });
+  apply();
+}
 
 function metadata(row) {
   const meta=el('div',undefined,'listing-meta');
@@ -102,7 +133,9 @@ function listing(id) {
   $('intro').textContent=row?.summary ?? 'This listing is outside the saved edition.';
   if (!row) return;
   panel.append(metadata(row),el('h2','Launch details'));
-  panel.append(el('p','Opened '+dateLabel(row.opened,{dateStyle:'long'})+' · Launched '+dateLabel(row.day,{dateStyle:'long'})+' · '+row.votes+' votes in this snapshot.'));
+  const dates=el('p');
+  dates.append('Opened ',time(row.opened),' · Launched ',time(row.day),' · '+row.votes+' votes in this snapshot.');
+  panel.append(dates);
   if (row.coords) panel.append(button('Locate in the directory','text-button',()=>{
     $('area').value=row.area; $('category').value=''; $('since').value=''; selected=row.id; location.hash='map';
   }));
@@ -166,7 +199,7 @@ function positionMap() {
   mapView?.update(visible,selected);
 }
 positionMap(); small.addEventListener('change',positionMap);
-areaIndex(); render();
+mountTheme(); areaIndex(); render();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{
   $('connection').hidden=false; $('connection').textContent='Offline saving is unavailable in this browser.';
 });

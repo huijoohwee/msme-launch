@@ -2,7 +2,6 @@ import {createNativeDashboard} from 'dashboard-owner';
 import {createDesignIcon, hydrateDesignIcons} from 'design-icons';
 
 const {DashboardCanvasLayout, DashboardCardGrid, DashboardPrimitive} = createNativeDashboard(document);
-const shortDate = new Intl.DateTimeFormat('en-SG', {day:'numeric', month:'short', year:'numeric', timeZone:'UTC'});
 const fullDate = new Intl.DateTimeFormat('en-SG', {dateStyle:'full', timeZone:'UTC'});
 const weekday = new Intl.DateTimeFormat('en-SG', {weekday:'short', timeZone:'UTC'});
 
@@ -36,7 +35,10 @@ function recentBoardDates(lastDay, selectDay) {
     button.addEventListener('click', () => selectDay(day));
     strip.append(button);
     buttons.push(button);
-    if (offset === -6) label.textContent = shortDate.formatRange(date, last);
+    if (offset === -6) {
+      const dates = [day, lastDay].map(value => Object.assign(document.createElement('time'),{dateTime:value,textContent:value}));
+      label.append(dates[0], 'to', dates[1]);
+    }
   }
   label.prepend(createDesignIcon('CalendarClock'));
   group.append(label, strip);

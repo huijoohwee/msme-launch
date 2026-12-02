@@ -20,8 +20,20 @@ export function openMap(container, onPick, onError) {
   const markers = new Map();
   map.addControl(new NavigationControl({showCompass:false}), 'top-right');
   map.on('error', e => onError(e.error?.message || 'map-data-unavailable'));
+  let loaded = false;
+  function updateTheme() {
+    if (!loaded) return;
+    map.setPaintProperty('sea','background-color',token('--kg-accent-soft-bg'));
+    map.setPaintProperty('land','fill-color',token('--island-bg'));
+    map.setPaintProperty('coast','line-color',token('--kg-text-tertiary'));
+  }
+  map.once('style.load',()=>{
+    loaded=true;
+    updateTheme();
+  });
   let ids = null;
   return {
+    updateTheme,
     update(rows, selected) {
       map.resize();
       const located = rows.filter(r => r.coords);

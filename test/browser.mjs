@@ -15,7 +15,7 @@ try {
   const agentRows=(await api.invoke('@today')).native;
   assert.equal((await api.invoke('/launch')).native.reason,'concierge-only');
   for(const width of [360,1280]) {
-    const ctx=await browser.newContext({viewport:{width,height:850},hasTouch:width===360});
+    const ctx=await browser.newContext({viewport:{width,height:850},hasTouch:width===360,colorScheme:'light'});
     await ctx.addInitScript(()=>Object.defineProperty(document,'modelContext',{configurable:true,value:{
       registerTool(tool){ window.directoryTestTool=tool; }
     }}));
@@ -48,6 +48,13 @@ try {
     await page.screenshot({path:'.cache/checks/board-'+width+'.png',fullPage:true});
     const dashboard=page.getByRole('region',{name:'Dashboard content',exact:true});
     assert.equal(await dashboard.locator('.agentic-dashboard-header h1').count(),1);
+    assert.deepEqual(await dashboard.locator('time').allTextContents(),['2026-11-26','2026-12-02']);
+    const light=await page.locator('html').evaluate(node=>getComputedStyle(node).backgroundColor);
+    await page.emulateMedia({colorScheme:'dark'});
+    await page.waitForFunction(()=>document.documentElement.dataset.theme==='dark');
+    assert.notEqual(await page.locator('html').evaluate(node=>getComputedStyle(node).backgroundColor),light);
+    await page.emulateMedia({colorScheme:'light'});
+    await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');
     if(width===1280) {
       for(const size of [320,500,731,1000,1233,1280]) {
         await page.setViewportSize({width:size,height:850});
@@ -120,10 +127,16 @@ try {
     await page.waitForFunction(()=>document.querySelector('.maplibregl-canvas')?.width>0);
     if ((await page.locator('#map-state').innerText()).includes('unavailable')) throw Error(await page.locator('#map-state').innerText());
     await page.screenshot({path:'.cache/checks/map-'+width+'.png',fullPage:true});
+    await trigger('Theme: System').click();
+    await trigger('Theme: Light').click();
+    assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
     await ctx.setOffline(true);
     await page.goto(url+'/#listing/common-loaf');
     await page.reload(); await page.waitForFunction(()=>document.querySelector('h1').textContent==='Common Loaf');
     assert.match(await page.locator('#connection').innerText(),/Offline/);
+    await trigger('Theme: Dark').waitFor();
+    assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
+    assert.equal(await page.locator('#listing time').count(),2);
     await page.locator('#nav-board').click(); await page.locator('.row').first().waitFor();
     assert.deepEqual(await ids(),agentRows.map(r=>r.id));
     await page.getByRole('button',{name:/Vote for Common Loaf/}).click();
