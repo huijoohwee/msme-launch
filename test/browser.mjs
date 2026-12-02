@@ -4,6 +4,7 @@ import {chromium} from 'playwright-core';
 import {serve} from '../scripts/serve.mjs';
 import {snapshotFor} from '../scripts/snapshot.mjs';
 import {bindDirectory} from '../scripts/gateway.mjs';
+import {checkEditionUpdate} from './edition-update.mjs';
 const executable=process.env.CHROME_PATH;
 const {server,url}=await serve({port:0,sample:true});
 let browser;
@@ -11,6 +12,7 @@ try {
   browser=await chromium.launch({...executable?{executablePath:executable}:{channel:'chrome'},headless:true,
     args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
   const snapshot=await snapshotFor(true);
+  await checkEditionUpdate(browser);
   const api=await bindDirectory(snapshot);
   const agentRows=(await api.invoke('@today')).native;
   assert.equal((await api.invoke('/launch')).native.reason,'concierge-only');

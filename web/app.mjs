@@ -200,9 +200,15 @@ function positionMap() {
 }
 positionMap(); small.addEventListener('change',positionMap);
 mountTheme(); areaIndex(); render();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{
-  $('connection').hidden=false; $('connection').textContent='Offline saving is unavailable in this browser.';
-});
+if ('serviceWorker' in navigator) {
+  const workers=navigator.serviceWorker;
+  if (workers.controller) {
+    workers.addEventListener('controllerchange',()=>location.reload(),{once:true});
+  }
+  workers.register('./sw.js').catch(()=>{
+    $('connection').hidden=false; $('connection').textContent='Offline saving is unavailable in this browser.';
+  });
+}
 async function connection() {
   let online=navigator.onLine;
   if (online) try { online=(await fetch('./health.json',{cache:'no-store'})).ok; } catch { online=false; }
