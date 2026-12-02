@@ -1,0 +1,35 @@
+import {createServer} from 'node:http';
+import {readFile,stat} from 'node:fs/promises';
+import {extname,resolve,sep} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {setContentSecurityPolicy} from 'agentic-os/content-security-policy';
+import {buildEdition,policy} from './build.mjs';
+
+export async function serve({sample=false,port=4179,dev=false}={}) {
+  const directory=await buildEdition(sample);
+  const mode=dev?'report-only':'enforce';
+  const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.txt':'text/plain'};
+  const server=createServer(async(req,res)=>{
+    try {
+      if(!['GET','HEAD'].includes(req.method)) {res.writeHead(405,{Allow:'GET, HEAD'}).end(); return;}
+      const url=new URL(req.url,'http://localhost');
+      const name=decodeURIComponent(url.pathname);
+      const file=resolve(directory,'.'+(name==='/'?'/index.html':name));
+      if(!file.startsWith(directory+sep) || !types[extname(file)]) {res.writeHead(404).end();return;}
+      const meta=await stat(file);
+      if(!meta.isFile()) {res.writeHead(404).end();return;}
+      const headers=new Headers({'Content-Type':types[extname(file)],'X-Content-Type-Options':'nosniff',
+        'Cache-Control':name.startsWith('/assets/')?'public, max-age=31536000, immutable':'no-cache'});
+      setContentSecurityPolicy(headers,{mode,policy});
+      res.writeHead(200,Object.fromEntries(headers));
+      res.end(req.method==='HEAD'?undefined:await readFile(file));
+    } catch(err) {if(!res.headersSent) res.writeHead(err.code==='ENOENT'?404:400);res.end();}
+  });
+  await new Promise((done,reject)=>{server.once('error',reject); server.listen(port,'127.0.0.1',done);});
+  const url='http://127.0.0.1:'+server.address().port;
+  console.log(url+' · '+(sample?'Sample edition':'Local edition')+' · CSP '+mode);
+  return {server,url};
+}
+if(process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url) {
+  await serve({sample:process.argv.includes('--sample'),dev:process.argv.includes('--sample'),port:Number(process.env.PORT ?? 4179)});
+}

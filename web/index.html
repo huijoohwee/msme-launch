@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en-SG">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#315b45">
+  <title>MSME Launch · Singapore</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body data-agentic-typography>
+<a class="skip" href="#main">Skip to launches</a>
+<div class="page">
+<header><a class="brand" href="#board"><span class="stamp" aria-hidden="true">M</span> MSME Launch</a>
+<nav aria-label="Main navigation"><a href="#board" id="nav-board">Launch board</a><a href="#directory" id="nav-directory">Directory</a></nav></header>
+<main id="main" tabindex="-1">
+  <div id="connection" role="status" hidden></div>
+  <section class="mast"><div><div class="eyebrow"><span class="dot"></span> Singapore <span aria-hidden="true">/</span> <span id="edition">Local edition</span></div>
+  <h1 id="heading">The launch board</h1><p id="intro">Discover independent businesses opening across Singapore.</p><a id="browse-map" href="#map">Browse the map →</a></div>
+  <aside class="dateblock"><span id="day-month"></span><strong id="day-number"></strong><span id="day-week"></span></aside></section>
+  <div id="workspace" class="workspace">
+    <section class="feed" aria-labelledby="results-title">
+      <div class="section-head"><h2 id="results-title">Launches</h2><span class="count" id="result-count" aria-live="polite"></span></div>
+      <div id="view-controls" hidden class="map-controls agentic-toggle-group" role="group" aria-label="Directory view">
+        <button type="button" id="list-button" class="agentic-toggle-button">List</button><button type="button" id="map-button" class="agentic-toggle-button">Map</button>
+      </div>
+      <div class="filters" id="filters">
+        <label id="date-label">Board date <input type="date" id="day"></label>
+        <label>Category <select id="category"><option value="">All categories</option></select></label>
+        <label>Area <select id="area"><option value="">All areas</option></select></label>
+        <label id="since-label" hidden>Launched since <input type="date" id="since"></label>
+      </div>
+      <div id="results"></div>
+    </section>
+    <aside class="side"><div class="side-head"><span class="eyebrow">Neighbourhood guide</span><h2>Explore the directory</h2></div>
+      <div id="overview"></div>
+      <section id="map-panel" hidden aria-label="Launch locations"><div id="map" tabindex="0" aria-label="Singapore launch map"></div><p id="map-state" role="status"></p></section>
+      <section id="selection" hidden aria-live="polite"></section>
+    </aside>
+  </div>
+  <article id="listing" hidden></article>
+</main>
+<footer><span>MSME Launch · <a href="./NOTICE.txt">Credits</a></span><span>Singapore · <span id="foot-edition">Local edition</span></span></footer>
+</div>
+</body></html>

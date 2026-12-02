@@ -1,0 +1,96 @@
+import {build as bundle} from 'esbuild';
+import {feature} from 'topojson-client';
+import {createHash} from 'node:crypto';
+import {createRequire} from 'node:module';
+import {mkdir,readFile,rename,writeFile,mkdtemp,rm,readdir} from 'node:fs/promises';
+import {dirname,join,relative,resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {gzipSync} from 'node:zlib';
+import {formatContentSecurityPolicyHeader} from 'agentic-os/content-security-policy';
+import {ownerFile,prepareOwners,root} from './owners.mjs';
+import {snapshotFor} from './snapshot.mjs';
+import {routeIdentity} from './gateway.mjs';
+const require=createRequire(import.meta.url);
+const mapRoot=dirname(require.resolve('maplibre-gl/package.json'));
+export const policy="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
+const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+export async function buildEdition(sample=false) {
+  prepareOwners();
+  const snapshot=await snapshotFor(sample);
+  const identity=routeIdentity();
+  const graph=JSON.parse(await readFile(ownerFile('agentic-graph','canvas/package.json')));
+  if(graph.devDependencies?.['maplibre-gl']!==require('maplibre-gl/package.json').version &&
+     graph.dependencies?.['maplibre-gl']!==require('maplibre-gl/package.json').version) throw Error('graph-map-engine-pin-mismatch');
+  const atlas=JSON.parse(await readFile(require.resolve('world-atlas/countries-10m.json')));
+  const land=feature(atlas,atlas.objects.countries.geometries.find(country=>country.id==='702'));
+  const dist=join(root,sample?'dist/sample':'dist/live');
+  await mkdir(join(dist,'assets'),{recursive:true});
+  const tmp=await mkdtemp(join(dist,'assets','.building-'));
+  try {
+    const common={absWorkingDir:root, bundle:true, minify:true,format:'esm',splitting:true,target:'es2022',outdir:tmp,
+      chunkNames:'chunk-[hash]',metafile:true,legalComments:'eof',
+      tsconfigRaw:{compilerOptions:{useDefineForClassFields:false}},
+      alias:{'map-engine':join(mapRoot,'src/index.ts'),'map-distance':join(mapRoot,'src/geo/lng_lat.ts'),'map-style':join(mapRoot,'dist/maplibre-gl.css'),
+        'gateway-owner':ownerFile('agentic-gateway','resolver.mjs'),
+        'longitude-owner':ownerFile('agentic-geo','src/core.mjs'),
+        ...Object.fromEntries(Object.entries({'shared-profile':'vendor/shared-ui-profile','shared-type':'vendor/typography','commerce-theme':'vendor/commerce-theme','shared-toolbar':'toolbar'})
+          .map(([key,file])=>[key,ownerFile('agentic-design-system','site/'+file+'.css')]))},
+      plugins:[{name:'snapshot',setup(ctx){
+        ctx.onResolve({filter:/^(edition-data|singapore-land|route-identity)$/},args=>({path:args.path,namespace:'generated'}));
+        ctx.onLoad({filter:/.*/,namespace:'generated'},args=>({loader:'json',contents:JSON.stringify(args.path==='edition-data'?snapshot:args.path==='route-identity'?identity:land)}));
+      }}]};
+    // Give the bundler shared entry points for the renderer, style and painter instead of shipping a monolith.
+    const result=await bundle({...common,entryPoints:{
+      app:'web/app.mjs',style:'web/style.css','map-view':'web/map.mjs',
+      'map-painter':join(mapRoot,'src/render/painter.ts'),'map-style-core':join(mapRoot,'src/style/style.ts'),
+      'maplibre-gl-worker':join(mapRoot,'src/source/worker.ts'),
+      'map-expression':require.resolve('@maplibre/maplibre-gl-style-spec'),
+      'map-shaders':join(mapRoot,'src/shaders/shaders.ts')
+    }});
+    const names=(await readdir(tmp)).sort();
+    const chunks=await Promise.all(names.map(async name=>[name,await readFile(join(tmp,name))]));
+    const oversize=chunks.filter(([,b])=>b.length>=500000);
+    if(oversize.length) throw Error('chunk-budget: '+oversize.map(([n,b])=>n+' '+b.length));
+    const template=await readFile(join(root,'web/index.html'),'utf8');
+    const swSource=await readFile(join(root,'web/sw.js'),'utf8');
+    const id=hash([template,swSource,...chunks.map(([n,b])=>n+':'+hash(b))].join('\n')).slice(0,20);
+    const base='assets/'+id+'/';
+    const html=template.replace('./app.js','./'+base+'app.js').replace('./style.css','./'+base+'style.css');
+    const outputs=result.metafile.outputs;
+    const initial=new Set();
+    function add(path) {
+      if(initial.has(path)) return;
+      initial.add(path);
+      for(const dep of outputs[path]?.imports ?? []) if(dep.kind!=='dynamic-import') add(dep.path);
+    }
+    add(relative(root,join(tmp,'app.js'))); add(relative(root,join(tmp,'style.css')));
+    const core=[base+'index.html',...Array.from(initial,path=>base+relative(tmp,resolve(root,path)))];
+    const initialBytes=gzipSync(html).length+Array.from(initial,path=>gzipSync(chunks.find(([n])=>n===relative(tmp,resolve(root,path)))[1]).length).reduce((a,b)=>a+b,0);
+    if(initialBytes>200000) throw Error('initial-load-budget');
+    const packageNames=new Set(['maplibre-gl','world-atlas','topojson-client']);
+    for (const path of Object.keys(result.metafile.inputs)) {
+      const match=path.match(/(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)/); if(match) packageNames.add(match[1]);
+    }
+    const notices=['Singapore land geometry: Natural Earth (public domain), distributed in world-atlas 2.0.2.'];
+    for(const owner of ['agentic-base','agentic-design-system','agentic-geo','agentic-gateway','agentic-commerce-os']) notices.push(owner+'\n'+await readFile(ownerFile(owner,'LICENSE'),'utf8'));
+    for(const name of packageNames) {
+      const dir=join(root,'node_modules',name);
+      const file=(await readdir(dir)).find(f=>/^licen[cs]e(?:$|\.)/i.test(f));
+      if(file) notices.push(name+'\n'+await readFile(join(dir,file),'utf8'));
+    }
+    await writeFile(join(tmp,'index.html'),html);
+    const dest=join(dist,base);
+    try { await rename(tmp,dest); } catch(err){if(!['EEXIST','ENOTEMPTY'].includes(err.code)) throw err;}
+    async function publish(name,bytes) {
+      const stage=join(dist,'.'+name+'.'+process.pid+'.tmp'); await writeFile(stage,bytes); await rename(stage,join(dist,name));
+    }
+    await publish('NOTICE.txt',notices.join('\n\n'));
+    await publish('_headers','/*\n'+formatContentSecurityPolicyHeader('enforce',policy)+'\n  X-Content-Type-Options: nosniff\n');
+    await publish('health.json',JSON.stringify({id,day:snapshot.day}));
+    await publish('index.html',html);
+    await publish('sw.js',swSource.replaceAll('BUILD_ID',JSON.stringify(id)).replace('CORE',JSON.stringify(core)));
+    console.log(JSON.stringify({edition:sample?'sample':'live',day:snapshot.day,listings:snapshot.listings.length,initialGzipBytes:initialBytes,largestChunk:Math.max(...chunks.map(([,b])=>b.length)),build:id}));
+    return dist;
+  } finally { await rm(tmp,{recursive:true,force:true}); }
+}
+if(process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url) await buildEdition(process.argv.includes('--sample'));
