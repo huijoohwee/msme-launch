@@ -267,7 +267,7 @@ try {
     console.log(width+'px shared calendar, dropdown, route parity, list-map sync and offline browsing: passed');
     await ctx.close();
   }
-  const fallback=await browser.newContext({viewport:{width:390,height:780}});
+  const fallback=await browser.newContext({viewport:{width:390,height:780},hasTouch:true});
   await fallback.addInitScript(()=>{
     const native=HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext=function(type,...args) {
@@ -278,6 +278,9 @@ try {
   await plain.goto(url+'/#map');
   const svg=plain.locator('svg.agentic-geo-svg');
   const pin=svg.getByRole('button',{name:'Select Second Stitch'});
+  await pin.waitFor();
+  const target=await pin.boundingBox();
+  assert.ok(target && target.width >= 44 && target.height >= 44, 'SVG business pin touch target');
   await pin.press('Enter');
   assert.equal(await pin.getAttribute('aria-pressed'),'true');
   assert.equal(await plain.locator('#selection a').textContent(),'Second Stitch');
