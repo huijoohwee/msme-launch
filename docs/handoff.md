@@ -7,7 +7,7 @@ The implementation follows the [v0.2.0 product plan at its reviewed revision](ht
 | Criterion | What the local edition demonstrates | Outstanding evidence |
 |---|---|---|
 | ML-V1 · Daily board | Browser, saved edition and agent share alphabetical ordering, timestamp/slug ties and stable links. Legacy vote inputs are excluded from public records. The actual v0.1 → v0.2 service-worker upgrade preserves a bookmarked listing and dated archive. | Real approved openings |
-| ML-V2 · List and map | Search, category, area and date act on one filtered result set. Selection works in both directions. Unlocated businesses remain in the list. Map assets and labels use local data. Browser checks exercise mobile and desktop widths. | Physical-device and hosted readback |
+| ML-V2 · List and map | Search, category, area and date act on one filtered result set. Selection works in both directions. Unlocated businesses remain in the list. Map assets and labels use local data. Browser checks exercise mobile and desktop widths. | Physical-device testing |
 | ML-V3, ML-V9 · Consented links | Founder review destination and QR agree. Optional social links require exact approved hosts. Withdrawal and missing permission suppress fields. Browser tests exercise link attributes, offline QR display and zero third-party HTTP requests when browsing. | Operator approval of production social hosts and consent wording |
 | ML-V4 · Alternatives | Distinct same-category businesses within radius, limited to the nearest five. | Real listings with coordinates |
 | ML-V5 · Moderation | The public projection excludes pending, rejected, future and withdrawn records and private fields. Curator reports withheld items. A rejection reason can be recorded and read in the private ledger. Submission stays concierge-only. | Founder receipt of the curator's reply |
@@ -25,10 +25,29 @@ The map reuses the Geo longitude contract, the Graph-pinned MapLibre engine and 
 
 All six product owner bindings remain in [owners.json](../owners.json). The only added package is the MIT-licensed build-time QR encoder at version 2.0.4. The ledger uses Node’s built-in SQLite. Six fictional records exercise the sample. The live input has no verified founders, payments or visits.
 
-## Pilot and release gates
+## Pilot gates
 
 The operator chooses eligibility, price, contact policy and consent wording before the corresponding pilot actions. Ten submissions from thirty invitations over fourteen days opens the public-form decision. The first paid test needs one receipt among ten offers within thirty days. Take no public edge writes or automated payments. Any hosted effect needs a verified hard-zero cost cap or deny-at-quota policy.
 
-Use the registered lane and exact candidate review for source integration. A local preview serves the candidate for inspection. Hosted Dev needs separate target authority, immutable artifact, enforced CSP, served identity and browser readback. Promote that same artifact to production only with its own authorization and retained predecessor.
+## Hosted release on 3 December 2026
 
-For rollback, restore the verified, complete static edition including its worker and assets. Check the route, identity, permanent links and offline update on both clean and returning devices. Preserve the private ledger and receipt history independently. Review the predecessor’s public fields and consent withdrawals before any rollback to v0.1.0, which published vote totals and used different consent rules. Hosted release, rollback and real revenue remain unverified.
+The six product-owner revisions and the lifecycle revision resolve in their respective repositories. The central fleet reuse checker reports that this consumer is unregistered. Product tests and release checks ran directly. Shared TODO enrollment is disabled for this consuming clone.
+
+The application release is `c0212ce5822ef1c7485aeccb82e5cf1976feb65f` (PR #5). The consolidated plan integrated at `bc93b76b64cf1f0f35fe8d3c55405c9125b85c03` (PR #4). The product runtime files are identical at those commits. The production edition contains zero founder records. [Source release](https://github.com/huijoohwee/msme-launch/pull/5) · [Consolidated plan](https://github.com/huijoohwee/msme-launch/pull/4)
+
+| Surface | Deployment | Verified result |
+|---|---|---|
+| Hosted Dev | `8c8b2eaf-0f6f-4b63-a28c-3b7d81ac1987` | All 26 public files matched source artifact hashes. The immutable deployment and Dev alias passed browser checks. [Dev](https://dev.msme-launch.pages.dev/#map) |
+| Production | `ec4277ec-f5ec-4353-baec-2fc4ef3f198a` | Served edition `17278ec6ee017622b7ce` and the same 26 file hashes on the stable and immutable origins. [Live map](https://msme-launch.pages.dev/#map) · [Immutable health](https://ec4277ec.msme-launch.pages.dev/health.json) |
+| Demo | `8b4013bf-1b7a-496a-a06e-cc528417b267` | Six labelled fictional businesses, five map markers and an offline fixture listing at 360 and 1280 px. [Sample map](https://demo.msme-launch.pages.dev/#map) |
+| Recovery rehearsal | `93ab590b-267e-4347-9b4a-9455e628ad20` | The empty v0.1 recovery edition `ede96200512b3f2c5c68` passed file, CSP and offline board/map checks on its own preview. [Recovery health](https://93ab590b.msme-launch.pages.dev/health.json) |
+
+The verified application ZIP has SHA-256 `e72e7488383e4fa2a57390d0d152b4752f7345108ba8ce66f672a5ca2bcb0ce8`. The Pages ZIP adds two hosting settings and has SHA-256 `e5ecb25adcd1921c8dc3d84cf3d8bfb8e27c45fb974da3b97a4396a3c7ad523e`. Dev and production received the same unpacked files via Wrangler Direct Upload. The standalone project uses static assets and its provider-assigned hostname. Static requests have a published price of zero, including at high traffic. [Provider pricing](https://developers.cloudflare.com/pages/functions/pricing/)
+
+Pages initially redirected the cached HTML and returned the root page for missing chunks. The [internal rewrite](../deploy/pages/_redirects) serves the edition shell at its original URL. The [empty 404 file](../deploy/pages/assets/404.html) makes missing asset requests fail. Production returned 200 directly for the cached shell and 404 for the absent asset. Chrome at 360 and 1280 px opened the map, disconnected, reloaded and opened the founder form with the site's CSP enforced. The browser checks recorded zero external application requests and zero page exceptions. [Pages routing](https://developers.cloudflare.com/pages/configuration/serving-pages/)
+
+For subsequent releases, stage only the sealed edition's files, including its immutable asset directory, and overlay the contents of `deploy/pages/`. Preserve older assets needed by updating clients when producing a successor. Upload to the `dev` branch, verify the served files, policy, direct shell, missing chunk and offline behavior, then promote the same staged package to `main` under the applicable release grant. The published board reflects the dated snapshot until its operator publishes a new edition.
+
+This was the first production deployment. The retained recovery ZIP has SHA-256 `1920e458f492ba6cead2613aa7b29e8e9c26e4c57d8a0dc9a8d244f7b24da929` and can be uploaded under a rollback grant. It restores the previous empty board and directory. The old edition predates Opening Packs. Review live consent withdrawals, preserve the private ledger and verify returning devices before declaring a recovery successful. The production route served v0.2 throughout the rehearsal.
+
+**Next pilot action.** After the product owner settles contact and consent wording, the curator can record the first consenting Singapore F&B opening. Track the first real receipt, fulfilment time and founder feedback privately. The hosted checks establish technical readiness only.

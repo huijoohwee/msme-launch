@@ -14,8 +14,8 @@ adr_revision: "0.2.0"
 mvp_revision: "0.2.0"
 gtm_revision: "0.2.0"
 grounding_revision: "0.2.0"
-local_rung: "spec-complete"
-delivered_rung: "undocumented"
+local_rung: "dev-proven"
+delivered_rung: "spec-complete"
 lifecycle_status: "proposed"
 demand_status: "unvalidated"
 runtime_readiness_policy: "fail-closed"
@@ -45,9 +45,9 @@ source_docs:
 
 # MSME Launch
 
-The proposed pilot gives an independent food or beverage business opening in Singapore one day on a neighbourhood launch board and a permanent listing that customers can find by list or map. A founder who wants help can opt for a paid **Opening Pack**. The operator verifies payment, prepares the listing and delivers the launch materials. Free and paid launches follow the same moderation and ordering rules.
+The pilot gives an independent food or beverage business opening in Singapore one day on a neighbourhood launch board and a permanent listing that customers can find by list or map. A founder who wants help can opt for a paid **Opening Pack**. The operator verifies payment, prepares the listing and delivers the launch materials. Free and paid launches follow the same moderation and ordering rules.
 
-**Product decision for v0.2.0.** Show approved openings in a declared order and remove public votes, counters and ranks. Test whether founders will pay for launch help before building public intake or checkout. The current local edition still orders by votes. It has six fictional examples and zero real listings. The [implementation checkpoint](#repository-implementation-checkpoint) records what works today.
+**Product decision for v0.2.0.** Show approved openings in a declared order and remove public votes, counters and ranks. Test whether founders will pay for launch help before building public intake or checkout. The live board orders openings alphabetically and has zero approved records. A separate sample edition contains six fictional businesses. [Live board](https://msme-launch.pages.dev/#board) · [Sample map](https://demo.msme-launch.pages.dev/#map)
 
 ## Scope and join
 
@@ -106,7 +106,7 @@ Verification criteria (ML-V) define the target. The [MVP evidence table](#mvp) g
 | Weekly visitors and seven-day return | Unmeasured | 50 visitors and 20% return during the 14-day pilot |
 | Opening Pack | 0 verified payments or deliveries | One paid among ten offers by day 30. Time the first three packs against 90 operator minutes each and the 48-hour delivery target. |
 | Operating budget | Local edition, no model call | $0 platform spend, zero inference tokens and a verified hard-zero or deny-at-quota policy for each hosted effect |
-| Whole Must slice, local / delivered | spec-complete / undocumented | dev-proven / dev-proven only with corresponding evidence |
+| Whole Must slice, local / delivered | dev-proven / spec-complete | dev-proven / dev-proven only with corresponding evidence |
 
 A labelled sponsored slot in a fixed position and an optional hand-off to the small-business care agent are Could items after the pilot. Buying a pack does not determine board position. Public voting, leaderboards and awards are excluded.
 
@@ -160,7 +160,7 @@ The product builds a public snapshot from approved records. Each day turns over 
 | ML-C3 · Browser interface | `agentic-design-system` provides dashboard layout, header, cards, toolbar, tokens and icons. `agentic-graph` supplies the Toolbar and Agent Mission Dashboard interaction references. [Dashboard](web/dashboard.mjs) · [Build](scripts/build.mjs) | Use the existing controls across board, list and map. The founder recap can reuse dashboard cards after ML-V7 has private data and access controls. ML-V1, ML-V2, ML-V7. |
 | ML-C4 · Maps | `agentic-geo` supplies headless longitude bounds. `agentic-graph` pins the FOSS MapLibre version. The consumer renders bundled Natural Earth geometry and synchronizes selection by listing ID. [Map](web/map.mjs) | Geo owns map math. Graph's private application surface stays in its owner. A shared renderer export remains ML-Q1. Cold offline devices can browse the list when the map bundle is unavailable. ML-V2, ML-V4. |
 | ML-C5 · Intake | `msme-launch` currently supports operator entry and read-only public routes. `agentic-commerce-os` is the reuse boundary for a future free-tier edge intake and storage contract. | Add public submission and pack requests only after ML-H1, privacy approval, verified $0 limits and replay-safe writes. ML-V5. |
-| ML-C6 · Opening Pack | `agentic-commerce-os` owns merchant offer setup, launch-pack and checkout contracts. The current consumer assesses a local draft. [Offer assessment](scripts/offer.mjs) | Begin with manual payment confirmation against the agreed amount, currency and receipt. A manual PayNow transfer is a proposed Singapore option. Activate checkout only after ML-V6 has evidence. |
+| ML-C6 · Opening Pack | `agentic-commerce-os` owns merchant offer setup, launch-pack and checkout contracts. The consumer assesses a draft and records matched receipts, delivery and refunds in its private ledger. [Offer assessment](scripts/offer.mjs) | Begin with manual payment confirmation against the agreed amount, currency and receipt. A manual PayNow transfer is a proposed Singapore option. Activate checkout only after ML-V6 has evidence. |
 | ML-C7 · Founder recap | Use `agentic-design-system` cards and the `agentic-graph` Agent Mission Dashboard as a reference for organizing observations. | A private operator-delivered recap can precede a founder dashboard. Private event collection and authorization remain open. ML-V7. |
 | ML-C8 · Agent routes | `agentic-gateway` binds `@today`, `#category` and `/launch`. CLI, MCP stdio and WebMCP use the same snapshot. [Routes](src/routes.mjs) | Keep read-only discovery. `/launch` currently returns `concierge-only`. Update parity checks with ML-N3. The optional SME care hand-off stays deferred. ML-V8. |
 
@@ -219,8 +219,8 @@ flowchart LR
 
 | Diagram | Node inventory | Implementation boundary | Criteria |
 |---|---|---|---|
-| ML-D1 | F founder, Q curator, P pack, B board, L listing, V directory | The local edition covers the board and directory. Paid service and real founder handoff are proposed. | ML-V1, ML-V2, ML-V5, ML-V6 |
-| ML-D2 | F founder, O operator, C commerce record | Proposed manual process. A draft assessment is the only current commerce integration. | ML-V6, ML-V7 |
+| ML-D1 | F founder, Q curator, P pack, B board, L listing, V directory | The hosted edition serves the board and directory. Real paid service and founder handoff await pilot evidence. | ML-V1, ML-V2, ML-V5, ML-V6 |
+| ML-D2 | F founder, O operator, C commerce record | The private ledger supports manual payment confirmation and delivery. Founder settlement and the first paid delivery await a real pilot transaction. | ML-V6, ML-V7 |
 | ML-D3 | E edge log, Q curator, R records, S snapshot, W web views, A agent routes, O offline edition | Local flows use committed records. The dotted edge is proposed. | ML-V1, ML-V2, ML-V5, ML-V8 |
 | ML-D4 | B browser, H static edition, D device cache, G map assets, E edge intake, S private log | Static path runs on loopback. Dotted connections require a separately admitted writer. | ML-N5, ML-N7 |
 
@@ -234,7 +234,7 @@ flowchart LR
 | A link fails validation or the founder withdraws consent | Hide the link, notify the operator and rebuild after correction or withdrawal. Exclude internal consent records from public and agent results. |
 | A build or cache update fails | Continue serving the preceding complete snapshot. Restore committed inputs for a rebuild. Replay a future private log only after verifying its deduplication and moderation history. |
 
-Use semantic control names, visible keyboard focus and a list equivalent for every map action. Escape submitted text, keep founder contacts and raw analytics private and enforce CSP before production. Dev uses report-only CSP. Any proposed anti-bot service must satisfy the same $0 and privacy rules.
+Use semantic control names, visible keyboard focus and a list equivalent for every map action. Escape submitted text, keep founder contacts and raw analytics private and enforce CSP before production. Local sample Dev uses report-only CSP. Hosted Dev and production enforce CSP. Any proposed anti-bot service must satisfy the same $0 and privacy rules.
 
 Keep files below 600 lines, each served chunk below 500,000 bytes and initial transfer at most 200,000 gzip bytes. Load the map on demand. The current live build measured 45,406 initial gzip bytes and a largest chunk of 310,096 bytes. The MVP requires zero model calls. An external wait reopens on evidence of its named prerequisite.
 
@@ -251,21 +251,21 @@ Keep files below 600 lines, each served chunk below 500,000 bytes and initial tr
 
 ## MVP
 
-The minimum slice is ML-F1, ML-F2, ML-F5 and ML-F6. The operator can run it from committed listings, the offline edition and a private manual pack ledger. The table describes the product source at `f0f32418e4e74aa770a8604f0e9fdc6423617d7c`. All delivered rungs are `undocumented`.
+The minimum slice is ML-F1, ML-F2, ML-F5 and ML-F6. Development checks cover the complete technical flow using fixtures. The public surface has passed production readback. The delivered rating for the whole slice remains limited by the first genuine founder handoff, confirmed payment and delivery. [Release and verification evidence](docs/handoff.md)
 
-| Criterion | Local evidence against the v0.2.0 target | Local rung |
+| Criterion | Evidence at the released runtime revision | Next evidence |
 |---|---|---|
-| ML-V1 | Dated links and offline reading work. The current board, public snapshot and browser tests still expose votes and totals. The new ordering, field removal and upgrade test remain open. | spec-complete |
-| ML-V2 | Browser checks pass at 360 and 1280 px for shared filters, card/marker selection, missing coordinates, empty results and offline list access. | dev-proven |
-| ML-V3 | Founder review URL, consent checks and QR parity await implementation. | spec-complete |
-| ML-V4 | Domain checks cover category, radius and five-result cap. The browser opens an alternative from a fixture listing. | dev-proven |
-| ML-V5 | Local checks exclude pending, rejected and future records and private fields. Concierge moderation exists. Verify private rejection feedback and the revised vote-free surface. | spec-complete |
-| ML-V6 | The owner can assess an offer draft locally. A settled Opening Pack, refund/retry evidence and timed fulfilment are outstanding. | spec-complete |
-| ML-V7 | Private measurement, authorized recap access and seven-day reconciliation await evidence. | spec-complete |
-| ML-V8 | Local CLI uses the shared resolver, MCP stdio returns the saved board, and WebMCP registration parity passes in the browser harness. Recheck the new ordering and independently qualify native hosts. | dev-proven |
-| ML-V9 | Founder-provided links, consent withdrawal, URL checks and a network-isolation test await implementation. | spec-complete |
+| ML-V1 | Local and offline tests verify the declared order, permanent slugs, dated boards and v0.1 upgrade. | First approved real launch |
+| ML-V2 | The hosted sample verifies list search, five markers and an unlocated listing at 360 and 1280 px. Production passes empty-state and offline navigation checks. | Physical-device use and a real listing |
+| ML-V3 | An independent decoder verified the fixture review URL encoded in the QR. The link requires consent. | Founder-approved destination |
+| ML-V4 | Automated checks cover same-category alternatives, radius, ordering and the five-result cap. | Real nearby listings |
+| ML-V5 | Public projection tests cover moderation, dates and consent. The private ledger records rejection feedback. | Curator's first live decision |
+| ML-V6 | The offline form and private ledger support intake, matched payment, idempotent delivery and refunds. Concurrent confirmations produce one transition. | Verified settlement and delivery within 48 hours |
+| ML-V7 | A private seven-day recap isolates businesses and deduplicates observations in fixture tests. | Measurement consent and private founder delivery |
+| ML-V8 | CLI, MCP stdio and the browser WebMCP harness agree on the public board. | Additional native hosts |
+| ML-V9 | Link tests cover approved hosts, consent and withdrawal. Hosted browsing issued zero external application requests. | Operator approval of production social hosts |
 
-**Five-minute demo.** Use a labelled sample edition. Spend 30 seconds on the founder's opening, 60 on the dated board, 90 filtering and selecting between a card and its marker, 90 opening a listing and reloading offline, and 30 comparing an alternative. For a v0.2.0 demonstration, first pass ML-V1. Add review and social link-outs to the listing step only after ML-V3 and ML-V9 pass.
+**Five-minute demo.** Open the sample, filter by neighbourhood, locate a business on the map, open its permanent listing and review QR, then reload offline. The production board is reserved for approved founders. [Open the sample edition](https://demo.msme-launch.pages.dev/#map)
 
 ### Hypotheses and roadmap
 
@@ -333,7 +333,7 @@ All 16 domains have a disposition. Nine are covered, four deferred and three ina
 
 ## Repository implementation checkpoint
 
-The concierge edition was admitted at `799a84667de5060f3a1dc2eb4b4360caeab0849b` under v0.1.0. Its [implementation handoff](docs/handoff.md) records that edition’s vote order, closed intake and deferred features. For this consolidation, the product source and owner references were checked against `f0f32418e4e74aa770a8604f0e9fdc6423617d7c`. The changed artifact is this planning document. The static build reads product code, templates, records and licensed owner assets. It does not read this Markdown file.
+The concierge edition was admitted at `799a84667de5060f3a1dc2eb4b4360caeab0849b` under v0.1.0. The table below preserves the historical baseline for the consolidation. The [implementation handoff](docs/handoff.md) now records the released edition and its deployment receipts. For this consolidation, the product source and owner references were checked against `f0f32418e4e74aa770a8604f0e9fdc6423617d7c`. The planning consolidation changed this document. The static build reads product code, templates, records and licensed owner assets. It does not read this Markdown file.
 
 | Surface | Evidence at the product baseline | Limit |
 |---|---|---|
@@ -348,11 +348,11 @@ The planning checker examined one product artifact with zero findings. All 15 pi
 
 | Boundary | Current evidence | Required action and recovery |
 |---|---|---|
-| Authoring → source integration | START admitted the single PRD path against the product baseline. Local checks cover the concierge edition and document. | Review the exact document diff. LAND publishes the candidate for review. Bind required green checks and exact-head merge authority before integration. A reviewed source revert can restore the prior plan. |
-| Integrated source → hosted Dev | A local static build and browser checks exist. No Dev route or deployment receipt is recorded for this change. | For a future runtime change, bind the integrated SHA, target, zero-cost proof, immutable artifact and retained predecessor. Read back Dev identity, enforced CSP and browser results. |
-| Hosted Dev → production | No verified production release or runtime result. | Promote the same verified artifact under separate authority. Roll back only to the retained edition and worker, then read back the restored identity and exercise links on clean and updating offline-capable devices. Future edge/storage changes need their own compatible recovery. |
+| Authoring → source integration | PR #4 integrated the v0.2 plan at `bc93b76b64cf1f0f35fe8d3c55405c9125b85c03`. PR #5 integrated the runtime at `c0212ce5822ef1c7485aeccb82e5cf1976feb65f`. | A reviewed revert can restore source. Retain the release packages separately. |
+| Integrated source → hosted Dev | Direct Upload served the static candidate under enforced CSP. Mobile and desktop browsers reopened its map and founder form offline. | Recheck the exact file hashes, shell routing and missing-asset status after a host change. [Dev health](https://8c8b2eaf.msme-launch.pages.dev/health.json) |
+| Hosted Dev → production | Production serves the same sealed Pages package and edition as Dev. The retained empty predecessor passed its own preview rehearsal. | Use a separately authorized recovery and verify the resulting live route and returning devices. [Production health](https://msme-launch.pages.dev/health.json) · [Release and recovery receipts](docs/handoff.md#hosted-release-on-3-december-2026) |
 
-**Next bounded handoff.** The product owner reviews the declared order and the Opening Pack scope. Once implementation is authorized, the launch-domain owner can update ML-F1 in one board slice, running ML-V1 against shuffled legacy vote totals, stable links, agent parity and an offline update. The operator can prepare the manual pack once price, consent and outreach rules are settled. A receipt and actual delivery are the completion checks for that experiment.
+**Next bounded handoff.** The operator confirms eligibility, contact and consent wording, then schedules the first consenting food or beverage opening in Singapore. Record a real founder outcome, receipt and fulfilment time before claiming demand or revenue.
 
 ## Planning record
 
