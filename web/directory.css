@@ -20,9 +20,7 @@
 #brief-status:empty { display:none }
 #listing details { margin:.6em 0 }
 #listing details img { display:block; margin-top:.5em }
-.map-credit { margin:0; padding:0 14px 10px; color:var(--kg-text-secondary); font-size:var(--kg-text-xs) }
 .map-workspace .side { position:sticky; top:4rem }
-.map-workspace #map { height:clamp(22rem,60vh,46rem) }
 @media (min-width:731px) {
   .workspace.map-workspace { grid-template-columns:minmax(19rem,.85fr) minmax(0,1.5fr) }
   .map-workspace #results { max-height:62vh; overflow:auto }
@@ -30,6 +28,5 @@
 @media (max-width:730px) {
   #pack { grid-template-columns:minmax(0,1fr) }
   .row { grid-template-columns:2rem minmax(0,1fr) }
-  .map-workspace #map { height:clamp(16rem,42svh,29rem) }
   .map-workspace .side { position:static }
 }

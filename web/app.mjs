@@ -3,7 +3,7 @@ import {mountDashboard} from './dashboard.mjs';
 import {createDesignIcon} from 'design-icons';
 import {createCalendarNavigator} from 'calendar-owner';
 import {enhanceSelect} from 'dropdown-owner';
-import {LngLat} from 'map-distance';
+import {sphericalDistanceMeters} from 'geo-owner';
 import {board,filterListings,nearbyAlternatives,validDay} from '../src/launches.mjs';
 
 const $ = id => document.getElementById(id);
@@ -81,35 +81,88 @@ function metadata(row) {
   const meta=el('div',undefined,'listing-meta');
   meta.append(el('span',row.category,'tag'),el('span',row.area)); return meta;
 }
-function pick(id,fromMap=false) {
-  const row=visible.find(r=>r.id===id);
-  selected=row?.id ?? null;
-  const detail=$('selection'); detail.hidden=!row || !mapMode; detail.replaceChildren();
-  if (row) detail.append(link(row.name,listingUrl(row.id)),el('p',row.area+' · '+row.category));
+let mapPanel, mapIssue = '';
+function pick(id, fromMap=false) {
+  const row = visible.find(item=>item.id===id && item.coords);
+  selected = row?.id ?? null;
   for (const card of $('results').children) card.toggleAttribute('data-selected',card.dataset.id===selected);
-  mapView?.update(visible,selected);
-  if (fromMap && row) {
-    const card=document.getElementById('card-'+row.id);
-    card?.querySelector('a')?.focus({preventScroll:true});
-    card?.scrollIntoView({block:'nearest'});
+  if (!mapPanel) return;
+  const detail = mapPanel.selection;
+  detail.hidden = !row || !mapMode;
+  if (detail.dataset.id !== (selected ?? '')) {
+    detail.replaceChildren();
+    detail.dataset.id = selected ?? '';
+    if (row) {
+      const profile = link(row.name,listingUrl(row.id),'row-title');
+      const info = el('div');
+      info.append(metadata(row),profile);
+      const actions = el('div',undefined,'agentic-toolbar');
+      actions.append(button('Show in list','agentic-toolbar-item',()=>{
+        document.getElementById('card-'+row.id)?.querySelector('.row-title')?.focus();
+      }),button('Close','agentic-toolbar-item',()=>{ pick(null); mapView?.focusPin(row.id); }));
+      detail.append(info,actions);
+    }
   }
+  mapView?.update(visible,selected);
+  if (fromMap && row) detail.querySelector('a')?.focus({preventScroll:true});
+}
+function mapStatus() {
+  const located = visible.filter(row=>row.coords).length;
+  if (mapIssue) return mapIssue;
+  if (!visible.length) return rows.length ? 'No locations match these filters.' : 'Locations appear here when a business is published.';
+  if (!located) return 'These businesses have no published location. Browse them in the list.';
+  const missing = visible.length-located;
+  const label = mapView?.mode === '2d-svg' ? 'SVG fallback · ' : '';
+  return label+located+' mapped '+(located===1?'business':'businesses')+
+    (missing?' · '+missing+' in the list only.':'.');
+}
+async function loadMap() {
+  if (!mapPanel) {
+    const {createMapPanel} = await import('map-panel-owner');
+    mapPanel = createMapPanel(document,{
+      title:'Launch locations', fitLabel:'Fit locations', onFit:()=>mapView?.fit(),
+      credit:$('map-credit').content.cloneNode(true),
+    });
+    mapPanel.element.id='map-panel';
+    mapPanel.element.dataset.selectionTarget='directory.map';
+    mapPanel.viewport.id='map';
+    mapPanel.selection.id='selection';
+    mapPanel.selection.setAttribute('aria-label','Selected business');
+    mapPanel.status.id='map-state';
+    mapPanel.status.textContent='Loading the neighbourhood map…';
+    mapPanel.fit.disabled=true;
+    $('map-dock').append(mapPanel.element);
+    $('map-loading').hidden=true;
+  }
+  // The renderer reads resolved theme tokens on construction.
+  if (!$('map-styles')?.sheet) await new Promise((resolve,reject)=>{
+    const sheet=document.createElement('link');
+    sheet.id='map-styles'; sheet.rel='stylesheet'; sheet.href=new URL('./map-view.css',import.meta.url).href;
+    sheet.onload=resolve; sheet.onerror=()=>{ sheet.remove(); reject(new Error('map-styles-unavailable')); };
+    document.head.append(sheet);
+  });
+  const {openMap} = await import('./map.mjs');
+  mapIssue='';
+  const view = openMap(mapPanel.viewport,pick,()=>{
+    mapIssue='Map data unavailable. Browse the same businesses in the list.';
+    mapPanel.status.textContent=mapIssue;
+  });
+  return view;
 }
 async function refreshMap() {
-  $('map-panel').hidden=!mapMode;
-  if (!mapMode) { $('selection').hidden=true; return; }
-  if (!mapView) $('map-state').textContent='Loading the neighbourhood map…';
+  const dock=$('map-dock');
+  dock.hidden=!mapMode;
+  if (!mapMode) return;
   try {
-    if (!loading) loading=import('./map.mjs').then(({openMap})=>openMap($('map'),pick,()=>{
-      $('map-state').textContent='Map data unavailable (map-data-unavailable). All listings are in the list.';
-    })).catch(error=>{ loading=null; throw error; });
+    loading ??= loadMap().catch(error=>{ loading=null; throw error; });
     mapView=await loading;
     if (!mapMode) return;
-    $('map-state').textContent = visible.some(row => !row.coords)
-      ? 'Listings without a location appear in the list. Map data from Natural Earth, public domain.'
-      : 'Singapore · Natural Earth, public domain.';
+    mapPanel.fit.disabled=!visible.some(row=>row.coords);
+    mapPanel.status.textContent=mapStatus();
     pick(selected);
   } catch {
-    $('map-state').textContent='Map unavailable (map-unavailable). Browse the same results in the list.';
+    const status=mapPanel?.status ?? $('map-loading');
+    status.textContent='Map unavailable. Browse the same businesses in the list.';
   }
 }
 function resultRow(row) {
@@ -121,7 +174,7 @@ function resultRow(row) {
   card.append(mark,info);
   if (mapMode) {
     if (row.coords) info.append(button('Locate on map','text-button',()=>{
-      pick(row.id); $('map').querySelector('[data-id="'+row.id+'"]')?.focus({preventScroll:false});
+      pick(row.id); mapView?.focusPin(row.id);
     }));
     else info.append(el('small','List only · location unavailable'));
   }
@@ -174,7 +227,7 @@ function listing(id) {
   radius.value='5';
   const alternatives=el('div');
   function related() {
-    const others=nearbyAlternatives(rows,row,Number(radius.value),(a,b)=>LngLat.convert(a).distanceTo(LngLat.convert(b)));
+    const others=nearbyAlternatives(rows,row,Number(radius.value),(a,b)=>sphericalDistanceMeters(a,b,6371008.8));
     alternatives.replaceChildren();
     if (!row.coords) { alternatives.append(el('p','This listing has no map location.')); return; }
     if (!others.length) { alternatives.append(el('p','No other '+row.category.toLowerCase()+' listings within '+radius.value+' km.')); return; }
@@ -244,8 +297,8 @@ for (const id of ['area','category']) $(id).addEventListener('change',render);
 window.addEventListener('hashchange',render);
 const small=matchMedia('(max-width:730px)');
 function positionMap() {
-  if(small.matches) $('filters').before($('map-panel'),$('selection'));
-  else document.querySelector('.side').prepend($('map-panel'),$('selection'));
+  if(small.matches) $('filters').before($('map-dock'));
+  else document.querySelector('.side').prepend($('map-dock'));
   mapView?.update(visible,selected);
 }
 positionMap(); small.addEventListener('change',positionMap);

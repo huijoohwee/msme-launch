@@ -36,8 +36,10 @@
       <div id="results"></div>
     </section>
     <aside class="side">
-      <section id="map-panel" hidden aria-label="Launch locations"><div id="map" tabindex="0" aria-label="Singapore launch map"></div><p id="map-state" role="status"></p><p class="map-credit">Planning areas · <a href="https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view" rel="noopener noreferrer" target="_blank">URA 2019</a> · <a href="https://data.gov.sg/open-data-licence" rel="noopener noreferrer" target="_blank">Singapore Open Data Licence</a></p></section>
-      <section id="selection" hidden aria-live="polite"></section>
+      <div id="map-dock" hidden>
+        <p id="map-loading" role="status">Loading the neighbourhood map…</p>
+        <template id="map-credit">Land · Natural Earth (public domain). Planning areas · <a href="https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view" rel="noopener noreferrer" target="_blank">URA 2019</a> · <a href="https://data.gov.sg/open-data-licence" rel="noopener noreferrer" target="_blank">Singapore Open Data Licence</a></template>
+      </div>
       <section class="pack-link">
         <h2>Opening a business?</h2>
         <p>Prepare a free launch brief or get hands-on help with an Opening Pack.</p>

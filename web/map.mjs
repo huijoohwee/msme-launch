@@ -1,78 +1,119 @@
 import {Map as CityMap, Marker, NavigationControl, setWorkerUrl} from 'map-engine';
-import {deriveRegionalPoiLongitudeSpan} from 'longitude-owner';
+import {geographicBounds} from 'geo-owner';
+import {openMapLibreView, geoView} from 'geo-views';
+import {renderSvgView} from 'svg-view';
+import {directoryStyle,applyDirectoryPalette} from 'directory-style';
+import {createMapMarker, readMapPalette} from 'map-panel-owner';
 import land from 'singapore-land';
 import planningAreas from '../data/planning-areas.geojson' with {type:'json'};
+import 'map-panel-style';
 import 'map-style';
 
+const home = {center:[103.846, 1.33], zoom:10};
+
+const pack = {land, areas:planningAreas, groupProperty:'region', groupFills:{
+  'Central Region':'land', 'West Region':'area-muted', 'North-East Region':'area-muted',
+}};
+
 export function openMap(container, onPick, onError) {
-  const sheet = document.createElement('link');
-  sheet.rel = 'stylesheet'; sheet.href = new URL('./map-view.css', import.meta.url).href;
-  document.head.append(sheet);
   setWorkerUrl(new URL('./maplibre-gl-worker.js', import.meta.url).href);
-  const style = getComputedStyle(container);
-  const token = name => style.getPropertyValue(name).trim();
-  const fills=()=>['match',['get','region'],
-    'Central Region',token('--island-bg'),'North-East Region',token('--kg-app-bg'),
-    'West Region',token('--kg-kanban-group-bg'),token('--kg-surface-bg')];
-  const map = new CityMap({container,center:[103.846,1.33],zoom:10, maxZoom:16, minZoom:8,
-    attributionControl:false,dragRotate:false, pitchWithRotate:false, canvasContextAttributes:{antialias:true},
-    style:{version:8,sources:{island:{type:'geojson',data:land},areas:{type:'geojson',data:planningAreas}},layers:[
-      {id:'sea',type:'background',paint:{'background-color':token('--kg-accent-soft-bg')}},
-      {id:'land',type:'fill',source:'island',paint:{'fill-color':token('--island-bg')}},
-      {id:'coast',type:'line',source:'island',paint:{'line-color':token('--kg-text-tertiary'),'line-width':1}},
-      {id:'district-fill',type:'fill',source:'areas',paint:{'fill-color':fills()}},
-      {id:'district-border',type:'line',source:'areas',paint:{'line-color':token('--kg-text-tertiary'),'line-width':0.8,'line-opacity':0.65}},
-      {id:'district-label',type:'symbol',source:'areas',minzoom:10,layout:{'text-field':['get','name'],'text-font':['sans-serif'],'text-size':12,'text-padding':7},
-        paint:{'text-color':token('--kg-text-secondary'),'text-halo-color':token('--kg-surface-bg'),'text-halo-width':1.5}}
-    ]}});
+  // Keep the same local results and keyboard actions on devices without a WebGL context.
+  let map;
+  try {
+    map = openMapLibreView('offline-directory', options=>new CityMap(options), {
+      container,...home,maxZoom:16,minZoom:8,locale:{'Map.Title':'Singapore business locations'},
+      attributionControl:false,dragRotate:false,pitchWithRotate:false,canvasContextAttributes:{antialias:true},
+      style:directoryStyle(pack,readMapPalette(container)),
+    });
+  } catch (error) {
+    if (!/WebGL|graphics context/i.test(String(error))) throw error;
+    container.replaceChildren();
+    container.classList.remove('maplibregl-map');
+    return svgDirectory(container,onPick);
+  }
+  // MapLibre 6 can return after its synchronous GPU error, before installing a painter.
+  if (!map.getCanvas().getContext('webgl2')) {
+    container.replaceChildren();
+    container.classList.remove('maplibregl-map');
+    return svgDirectory(container,onPick);
+  }
   const markers = new Map();
   map.addControl(new NavigationControl({showCompass:false}), 'top-right');
-  map.on('error', e => onError(e.error?.message || 'map-data-unavailable'));
+  map.on('error', onError);
   let loaded = false;
   function updateTheme() {
-    if (!loaded) return;
-    map.setPaintProperty('sea','background-color',token('--kg-accent-soft-bg'));
-    map.setPaintProperty('land','fill-color',token('--island-bg'));
-    map.setPaintProperty('district-fill','fill-color',fills());
-    map.setPaintProperty('district-border','line-color',token('--kg-text-tertiary'));
-    map.setPaintProperty('district-label','text-color',token('--kg-text-secondary'));
-    map.setPaintProperty('district-label','text-halo-color',token('--kg-surface-bg'));
-    map.setPaintProperty('coast','line-color',token('--kg-text-tertiary'));
+    if (loaded) applyDirectoryPalette(map,pack,readMapPalette(container));
   }
-  map.once('style.load',()=>{
-    loaded=true;
-    updateTheme();
-  });
-  let ids = null;
-  return {
-    updateTheme,
-    update(rows, selected) {
-      map.resize();
-      const located = rows.filter(r => r.coords);
-      const nextIds = JSON.stringify(located.map(r => r.id));
-      if (ids !== nextIds) {
-        for (const marker of markers.values()) marker.remove();
-        markers.clear();
-        const namedAreas=new Set();
-        located.forEach(row => {
-          const pin = document.createElement('button');
-          pin.className='map-pin'; pin.textContent=row.name.split(/\s+/).find(Boolean)?.slice(0,1) ?? '•'; pin.type='button';
-          if (!namedAreas.has(row.area)) { pin.dataset.area=row.area; namedAreas.add(row.area); }
-          pin.dataset.id=row.id; pin.setAttribute('aria-label','Select ' + row.name); pin.title=row.name;
-          pin.addEventListener('click',() => onPick(row.id,true));
-          markers.set(row.id, new Marker({element:pin}).setLngLat(row.coords).addTo(map));
-        });
-        if (located.length === 1) map.jumpTo({center:located[0].coords,zoom:12});
-        if (located.length > 1) {
-          const span=deriveRegionalPoiLongitudeSpan(located.map(r=>r.coords[0]));
-          const latitudes=located.map(r=>r.coords[1]);
-          map.fitBounds([[span.west,Math.min(...latitudes)],[span.east,Math.max(...latitudes)]],{padding:42,maxZoom:13,duration:0});
-        }
-        ids=nextIds;
-      }
-      for (const [id,marker] of markers) marker.getElement().setAttribute('aria-pressed',String(id === selected));
-      const picked=markers.get(selected);
-      if (picked && !map.getBounds().contains(picked.getLngLat())) map.panTo(picked.getLngLat(),{duration:0});
+  map.once('style.load',()=>{ loaded=true; updateTheme(); });
+
+  function fit() {
+    map.resize();
+    const points = [...markers.values()].map(marker => marker.getLngLat().toArray());
+    if (!points.length) { map.jumpTo(home); return; }
+    map.fitBounds(geographicBounds(points), {padding:38, maxZoom:points.length === 1 ? 12 : 13, duration:0});
+  }
+  function update(rows, selected) {
+    map.resize();
+    const located = rows.filter(row => row.coords);
+    const ids = new Set(located.map(row => row.id));
+    let changed = false;
+    for (const [id, marker] of markers) {
+      if (ids.has(id)) continue;
+      marker.remove();
+      markers.delete(id);
+      changed = true;
     }
-  };
+    const areas = new Set();
+    for (const row of located) {
+      let marker = markers.get(row.id);
+      if (!marker) {
+        const pin = createMapMarker(container.ownerDocument, {
+          label:'Select '+row.name, glyph:[...row.name.trim()][0], onSelect:()=>onPick(row.id,true),
+        });
+        pin.dataset.id = row.id;
+        marker = new Marker({element:pin}).setLngLat(row.coords).addTo(map);
+        // The native button owns the interaction role; MapLibre defaults custom markers to images.
+        pin.setAttribute('role','button');
+        markers.set(row.id,marker);
+        changed = true;
+      }
+      const pin = marker.getElement();
+      pin.setAttribute('aria-pressed',String(row.id === selected));
+      if (row.id === selected || !areas.has(row.area)) pin.dataset.caption = row.id === selected ? row.name : row.area;
+      else delete pin.dataset.caption;
+      areas.add(row.area);
+    }
+    if (changed) fit();
+    const picked = markers.get(selected);
+    if (picked && !map.getBounds().contains(picked.getLngLat())) map.panTo(picked.getLngLat(),{duration:0});
+  }
+  return {mode:'offline-directory',updateTheme,update,fit,focusPin:id=>markers.get(id)?.getElement().focus()};
+}
+
+function svgDirectory(container, onPick) {
+  let currentRows = [], ids = null;
+  const targets = new Map();
+  function fit() {
+    const places = currentRows.map(row=>({id:row.id,label:'Select '+row.name,point:row.coords}));
+    const svg = renderSvgView(container.ownerDocument,{
+      label:'Singapore business locations · '+geoView('2d-svg').label,places,
+      width:Math.max(1,container.clientWidth),height:Math.max(1,container.clientHeight),
+      onSelect:id=>onPick(id,true),
+    });
+    targets.clear();
+    for (const target of svg.querySelectorAll('[data-place-id]')) targets.set(target.dataset.placeId,target);
+    container.replaceChildren(svg);
+  }
+  let selectedId;
+  function syncSelection() {
+    for (const [id,target] of targets) target.setAttribute('aria-pressed',String(id===selectedId));
+  }
+  function update(rows, selected) {
+    currentRows = rows.filter(row=>row.coords);
+    const nextIds = JSON.stringify(currentRows.map(row=>row.id));
+    if (nextIds!==ids) { fit(); ids=nextIds; }
+    selectedId=selected;
+    syncSelection();
+  }
+  return {mode:'2d-svg',update,fit(){fit();syncSelection()},updateTheme(){},focusPin:id=>targets.get(id)?.focus()};
 }
