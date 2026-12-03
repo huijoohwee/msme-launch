@@ -35,7 +35,7 @@ async function screenMatches(page) {
   },undefined,{timeout:6000});
 }
 
-async function pan(page,mobile) {
+async function pan(page,mobile,whileHeld) {
   const canvas=page.locator('#map canvas');
   await canvas.scrollIntoViewIfNeeded();
   const box=await canvas.boundingBox();
@@ -43,16 +43,23 @@ async function pan(page,mobile) {
   const dx=box.width*.65;
   if (!mobile) {
     await page.mouse.move(start.x,start.y); await page.mouse.down();
-    await page.mouse.move(start.x+dx,start.y,{steps:8}); await page.mouse.up();
+    try {
+      await page.mouse.move(start.x+dx,start.y,{steps:8});
+      await whileHeld?.();
+    } finally { await page.mouse.up(); }
     return;
   }
   const client=await page.context().newCDPSession(page);
   await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[start]});
-  for (let i=1;i<=8;i++) await client.send('Input.dispatchTouchEvent',{
-    type:'touchMove',touchPoints:[{x:start.x+dx*i/8,y:start.y}],
-  });
-  await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-  await client.detach();
+  try {
+    for (let i=1;i<=8;i++) await client.send('Input.dispatchTouchEvent',{
+      type:'touchMove',touchPoints:[{x:start.x+dx*i/8,y:start.y}],
+    });
+    await whileHeld?.();
+  } finally {
+    await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await client.detach();
+  }
 }
 
 export async function checkMapArea(browser,url,width) {
@@ -79,6 +86,9 @@ export async function checkMapArea(browser,url,width) {
     const {decodePolyline6ToLngLatPairs}=await ownerImport('agentic-geo','src/routes.mjs');
     const track=data.walks.find(walk=>walk.fromId==='common-loaf' && walk.toId==='paper-harbour');
     const expected=decodePolyline6ToLngLatPairs(track.polyline6,{strict:true});
+    const {sphericalDistanceMeters}=await ownerImport('agentic-geo','src/core.mjs');
+    const directMeters=Math.round(sphericalDistanceMeters(track.fromPoint,track.toPoint,6371008.8));
+    await page.getByText('The business pins are '+directMeters+' m apart in a straight line.',{exact:false}).waitFor();
     await page.waitForFunction(()=>window.testWalkingGeometry?.length>2);
     assert.deepEqual(await page.evaluate(()=>window.testWalkingGeometry),expected);
     assert.deepEqual([expected[0],expected.at(-1)],track.waypoints);
@@ -110,22 +120,42 @@ export async function checkMapArea(browser,url,width) {
     await walk.click(); await walk.click();
     await page.waitForFunction(()=>document.querySelectorAll('#results article').length===2);
     for(let attempt=0;attempt<3 && await cards.count();attempt++) {
-      await pan(page,width===360);
+      await pan(page,width===360,attempt===0?async()=>{
+        // Require the list to change before the finger or mouse button is released.
+        await page.waitForFunction(()=>document.querySelectorAll('#results article').length<2,undefined,{timeout:5000});
+        await screenMatches(page);
+      }:undefined);
       await screenMatches(page);
     }
     await page.getByText(/^No businesses in this map area/).waitFor({timeout:6000});
     assert.equal(await cards.count(),0);
+    assert.equal(await walk.getAttribute('aria-pressed'),'true');
+    await page.reload();
+    await page.getByText(/^No businesses in this map area/).waitFor();
+    assert.equal(await walk.getAttribute('aria-pressed'),'true');
+    await page.waitForFunction(()=>window.testWalkingGeometry?.length>2);
+    assert.deepEqual(await page.evaluate(()=>window.testWalkingGeometry),expected);
+    const fitWalk=page.getByRole('button',{name:'Fit walk',exact:true});
+    await fitWalk.click();
+    await screenMatches(page);
+    assert.equal(await cards.count(),2);
+    await pan(page,width===360);
+    await page.waitForFunction(()=>!document.getElementById('card-common-loaf'));
+    await page.getByRole('button',{name:'Show in list'}).click();
+    await page.waitForFunction(()=>document.activeElement?.closest('#card-common-loaf'));
+    assert.equal(await walk.getAttribute('aria-pressed'),'true');
     await page.getByRole('button',{name:'Fit locations'}).click();
     await screenMatches(page);
     assert.equal(await cards.count(),5);
     await control.click();
     assert.equal(await cards.count(),6);
     await page.getByRole('searchbox').fill('Roving');
+    assert.equal(await page.getByRole('region',{name:'Selected business'}).isVisible(),false);
     await control.click();
     assert.equal(await cards.count(),0);
     await control.click();
     await page.locator('#card-roving-repair').waitFor();
     assert.deepEqual(errors,[]); assert.deepEqual(outside,[]);
-    console.log(width+'px direct map, offline walking path, viewport pan/zoom, fit, list-only recovery: passed');
+    console.log(width+'px live drag, zoom, saved route offscreen and offline reload, fit walk, list focus and list-only recovery: passed');
   } finally { await ctx.close(); }
 }
