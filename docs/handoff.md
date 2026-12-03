@@ -39,8 +39,10 @@ The application release is `c0212ce5822ef1c7485aeccb82e5cf1976feb65f` (PR #5). T
 |---|---|---|
 | Hosted Dev | `8c8b2eaf-0f6f-4b63-a28c-3b7d81ac1987` | All 26 public files matched source artifact hashes. The immutable deployment and Dev alias passed browser checks. [Dev](https://dev.msme-launch.pages.dev/#map) |
 | Production | `ec4277ec-f5ec-4353-baec-2fc4ef3f198a` | Served edition `17278ec6ee017622b7ce` and the same 26 file hashes on the stable and immutable origins. [Live map](https://msme-launch.pages.dev/#map) · [Immutable health](https://ec4277ec.msme-launch.pages.dev/health.json) |
-| Demo | `8b4013bf-1b7a-496a-a06e-cc528417b267` | Six labelled fictional businesses, five map markers and an offline fixture listing at 360 and 1280 px. [Sample map](https://demo.msme-launch.pages.dev/#map) |
-| Recovery rehearsal | `93ab590b-267e-4347-9b4a-9455e628ad20` | The empty v0.1 recovery edition `ede96200512b3f2c5c68` passed file, CSP and offline board/map checks on its own preview. [Recovery health](https://93ab590b.msme-launch.pages.dev/health.json) |
+| Demo | `a268f956-a985-4619-8537-f3d85a1dd198` | Six labelled fictional businesses, five map markers and an offline fixture listing at 360 and 1280 px. [Sample map](https://demo.msme-launch.pages.dev/#map) |
+| Recovery rehearsal | `0684d333-4a63-4775-8393-c968dd4fc36d` | The empty v0.1 recovery edition `ede96200512b3f2c5c68` passed file, CSP and offline board/map checks on its own preview. [Recovery health](https://0684d333.msme-launch.pages.dev/health.json) |
+
+The in-app browser discovered the hosted WebMCP tool and called `@today`. Production returned an empty board at `c0212ce5822ef1c7485aeccb82e5cf1976feb65f`. The sample returned three scheduled openings at its build revision `bc93b76b64cf1f0f35fe8d3c55405c9125b85c03`. Recovery was built at `8131be47461779079e3dab7d40135e65e0a3ae2c`, which has the same runtime files as `f0f32418e4e74aa770a8604f0e9fdc6423617d7c`.
 
 The verified application ZIP has SHA-256 `e72e7488383e4fa2a57390d0d152b4752f7345108ba8ce66f672a5ca2bcb0ce8`. The Pages ZIP adds two hosting settings and has SHA-256 `e5ecb25adcd1921c8dc3d84cf3d8bfb8e27c45fb974da3b97a4396a3c7ad523e`. Dev and production received the same unpacked files via Wrangler Direct Upload. The standalone project uses static assets and its provider-assigned hostname. Static requests have a published price of zero, including at high traffic. [Provider pricing](https://developers.cloudflare.com/pages/functions/pricing/)
 

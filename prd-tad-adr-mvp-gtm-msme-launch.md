@@ -262,7 +262,7 @@ The minimum slice is ML-F1, ML-F2, ML-F5 and ML-F6. Development checks cover the
 | ML-V5 | Public projection tests cover moderation, dates and consent. The private ledger records rejection feedback. | Curator's first live decision |
 | ML-V6 | The offline form and private ledger support intake, matched payment, idempotent delivery and refunds. Concurrent confirmations produce one transition. | Verified settlement and delivery within 48 hours |
 | ML-V7 | A private seven-day recap isolates businesses and deduplicates observations in fixture tests. | Measurement consent and private founder delivery |
-| ML-V8 | CLI, MCP stdio and the browser WebMCP harness agree on the public board. | Additional native hosts |
+| ML-V8 | CLI, MCP stdio and the WebMCP harness agree. The in-app browser queried the hosted production and demo boards. | Additional native hosts |
 | ML-V9 | Link tests cover approved hosts, consent and withdrawal. Hosted browsing issued zero external application requests. | Operator approval of production social hosts |
 
 **Five-minute demo.** Open the sample, filter by neighbourhood, locate a business on the map, open its permanent listing and review QR, then reload offline. The production board is reserved for approved founders. [Open the sample edition](https://demo.msme-launch.pages.dev/#map)
