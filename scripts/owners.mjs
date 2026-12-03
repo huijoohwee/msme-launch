@@ -20,7 +20,7 @@ const assets = {
     'site/vendor/typography.css','site/vendor/graph-profile.css','site/vendor/base-profile.css',
     'site/THIRD-PARTY-NOTICES.txt','LICENSE',
   ],
-  'agentic-geo': ['src/core.mjs','src/routes.mjs','src/views.mjs','src/svg-view.mjs','src/directory-view.mjs','LICENSE'],
+  'agentic-geo': ['src/core.mjs','src/routes.mjs','src/views.mjs','src/svg-view.mjs','src/directory-view.mjs','data/land/singapore.json','data/sg/planning-areas/planning-areas.geojson','data/sg/planning-areas/manifest.json','LICENSE'],
   'agentic-graph': ['canvas/package.json','config/license-registry.json'],
   'agentic-commerce-os': ['public/local-first/launch.js','public/local-first/drafts.js','public/local-first/record-links.js','LICENSE'],
   'agentic-gateway': ['resolver.mjs','vendor/agentic-base/record-links.mjs','LICENSE'],

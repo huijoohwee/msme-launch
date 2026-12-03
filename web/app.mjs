@@ -205,7 +205,7 @@ function mapStatus(shown) {
   const missing = visible.length-located;
   if (followMap && mapView?.inView) return shown.length+' of '+located+' mapped businesses in view.'+
     (missing?' Turn off the map-area filter to include '+missing+' list-only '+(missing===1?'business.':'businesses.'):'');
-  const label = mapView?.mode === '2d-svg' ? 'SVG fallback · ' : '';
+  const label = mapView?.renderer === 'svg' ? 'Offline directory · SVG fallback · ' : '';
   return label+located+' mapped '+(located===1?'business':'businesses')+
     (missing?' · '+missing+' in the list only.':'.');
 }
