@@ -25,7 +25,10 @@
   <div id="connection" role="status" hidden></div>
   <div id="workspace" class="workspace">
     <section class="feed" aria-labelledby="results-title">
-      <div class="panel-heading"><h2 id="results-title">Daily launches</h2></div>
+      <div class="panel-heading">
+        <h2 id="results-title">Daily launches</h2>
+        <button id="clear-filters" type="button" class="agentic-toolbar-item" hidden>Clear filters</button>
+      </div>
       <div class="filters agentic-form-controls" id="filters">
         <label class="search-field">Find an opening <input type="search" id="search" placeholder="Name or neighbourhood" autocomplete="off"></label>
         <div id="date-label"></div>
