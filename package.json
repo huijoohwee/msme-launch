@@ -1,6 +1,6 @@
 {
   "name": "msme-launch",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -11,7 +11,7 @@
     "doctor": "agentic-os doctor",
     "lane": "agentic-os start",
     "land": "agentic-os land",
-    "check": "node --test test/domain.test.mjs && node scripts/build.mjs && node test/agents.mjs",
+    "check": "node --test test/domain.test.mjs test/concierge.test.mjs && node scripts/build.mjs && node test/agents.mjs",
     "build": "node scripts/build.mjs",
     "dev": "node scripts/serve.mjs --sample",
     "preview": "node scripts/serve.mjs",
@@ -22,7 +22,8 @@
     "sync:canonical": "agentic-os canonical-sync",
     "query": "node scripts/query.mjs",
     "offer:assess": "node scripts/offer.mjs",
-    "mcp": "node scripts/mcp.mjs"
+    "mcp": "node scripts/mcp.mjs",
+    "concierge": "node scripts/concierge.mjs"
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "1.32.1",
@@ -30,6 +31,7 @@
     "esbuild": "0.25.12",
     "maplibre-gl": "6.4.1",
     "playwright-core": "1.62.1",
+    "qrcode-generator": "2.0.4",
     "topojson-client": "3.1.0",
     "world-atlas": "2.0.2"
   }

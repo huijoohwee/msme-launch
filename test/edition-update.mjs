@@ -66,3 +66,39 @@ export async function checkEditionUpdate(browser) {
     await new Promise(resolve=>server.close(resolve));
   }
 }
+
+// Use an actual built v0.1 edition when validating the one-time migration.
+export async function checkLegacyMigration(browser, predecessor) {
+  const {resolve,sep,extname}=await import('node:path');
+  const before=resolve(predecessor), after=resolve('dist/sample');
+  let root=before;
+  const types={'.js':'application/javascript','.css':'text/css','.html':'text/html','.json':'application/json'};
+  const server=createServer(async(req,res)=>{
+    const pathname=new URL(req.url,'http://localhost').pathname;
+    const file=resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
+    if (!file.startsWith(root+sep)) return res.writeHead(404).end();
+    try { const bytes=await readFile(file); res.writeHead(200,{'Content-Type':types[extname(file)]||'text/plain','Cache-Control':'no-store'}).end(bytes); }
+    catch { res.writeHead(404).end(); }
+  });
+  await new Promise(done=>server.listen(0,'127.0.0.1',done));
+  const ctx=await browser.newContext();
+  try {
+    const page=await ctx.newPage();
+    const url='http://127.0.0.1:'+server.address().port;
+    await page.goto(url+'/#listing/common-loaf');
+    await page.waitForFunction(()=>navigator.serviceWorker.controller && /votes/.test(document.querySelector('#listing').textContent));
+    await page.reload();
+    await page.waitForFunction(()=>/votes/.test(document.querySelector('#listing').textContent));
+    root=after;
+    await page.evaluate(()=>navigator.serviceWorker.getRegistration().then(r=>r.update()));
+    await page.getByText('Show review QR').waitFor();
+    await ctx.setOffline(true);
+    await page.reload();
+    assert.equal(new URL(page.url()).hash,'#listing/common-loaf');
+    assert.equal(await page.locator('h1').textContent(),'Common Loaf');
+    assert.doesNotMatch(await page.locator('#listing').innerText(),/votes|ranking/i);
+    await page.goto(url+'/#board/2026-12-01');
+    await page.waitForFunction(()=>document.querySelector('.row-title')?.textContent==='Little Mill');
+    console.log('Actual v0.1 → v0.2 offline upgrade, archive order and permanent slug: passed');
+  } finally { await ctx.close(); server.closeAllConnections(); await new Promise(done=>server.close(done)); }
+}

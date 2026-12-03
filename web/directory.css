@@ -1,0 +1,35 @@
+@import './style.css';
+
+.shop-mark { display:grid; place-items:center; width:2rem; height:2rem; border-radius:var(--agentic-control-radius); background:var(--kg-accent-soft-bg); color:var(--agentic-control-selected-foreground); font-weight:650; font-size:var(--kg-text-xs) }
+.row .listing-meta { margin-bottom:.35rem }
+.row .row-title { font-size:var(--kg-text-lg) }
+.row > div { min-width:0; overflow-wrap:anywhere }
+.search-field input, #brief-form input, #brief-form textarea, #brief-form select {
+  font:inherit; color:var(--kg-text-primary); background:var(--kg-surface-bg); border:var(--agentic-control-border); border-radius:var(--agentic-control-radius); padding:.45em .65em; min-width:0
+}
+.search-field { flex:1 1 12rem }
+.pack-link, #pack > * { border:var(--kg-surface-border); border-radius:var(--agentic-panel-radius); background:var(--kg-surface-bg); padding:var(--agentic-dashboard-inset) }
+.pack-link h2, #pack h2 { margin:0; font-size:var(--kg-text-lg) }
+.pack-link p, #pack p { line-height:1.5; color:var(--kg-text-secondary) }
+.pack-link a, .profile-links a { color:var(--agentic-control-selected-foreground) }
+.area-link > svg { transform:rotate(-90deg) }
+#pack { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:var(--agentic-dashboard-section-gap) }
+#brief-form, #brief-form label, .profile-links { display:grid; gap:.6rem }
+#brief-form label { font-weight:600; gap:.2em }
+#brief-form button { justify-self:start; font:inherit; border:var(--agentic-control-border); border-radius:var(--agentic-control-radius); padding:.6rem 1rem; background:var(--kg-accent-soft-bg); color:var(--agentic-control-selected-foreground) }
+#brief-status:empty { display:none }
+#listing details { margin:.6em 0 }
+#listing details img { display:block; margin-top:.5em }
+.map-credit { margin:0; padding:0 14px 10px; color:var(--kg-text-secondary); font-size:var(--kg-text-xs) }
+.map-workspace .side { position:sticky; top:4rem }
+.map-workspace #map { height:clamp(22rem,60vh,46rem) }
+@media (min-width:731px) {
+  .workspace.map-workspace { grid-template-columns:minmax(19rem,.85fr) minmax(0,1.5fr) }
+  .map-workspace #results { max-height:62vh; overflow:auto }
+}
+@media (max-width:730px) {
+  #pack { grid-template-columns:minmax(0,1fr) }
+  .row { grid-template-columns:2rem minmax(0,1fr) }
+  .map-workspace #map { height:clamp(16rem,42svh,29rem) }
+  .map-workspace .side { position:static }
+}

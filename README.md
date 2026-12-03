@@ -1,6 +1,6 @@
 # MSME Launch
 
-A Singapore daily launch board and neighbourhood directory. The first edition supports concierge moderation, dated boards, permanent listings, category and area filters, nearby alternatives and a synchronised list and map. The browser saves the edition for offline reading. The live input starts empty. Six fictional records illustrate the experience in a separately labelled sample edition.
+Discover independent Singapore openings on a dated board, in a searchable directory or on a local map. Board order is alphabetical, with submission time and slug breaking ties. The public edition contains approved, consented listings. Six fictional examples are available in the sample edition. The live records start empty.
 
 ## Run locally
 
@@ -17,20 +17,36 @@ Open the printed loopback URL. Dev serves the sample edition with report-only CS
 
 ## Publish a concierge listing
 
-1. Obtain the founder's permission. Keep contact information and conversation notes in the operator's private records.
-2. Add one row to `data/launches.json`. Use `data/sample.json` for the field shape. Choose a permanent, unique slug. Set `status` to `pending`, `votes` to zero, and `coords` to longitude/latitude or `null`. Use a real launch date and a UTC submission timestamp.
-3. Run `npm run curate` to inspect the Base Kanban queue, area/category matrix and monthly calendar. A month argument such as `npm run curate -- 2026-12` selects a schedule.
-4. After human review, change the status to `approved` or `rejected`. Rebuild and inspect the live preview. Approval and the scheduled date must both allow publication. Reuse the slug for corrections so shared links remain valid.
-5. Use the product lane and release workflow for integration. Ship the verified static artifact only after the separate environment gate opens.
+1. A founder can open **Prepare a launch brief**, choose a free launch or an Opening Pack, and download the details for their curator. The brief is prepared on the device. The operator receives it through an agreed private channel.
+2. Retain permission privately and place an opaque `consentRef` in the launch row. Choose a permanent slug, start with `status: "pending"`, and supply the opening and scheduled dates, UTC submission timestamp and longitude/latitude or `null`. The operator reviews eligibility and source material before setting `approved`. Older inputs may contain a vote value. Add missing permission references before publication.
+3. Run `npm run curate` to inspect the Base Kanban queue, area × category table, calendar and withheld fields. An example schedule is `npm run curate -- 2026-12`. A rejected record stays private. Use the ledger to record the reason and obtain the founder's feedback text.
+4. Optional `founderNote` and `openingOffer` each accept `{text, consentRef}`. The review destination accepts `review: {url, consentRef}`. Each entry in `social` takes the same URL shape. Set `withdrawn: true` on a field or listing to suppress it at the next build. See [sample records](data/sample.json).
+5. Set `MSME_APPROVED_SOCIAL_HOSTS` to the operator-approved comma-separated exact hostnames when building or querying the live edition. Its default is empty. Review links require a valid HTTPS destination and permission. Only a visitor clicking a link opens the destination. The QR image is generated locally during the build. The sample uses reserved example domains.
+6. Rebuild after each change and at Singapore midnight. Open `#board/YYYY-MM-DD` for a dated archive, `#listing/SLUG` for a permanent listing and `#map` for the synchronized directory map. A saved edition updates when the device reconnects and installs a complete snapshot.
 
-Votes in the current edition are snapshot counts. Pressing a vote control reports `intake-unavailable` and preserves the count. Public submission resolves to `concierge-only`. Featured records fail validation while commerce settlement verification is unavailable. Founder demand, visitor retention and payments require real observations.
+## Private concierge ledger
+
+Use `npm run concierge -- COMMAND < event.json` from the product checkout. The CLI uses Node’s built-in SQLite and keeps the ledger in the operator’s private user directory, outside the static site. Use `MSME_LEDGER=/absolute/private/path/concierge.sqlite` for a dedicated ledger. Back it up privately, including all records of receipts and refunds. Keep contact details, founder conversations, evidence files and sensitive payment data in the operator's existing private records. Only enter opaque references in events.
+
+Each write needs a unique `event` ID and a UTC `at` timestamp in the form `2026-12-03T09:00:00Z`. Replay the same event after an interrupted command. The ledger commits the event and state change in one transaction. A changed payload reusing an event ID is rejected.
+
+| Command | Additional event fields | Result |
+|---|---|---|
+| `open` | `pack`, `business` (slug), `consentRef`, agreed `amountMinor` and three-letter `currency` | Record complete intake. The 48-hour due time starts at `at`. |
+| `confirm-payment` | `pack`, `receipt`, `verifiedBy`, matching `amountMinor` and `currency` | Use only after a human independently checks the payment. Opens one fulfilment task. Each receipt belongs to one pack. |
+| `deliver` | `pack`, `materialsRef` | Record delivery of the opening page, listing, review link/QR and roundup tip. The ledger reports whether delivery was late. |
+| `refund` | `pack`, `refundRef`, matching `amountMinor` and `currency` | Record a verified full refund, retain payment and delivery history, and stop outstanding fulfilment. |
+| `reject` | `business`, `reason` | Record a private explanation after marking the launch rejected in the moderation source. |
+| `observe` | `business`, `kind` (`page-view` or `link-open`) | Record an observation from the approved private measurement process. No public telemetry runs. |
+
+Inspect a pack with `npm run concierge -- status PACK`. Use `feedback SLUG` to prepare private rejection feedback. After the seven-day window from launch midnight in Singapore, `recap SLUG` returns that founder’s recorded events for private delivery. Missing observations mean missing measurement. They do not establish traffic or demand.
 
 ## Agent and owner interfaces
 
 - `npm run query -- --sample @today` queries the sample day. Use `npm run query -- '#category' Retail` for the live directory or omit arguments for discovery.
 - For an MCP host, register the executable `node` with the absolute path to `scripts/mcp.mjs` as its argument. Append `--sample` for fixtures. Stdio discovery exposes `query_launch_directory`. The WebMCP adapter registers the same read-only tool when a browser host exposes tool registration.
 - `npm run offer:assess -- path/to/private-draft.json` runs the commerce owner's read-only offer setup assessment. Its input is the owner's title/launch draft. Payment, checkout activation and featuring require separate evidence.
-- The map uses the exact FOSS MapLibre version from Graph's pinned manifest, Geo longitude bounds and local Natural Earth geometry distributed by world-atlas. Graph's source licence registry classifies its application code as private. The board, directory, map and listing screens use the native dashboard layout, header, cards, icons and toolbar from the pinned design system. Graph’s Agent Mission dashboard uses the same layout through its React adapter. Map data and styles ship locally.
+- The map uses the exact FOSS MapLibre version from Graph's pinned manifest, Geo longitude bounds and local Natural Earth geometry distributed by world-atlas. Graph's source licence registry classifies its application code as private. The board, directory, map and listing screens use the native dashboard layout, header, icons and toolbar from the pinned design system. Graph’s Agent Mission dashboard uses the same layout through its React adapter. Map data, labels and styles ship locally. The map also includes simplified URA planning-area boundaries (55 areas, plan year 2019). These are indicative boundaries. [Dataset](https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view) · [Singapore Open Data Licence](https://data.gov.sg/open-data-licence).
 
 ## Verification and release
 

@@ -25,8 +25,9 @@
   <div id="connection" role="status" hidden></div>
   <div id="workspace" class="workspace">
     <section class="feed" aria-labelledby="results-title">
-      <div class="panel-heading"><h2 id="results-title">Daily launches</h2><span class="count" id="result-count" aria-live="polite"></span></div>
+      <div class="panel-heading"><h2 id="results-title">Daily launches</h2></div>
       <div class="filters agentic-form-controls" id="filters">
+        <label class="search-field">Find an opening <input type="search" id="search" placeholder="Name or neighbourhood" autocomplete="off"></label>
         <div id="date-label"></div>
         <label>Category <select id="category"><option value="">All categories</option></select></label>
         <label>Area <select id="area"><option value="">All areas</option></select></label>
@@ -35,8 +36,13 @@
       <div id="results"></div>
     </section>
     <aside class="side">
-      <section id="map-panel" hidden aria-label="Launch locations"><div id="map" tabindex="0" aria-label="Singapore launch map"></div><p id="map-state" role="status"></p></section>
+      <section id="map-panel" hidden aria-label="Launch locations"><div id="map" tabindex="0" aria-label="Singapore launch map"></div><p id="map-state" role="status"></p><p class="map-credit">Planning areas · <a href="https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view" rel="noopener noreferrer" target="_blank">URA 2019</a> · <a href="https://data.gov.sg/open-data-licence" rel="noopener noreferrer" target="_blank">Singapore Open Data Licence</a></p></section>
       <section id="selection" hidden aria-live="polite"></section>
+      <section class="pack-link">
+        <h2>Opening a business?</h2>
+        <p>Prepare a free launch brief or get hands-on help with an Opening Pack.</p>
+        <a href="#opening-pack">Prepare a launch brief <span aria-hidden="true">↗</span></a>
+      </section>
       <div class="area-panel">
         <div class="panel-heading"><h2>All neighbourhoods</h2><i data-agentic-design-icon="LocateFixed"></i></div>
         <div id="overview"></div>
@@ -44,6 +50,23 @@
     </aside>
   </div>
   <article id="listing" hidden></article>
+  <section id="pack" hidden aria-label="Prepare a launch brief">
+    <div class="pack-description">
+      <h2>Choose your launch</h2>
+      <p>A free launch includes a dated board entry and a permanent listing. With the Opening Pack, a curator also prepares the opening page, review link and QR, submits a roundup tip, and follows up after seven days.</p>
+      <p>The curator agrees the price with you and confirms the payment before starting. Launch materials are due within 48 hours of complete intake. Editorial coverage is at the editor’s discretion.</p>
+    </div>
+    <form id="brief-form" class="agentic-form-controls">
+      <h2>Your launch brief</h2>
+      <label for="brief-service">Service</label><select id="brief-service" name="service"><option>Free launch</option><option>Opening Pack</option></select>
+      <label>Business name <input name="business" required maxlength="100" autocomplete="organization"></label>
+      <label>Neighbourhood <input name="area" required maxlength="100"></label>
+      <label>What are you opening? <textarea name="summary" required maxlength="600" rows="3"></textarea></label>
+      <p>Download the brief and share it with the curator who invited you. These details stay on this device until you choose to share them.</p>
+      <button type="submit">Download launch brief</button>
+      <p id="brief-status" role="status"></p>
+    </form>
+  </section>
 </main>
 <footer><span>MSME Launch</span><a href="./NOTICE.txt">Credits</a></footer>
 </body></html>

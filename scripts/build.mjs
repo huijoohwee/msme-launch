@@ -1,3 +1,4 @@
+import qrcode from 'qrcode-generator';
 import {build as bundle} from 'esbuild';
 import {feature} from 'topojson-client';
 import {createHash} from 'node:crypto';
@@ -21,6 +22,12 @@ export async function buildEdition(sample=false) {
   const baseIcons = join(dirname(dropdown),'icons.json');
   if (!(await readFile(baseIcons)).equals(await readFile(designIcons))) throw Error('dropdown-design-icons-pin-mismatch');
   const snapshot=await snapshotFor(sample);
+  const reviewCodes = Object.fromEntries(snapshot.listings.filter(row => row.reviewUrl).map(row => {
+    const code = qrcode(0, 'M');
+    code.addData(row.reviewUrl);
+    code.make();
+    return [row.id, code.createDataURL(3, 12)];
+  }));
   const identity=routeIdentity();
   const graph=JSON.parse(await readFile(ownerFile('agentic-graph','canvas/package.json')));
   if(graph.devDependencies?.['maplibre-gl']!==require('maplibre-gl/package.json').version &&
@@ -49,11 +56,11 @@ export async function buildEdition(sample=false) {
           if (args.resolveDir===dirname(dropdown)) return {path:designIcons};
         });
         ctx.onResolve({filter:/^(edition-data|singapore-land|route-identity)$/},args=>({path:args.path,namespace:'generated'}));
-        ctx.onLoad({filter:/.*/,namespace:'generated'},args=>({loader:'json',contents:JSON.stringify(args.path==='edition-data'?snapshot:args.path==='route-identity'?identity:land)}));
+        ctx.onLoad({filter:/.*/,namespace:'generated'},args=>({loader:'json',contents:JSON.stringify(args.path==='edition-data'?{...snapshot,reviewCodes}:args.path==='route-identity'?identity:land)}));
       }}]};
     // Give the bundler shared entry points for the renderer, style and painter instead of shipping a monolith.
     const result=await bundle({...common,entryPoints:{
-      app:'web/app.mjs',style:'web/style.css','map-view':'web/map.mjs',
+      app:'web/app.mjs',style:'web/directory.css','map-view':'web/map.mjs',
       'map-painter':join(mapRoot,'src/render/painter.ts'),'map-style-core':join(mapRoot,'src/style/style.ts'),
       'maplibre-gl-worker':join(mapRoot,'src/source/worker.ts'),
       'map-expression':require.resolve('@maplibre/maplibre-gl-style-spec'),
@@ -83,7 +90,8 @@ export async function buildEdition(sample=false) {
     for (const path of Object.keys(result.metafile.inputs)) {
       const match=path.match(/(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)/); if(match) packageNames.add(match[1]);
     }
-    const notices=['Singapore land geometry: Natural Earth (public domain), distributed in world-atlas 2.0.2.'];
+    const notices=['Singapore land geometry: Natural Earth (public domain), distributed in world-atlas 2.0.2.',
+      'Contains simplified Master Plan 2019 Planning Area Boundary (No Sea), Urban Redevelopment Authority, accessed 2026-12-03. Source https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view · Singapore Open Data Licence https://data.gov.sg/open-data-licence'];
     for(const owner of ['agentic-base','agentic-design-system','agentic-geo','agentic-gateway','agentic-commerce-os']) notices.push(owner+'\n'+await readFile(ownerFile(owner,'LICENSE'),'utf8'));
     notices.push(await readFile(ownerFile('agentic-design-system','site/THIRD-PARTY-NOTICES.txt'),'utf8'));
     for(const name of packageNames) {
