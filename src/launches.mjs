@@ -1,3 +1,5 @@
+import {hasConsent, listingExtras} from './links.mjs';
+
 export const zone = 'Asia/Singapore';
 export const singaporeDay = (instant = new Date()) =>
   new Intl.DateTimeFormat('en-CA', {timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit'}).format(instant);
@@ -24,7 +26,7 @@ export function validateRecords(rows) {
         !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(r.submitted) ||
         !Number.isFinite(Date.parse(r.submitted)) ||
         new Date(r.submitted).toISOString().replace('.000Z','Z') !== r.submitted) throw Error('invalid-date:' + r.id);
-    if (!Number.isSafeInteger(r.votes) || r.votes < 0) throw Error('invalid-votes:' + r.id);
+    if (r.votes !== undefined && (!Number.isSafeInteger(r.votes) || r.votes < 0)) throw Error('invalid-votes:' + r.id);
     if (r.coords !== null && (!Array.isArray(r.coords) || r.coords.length !== 2 ||
         !r.coords.every(Number.isFinite) || Math.abs(r.coords[0]) > 180 || Math.abs(r.coords[1]) > 90))
       throw Error('invalid-coordinates:' + r.id);
@@ -34,17 +36,19 @@ export function validateRecords(rows) {
 }
 
 // Only these fields enter the public snapshot. Draft notes and contact details stay private.
-export function publicListings(rows, asOf) {
+export function publicListings(rows, asOf, socialHosts = new Set()) {
   if (!validDay(asOf)) throw Error('invalid-snapshot-day');
-  return validateRecords(rows).filter(r => r.status === 'approved' && r.day <= asOf).map(
-    ({id,name,category,area,summary,opened,day,submitted,votes,coords}) =>
-      ({id,name,category,area,summary,opened,day,submitted,votes,coords})
-  );
+  return validateRecords(rows).filter(row => row.status === 'approved' && row.day <= asOf && hasConsent(row)).map(row => {
+    const {id, name, category, area, summary, opened, day, submitted, coords} = row;
+    return {id, name, category, area, summary, opened, day, submitted, coords, ...listingExtras(row, socialHosts)};
+  });
 }
 
+const byName = new Intl.Collator('en-SG', {usage:'sort', sensitivity:'base'});
+
 export function board(rows, day) {
-  return rows.filter(row => row.day === day).sort((a,b) =>
-    b.votes - a.votes || a.submitted.localeCompare(b.submitted) || a.id.localeCompare(b.id));
+  return rows.filter(row => row.day === day).sort((a, b) =>
+    byName.compare(a.name, b.name) || a.submitted.localeCompare(b.submitted) || a.id.localeCompare(b.id, 'en'));
 }
 
 export function filterListings(rows, {category = '', area = '', since = '', query = ''} = {}) {

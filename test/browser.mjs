@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import {mkdir} from 'node:fs/promises';
+import {mkdir,readFile} from 'node:fs/promises';
 import {chromium} from 'playwright-core';
 import {serve} from '../scripts/serve.mjs';
 import {snapshotFor} from '../scripts/snapshot.mjs';
 import {bindDirectory} from '../scripts/gateway.mjs';
-import {checkEditionUpdate} from './edition-update.mjs';
+import {checkEditionUpdate, checkLegacyMigration} from './edition-update.mjs';
 const executable=process.env.CHROME_PATH;
 const {server,url}=await serve({port:0,sample:true});
 let browser;
@@ -13,6 +13,7 @@ try {
     args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
   const snapshot=await snapshotFor(true);
   await checkEditionUpdate(browser);
+  if (process.env.MSME_LEGACY_EDITION) await checkLegacyMigration(browser,process.env.MSME_LEGACY_EDITION);
   const api=await bindDirectory(snapshot);
   const agentRows=(await api.invoke('@today')).native;
   assert.equal((await api.invoke('/launch')).native.reason,'concierge-only');
@@ -60,23 +61,21 @@ try {
     if(width===1280) {
       for(const size of [320,500,731,1000,1233,1280]) {
         await page.setViewportSize({width:size,height:850});
-        await page.waitForFunction(compact=>Boolean(document.querySelector('#main summary'))===compact,size<=730);
+        await page.waitForFunction(size=>innerWidth===size,size);
         assert.ok(await page.evaluate(()=>{
           const toolbar=document.querySelector('nav');
           return document.documentElement.scrollWidth<=innerWidth && toolbar.scrollWidth<=toolbar.clientWidth+1;
         }),'Toolbar or page overflows at '+size+' px');
       }
     }
-    const totals=dashboard.getByRole('list',{name:'Current view totals'});
-    const summary=dashboard.locator('summary').filter({hasText:'View totals'});
-    if(width===360) {
-      assert.equal(await totals.isVisible(),false);
-      await summary.click();
-    }
-    assert.deepEqual(await totals.locator('h2').allTextContents(),['3','79','3']);
+    const noPopularity=async()=>{
+      assert.equal(await page.locator('#result-count,.area-count,.votes,.position,[aria-label="Current view totals"]').count(),0);
+      assert.doesNotMatch(await page.locator('main').innerText(),/\b(votes?|ranked|recorded votes)\b/i);
+    };
+    await noPopularity();
     await dashboard.getByRole('button',{name:'View launches for Tuesday, 1 December 2026'}).click();
     await trigger('Board date, 2026-12-01').waitFor();
-    assert.deepEqual(await ids(),['paper-harbour','little-mill','roving-repair']);
+    assert.deepEqual(await ids(),['little-mill','paper-harbour','roving-repair']);
     await trigger('Board date, 2026-12-01').press('Enter');
     const boardPicker=page.locator('.agentic-calendar-picker[aria-label="Board date navigator"]');
     await boardPicker.waitFor();
@@ -93,9 +92,16 @@ try {
     assert.equal(await trigger('Area').evaluate(node=>node===document.activeElement),true);
     await dashboard.getByRole('button',{name:'View launches for Wednesday, 2 December 2026'}).click();
     assert.deepEqual(await ids(),['second-stitch']);
-    assert.deepEqual(await totals.locator('h2').allTextContents(),['1','18','1']);
+    assert.match(page.url(),/#board$/);
+    await noPopularity();
     await choose('Area','All areas');
-    if(width===360) await summary.click();
+
+    await page.getByRole('link',{name:'Directory',exact:true}).click();
+    await page.getByRole('searchbox').fill('Moss');
+    assert.deepEqual(await ids(),['moss-and-mortar']);
+    await page.getByRole('link',{name:'Browse the map'}).click();
+    assert.deepEqual(await ids(),['moss-and-mortar']);
+    await page.getByRole('searchbox').fill('');
     await page.getByRole('link',{name:'Directory',exact:true}).click();
     const sincePicker=page.locator('.agentic-calendar-picker[aria-label="Launched since navigator"]');
     const sinceTrigger=trigger('Launched since, Any date');
@@ -189,6 +195,15 @@ try {
     await trigger('Theme: Dark').waitFor();
     assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
     assert.equal(await page.locator('#listing time').count(),2);
+    const review=page.getByRole('link',{name:'Open the founder’s review page'});
+    assert.equal(await review.getAttribute('href'),'https://reviews.example/common-loaf');
+    for (const item of [review,page.getByRole('link',{name:'social.example'})]) {
+      assert.equal(await item.getAttribute('target'),'_blank'); assert.equal(await item.getAttribute('rel'),'noopener noreferrer');
+    }
+    await page.getByText('Show review QR').click();
+    const qr=page.getByAltText('QR code for the founder’s review page');
+    assert.ok(await qr.evaluate(image=>image.complete && image.naturalWidth>0));
+    await qr.screenshot({path:'.cache/checks/review-qr.png'});
     await page.getByRole('link',{name:'Directory',exact:true}).click();
     await sinceTrigger.click();
     await sincePicker.waitFor();
@@ -201,8 +216,7 @@ try {
     await page.locator('#nav-board').click();
     await page.getByRole('heading',{name:'Launch board',exact:true}).waitFor();
     assert.deepEqual(await ids(),agentRows.map(r=>r.id));
-    await page.getByRole('button',{name:/Vote for Common Loaf/}).click();
-    assert.match(await page.locator('#card-common-loaf [role=status]').innerText(),/intake-unavailable/);
+    await noPopularity();
     await page.locator('#card-common-loaf .row-title').click();
     await choose('Alternative search radius','20 km');
     assert.equal(await page.locator('#listing li a').textContent(),'Little Mill');
@@ -210,6 +224,16 @@ try {
     await page.locator('#nav-board').click();
     await menu('Alternative search radius').waitFor({state:'detached'});
     await page.getByRole('heading',{name:'Launch board',exact:true}).waitFor();
+    await page.getByRole('link',{name:/Prepare a launch brief/}).click();
+    await page.getByLabel('Service',{exact:true}).selectOption('Opening Pack');
+    await page.getByLabel('Business name').fill('Fixture Bakery');
+    await page.getByLabel('Neighbourhood',{exact:true}).fill('Tiong Bahru');
+    await page.getByLabel('What are you opening?').fill('A bakery for this test.');
+    const downloaded=page.waitForEvent('download');
+    await page.getByRole('button',{name:'Download launch brief'}).click();
+    const brief=await downloaded;
+    assert.equal(brief.suggestedFilename(),'msme-launch-brief.txt');
+    assert.match(await readFile(await brief.path(),'utf8'),/Opening Pack[\s\S]+Fixture Bakery/);
     assert.deepEqual(errors,[]); assert.deepEqual(external,[]);
     console.log(width+'px shared calendar, dropdown, route parity, list-map sync and offline browsing: passed');
     await ctx.close();
