@@ -1,45 +1,28 @@
 import {Map as CityMap, Marker, NavigationControl, setWorkerUrl} from 'map-engine';
 import {geographicBounds} from 'geo-owner';
-import {openMapLibreView, geoView, isPointInMapViewport} from 'geo-views';
+import {tryOpenOfflineDirectory, isPointInMapViewport} from 'geo-views';
 import {renderSvgView} from 'svg-view';
-import {directoryStyle,applyDirectoryPalette} from 'directory-style';
+import {directoryStyle,applyDirectoryPalette,directorySvgLayers} from 'directory-style';
 import {createMapMarker, readMapPalette} from 'map-panel-owner';
-import land from 'singapore-land';
+import directory from 'singapore-directory';
 import walks from 'edition-walks';
-import planningAreas from '../data/planning-areas.geojson' with {type:'json'};
 import 'map-panel-style';
 import 'map-style';
 
 const home = {center:[103.846, 1.33], zoom:10};
 
 const emptyRoutes={type:'FeatureCollection',features:[]};
-const pack = {land, areas:planningAreas, route:emptyRoutes, groupProperty:'region', groupFills:{
-  'Central Region':'land', 'West Region':'area-muted', 'North-East Region':'area-muted',
-}};
+const pack = {...directory, route:emptyRoutes};
 
 export function openMap(container, onPick, onError, onViewport) {
   setWorkerUrl(new URL('./maplibre-gl-worker.js', import.meta.url).href);
-  // Keep the same local results and keyboard actions on devices without a WebGL context.
-  let map;
   const palette=()=>({...readMapPalette(container),route:getComputedStyle(container).getPropertyValue('--kg-accent').trim()});
-  try {
-    map = openMapLibreView('offline-directory', options=>new CityMap(options), {
-      container,...home,maxZoom:16,minZoom:8,locale:{'Map.Title':'Singapore business locations'},
-      attributionControl:false,dragRotate:false,pitchWithRotate:false,canvasContextAttributes:{antialias:true},
-      style:directoryStyle(pack,palette()),
-    });
-  } catch (error) {
-    if (!/WebGL|graphics context/i.test(String(error))) throw error;
-    container.replaceChildren();
-    container.classList.remove('maplibregl-map');
-    return svgDirectory(container,onPick);
-  }
-  // MapLibre 6 can return after its synchronous GPU error, before installing a painter.
-  if (!map.getCanvas().getContext('webgl2')) {
-    container.replaceChildren();
-    container.classList.remove('maplibregl-map');
-    return svgDirectory(container,onPick);
-  }
+  const map = tryOpenOfflineDirectory(options=>new CityMap(options), {
+    container,...home,maxZoom:16,minZoom:8,locale:{'Map.Title':'Singapore business locations'},
+    attributionControl:false,dragRotate:false,pitchWithRotate:false,canvasContextAttributes:{antialias:true},
+    style:directoryStyle(pack,palette()),
+  });
+  if (!map) return svgDirectory(container,onPick,palette);
   const markers = new Map();
   map.addControl(new NavigationControl({showCompass:false}), 'top-right');
   map.on('error', onError);
@@ -114,18 +97,21 @@ export function openMap(container, onPick, onError, onViewport) {
     if (Array.isArray(camera?.center) && camera.center.length===2 && camera.center.every(Number.isFinite) &&
       Math.abs(camera.center[1])<=85.1 && Number.isFinite(camera.zoom) && Number.isFinite(camera.bearing) && Number.isFinite(camera.pitch)) map.jumpTo(camera);
   }
-  return {mode:'offline-directory',updateTheme,update,fit,focusPin,walks,setWalk,restoreCamera,
+  return {renderer:'maplibre',updateTheme,update,fit,focusPin,walks,setWalk,restoreCamera,
     inView:point=>isPointInMapViewport(map,point),
     camera:()=>({center:map.getCenter().toArray(),zoom:map.getZoom(),bearing:map.getBearing(),pitch:map.getPitch()})};
 }
 
-function svgDirectory(container, onPick) {
+function svgDirectory(container, onPick, palette) {
   let currentRows = [], ids = null, activeWalk=null;
   const targets = new Map();
   function fit() {
     const places = currentRows.map(row=>({id:row.id,label:'Select '+row.name,point:row.coords}));
+    const colors=palette();
+    const layers=directorySvgLayers(pack,colors);
     const svg = renderSvgView(container.ownerDocument,{
-      label:'Singapore business locations · '+geoView('2d-svg').label,places,lines:activeWalk?[activeWalk.coordinates]:[],
+      label:'Singapore business locations · Offline directory · SVG fallback',places,layers,water:colors.water,
+      lines:activeWalk?[activeWalk.coordinates]:[],
       width:Math.max(1,container.clientWidth),height:Math.max(1,container.clientHeight),
       onSelect:id=>onPick(id,true),
     });
@@ -144,6 +130,6 @@ function svgDirectory(container, onPick) {
     selectedId=selected;
     syncSelection();
   }
-  return {mode:'2d-svg',update,fit(){fit();syncSelection()},updateTheme(){},focusPin:id=>targets.get(id)?.focus(),walks,
+  return {renderer:'svg',update,fit(){fit();syncSelection()},updateTheme(){fit();syncSelection()},focusPin:id=>targets.get(id)?.focus(),walks,
     setWalk(walk){ activeWalk=walk; fit(); syncSelection(); }};
 }

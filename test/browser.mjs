@@ -318,6 +318,8 @@ try {
   const plain=await fallback.newPage();
   await plain.goto(url+'/#map');
   const svg=plain.locator('svg.agentic-geo-svg');
+  await svg.waitFor();
+  assert.ok(await svg.locator('path.agentic-geo-area').count() > 50, 'Bundled land and planning areas in SVG');
   const pin=svg.getByRole('button',{name:'Select Second Stitch'});
   await pin.waitFor();
   const target=await pin.boundingBox();
@@ -325,10 +327,15 @@ try {
   await pin.press('Enter');
   assert.equal(await pin.getAttribute('aria-pressed'),'true');
   assert.equal(await plain.locator('#selection a').textContent(),'Second Stitch');
-  assert.match(await plain.locator('#map-state').innerText(),/SVG fallback/);
+  assert.match(await plain.locator('#map-state').innerText(),/Offline directory · SVG fallback/);
   assert.equal(await plain.getByRole('button',{name:'Limit to map area'}).count(),0);
   await plain.getByRole('button',{name:/Walk to Paper Harbour/}).click();
   const street=svg.locator('polyline');
+  await plain.evaluate(()=>navigator.serviceWorker.ready);
+  assert.ok((await street.getAttribute('points')).split(' ').length>30);
+  await fallback.setOffline(true);
+  await plain.reload();
+  await street.waitFor();
   assert.ok((await street.getAttribute('points')).split(' ').length>30);
   await plain.getByRole('button',{name:/Walk to Paper Harbour/}).click();
   assert.equal(await street.count(),0);

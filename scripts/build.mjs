@@ -1,6 +1,5 @@
 import qrcode from 'qrcode-generator';
 import {build as bundle} from 'esbuild';
-import {feature} from 'topojson-client';
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {mkdir,readFile,rename,writeFile,mkdtemp,rm,readdir} from 'node:fs/promises';
@@ -37,8 +36,12 @@ export async function buildEdition(sample=false) {
   const graph=JSON.parse(await readFile(ownerFile('agentic-graph','canvas/package.json')));
   if(graph.devDependencies?.['maplibre-gl']!==require('maplibre-gl/package.json').version &&
      graph.dependencies?.['maplibre-gl']!==require('maplibre-gl/package.json').version) throw Error('graph-map-engine-pin-mismatch');
-  const atlas=JSON.parse(await readFile(require.resolve('world-atlas/countries-10m.json')));
-  const land=feature(atlas,atlas.objects.countries.geometries.find(country=>country.id==='702'));
+  const sg = path => ownerFile('agentic-geo','data/sg/planning-areas/'+path);
+  const areas = await readFile(sg('planning-areas.geojson'));
+  const regionManifest = JSON.parse(await readFile(sg('manifest.json')));
+  if (hash(areas)!==regionManifest.artifact.sha256) throw Error('planning-area-owner-digest-mismatch');
+  const directory = {...JSON.parse(await readFile(ownerFile('agentic-geo','data/land/singapore.json'))),
+    areas:JSON.parse(areas)};
   const dist=join(root,sample?'dist/sample':'dist/live');
   await mkdir(join(dist,'assets'),{recursive:true});
   const tmp=await mkdtemp(join(dist,'assets','.building-'));
@@ -65,8 +68,8 @@ export async function buildEdition(sample=false) {
         ctx.onResolve({filter:/^\.\/icons\.json$/},args=>{
           if (args.resolveDir===dirname(dropdown)) return {path:designIcons};
         });
-        const generated={'edition-data':{...snapshot,reviewCodes},'edition-walks':paths,'route-identity':identity,'singapore-land':land};
-        ctx.onResolve({filter:/^(edition-data|edition-walks|singapore-land|route-identity)$/},args=>({path:args.path,namespace:'generated'}));
+        const generated={'edition-data':{...snapshot,reviewCodes},'edition-walks':paths,'route-identity':identity,'singapore-directory':directory};
+        ctx.onResolve({filter:/^(edition-data|edition-walks|singapore-directory|route-identity)$/},args=>({path:args.path,namespace:'generated'}));
         ctx.onLoad({filter:/.*/,namespace:'generated'},args=>({loader:'json',contents:JSON.stringify(generated[args.path])}));
       }}]};
     // Give the bundler shared entry points for the renderer, style and painter instead of shipping a monolith.
@@ -97,7 +100,7 @@ export async function buildEdition(sample=false) {
     const core=[base+'index.html',...Array.from(initial,path=>base+relative(tmp,resolve(root,path)))];
     const initialBytes=gzipSync(html).length+Array.from(initial,path=>gzipSync(chunks.find(([n])=>n===relative(tmp,resolve(root,path)))[1]).length).reduce((a,b)=>a+b,0);
     if(initialBytes>200000) throw Error('initial-load-budget');
-    const packageNames=new Set(['maplibre-gl','world-atlas','topojson-client']);
+    const packageNames=new Set(['maplibre-gl']);
     for (const path of Object.keys(result.metafile.inputs)) {
       const match=path.match(/(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)/); if(match) packageNames.add(match[1]);
     }
