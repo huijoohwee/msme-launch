@@ -6,6 +6,7 @@ import {ownerFile} from '../scripts/owners.mjs';
 import {snapshotFor} from '../scripts/snapshot.mjs';
 import {bindDirectory} from '../scripts/gateway.mjs';
 import {checkEditionUpdate, checkLegacyMigration} from './edition-update.mjs';
+import {checkMapArea,checkSavedWalks} from './map-area.mjs';
 const executable=process.env.CHROME_PATH;
 const {server,url}=await serve({port:0,sample:true});
 let browser;
@@ -13,12 +14,14 @@ try {
   browser=await chromium.launch({...executable?{executablePath:executable}:{channel:'chrome'},headless:true,
     args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
   const snapshot=await snapshotFor(true);
+  await checkSavedWalks(snapshot.listings);
   await checkEditionUpdate(browser);
   if (process.env.MSME_LEGACY_EDITION) await checkLegacyMigration(browser,process.env.MSME_LEGACY_EDITION);
   const api=await bindDirectory(snapshot);
   const agentRows=(await api.invoke('@today')).native;
   assert.equal((await api.invoke('/launch')).native.reason,'concierge-only');
   for(const width of [360,1280]) {
+    await checkMapArea(browser,url,width);
     const ctx=await browser.newContext({viewport:{width,height:850},hasTouch:width===360,colorScheme:'light'});
     await ctx.addInitScript(()=>Object.defineProperty(document,'modelContext',{configurable:true,value:{
       registerTool(tool){ window.directoryTestTool=tool; }
@@ -323,6 +326,12 @@ try {
   assert.equal(await pin.getAttribute('aria-pressed'),'true');
   assert.equal(await plain.locator('#selection a').textContent(),'Second Stitch');
   assert.match(await plain.locator('#map-state').innerText(),/SVG fallback/);
+  assert.equal(await plain.getByRole('button',{name:'Limit to map area'}).count(),0);
+  await plain.getByRole('button',{name:/Walk to Paper Harbour/}).click();
+  const street=svg.locator('polyline');
+  assert.ok((await street.getAttribute('points')).split(' ').length>30);
+  await plain.getByRole('button',{name:/Walk to Paper Harbour/}).click();
+  assert.equal(await street.count(),0);
   await plain.locator('#selection a').press('Enter');
   await plain.getByRole('link',{name:'← Back to map'}).click();
   await plain.waitForFunction(()=>document.activeElement?.closest('#selection'));

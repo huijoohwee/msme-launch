@@ -1,0 +1,152 @@
+{
+  "source": "\u00a9 OpenStreetMap contributors",
+  "license": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "service": "https://routing.openstreetmap.de/routed-foot/",
+  "profile": "foot",
+  "walks": [
+    {
+      "fromId": "common-loaf",
+      "toId": "paper-harbour",
+      "fromPoint": [
+        103.832,
+        1.284
+      ],
+      "toPoint": [
+        103.828,
+        1.287
+      ],
+      "waypoints": [
+        [
+          103.831977,
+          1.284029
+        ],
+        [
+          103.828035,
+          1.287188
+        ]
+      ],
+      "meters": 815.2,
+      "polyline6": "yzjmAqyk`eEtMrQkBhA?^Z|R\\z[u@fBgCAr@pSHlEEjF[`Aq@XAjA?fABfBHxMBhFAvIaX?kHFs@?oCFo\\^s\\FaFJBnABnBB|A}FAw@Zk@z@f@za@NnU@vA?l@Ar@q@@sCBsBH{_@^qDCEj@mBFwBZWG_@Go]BY~L"
+    },
+    {
+      "fromId": "paper-harbour",
+      "toId": "common-loaf",
+      "fromPoint": [
+        103.828,
+        1.287
+      ],
+      "toPoint": [
+        103.832,
+        1.284
+      ],
+      "waypoints": [
+        [
+          103.828035,
+          1.287188
+        ],
+        [
+          103.831977,
+          1.284029
+        ]
+      ],
+      "meters": 815.2,
+      "polyline6": "g`qmAecd`eEX_Mn]C^FVFvB[lBGDk@pDBz_@_@rBIrCCp@A@s@?m@AwAOoUg@{a@j@{@v@[|F@C}ACoBCoA`FKr\\Gn\\_@nCGr@?jHG`X?@wICiFIyMCgB?gA@kAp@YZaADkFImEs@qSfC@t@gB]{[[}R?_@jBiAuMsQ"
+    },
+    {
+      "fromId": "moss-and-mortar",
+      "toId": "little-mill",
+      "fromPoint": [
+        103.902,
+        1.312
+      ],
+      "toPoint": [
+        103.905,
+        1.309
+      ],
+      "waypoints": [
+        [
+          103.901827,
+          1.311881
+        ],
+        [
+          103.904791,
+          1.308851
+        ]
+      ],
+      "meters": 533.4,
+      "polyline6": "qgaoAegtdeE~LsHlMcI`DsBpE}CpFuDxB{ArSaOhLiIvH_FtDaC`Am@jBmApK_H|\\kT`QiLf@]~HmElAu@hDuBnEqCv@g@q@iAkEeHcIoMeAeBgA_BbBeAtMmI"
+    },
+    {
+      "fromId": "little-mill",
+      "toId": "moss-and-mortar",
+      "fromPoint": [
+        103.905,
+        1.309
+      ],
+      "toPoint": [
+        103.902,
+        1.312
+      ],
+      "waypoints": [
+        [
+          103.904791,
+          1.308851
+        ],
+        [
+          103.901827,
+          1.311881
+        ]
+      ],
+      "meters": 533.4,
+      "polyline6": "ej{nAm`zdeEuMlIcBdAfA~AdAdBbInMjEdHp@hAw@f@oEpCiDtBmAt@_IlEg@\\aQhL}\\jTqK~GkBlAaAl@uD`CwH~EiLhIsS`OyBzAqFtDqE|CaDrBmMbI_MrH"
+    },
+    {
+      "fromId": "second-stitch",
+      "toId": "paper-harbour",
+      "fromPoint": [
+        103.806,
+        1.294
+      ],
+      "toPoint": [
+        103.828,
+        1.287
+      ],
+      "waypoints": [
+        [
+          103.805888,
+          1.294044
+        ],
+        [
+          103.828035,
+          1.287188
+        ]
+      ],
+      "meters": 3063.8,
+      "polyline6": "wl~mA_{x~dE??iAUoANoARoB`AgAh@uAuCu@\\oA_CxH_FzRqKtBXhBeA|@m@rBcBxJcGnM_KlSsP|IaKpGyIJcAC{@bBiCvFuIdLsMjF_EdDcAtF}@@}Ac@oEyAaByF_GkB}AbAoAnEgF`BmBFkFJeBsA@oDo@cD_Bi@s@wEgQ}AmAg@eDVsHRkCrD}^FeBDi@b@w@Ps@t@eOt@kFfAmClBaVIwD|B_Zt@kIvBmU|E{i@bHmy@XcD\\wDFiJNi@Hs@nAyJlBiH\\sBl@_O\\sFlCwLv@oA~AsBaAyA{CuEHiAXcGRaCpDyAlB_@s@}A]gBIcBPuHD}AlAu\\H{D@iAOyEzAya@lC_UW}G_@{LHcG\\_FxCw`@JiAL{CFoArBal@tCcj@d@}Kv@{QR}ED{Ft@mVj@}Sp@kN\\oQf@sTb@yGhBaLj@m@{@_ATmC\\eG?wDpBwOf@uMhBwx@NqNXsDfBy_@\\gGd@_Bh@_A`EuE]c@}DqFAeBGiJAiBxBiBlBo@bASvICrEOfEiAhD}BfOkKrFmCm@c@Ww@Fy@b@m@t@Wx@Dt@}KC_@rEwAhw@vX|Qck@bPlFhCz@lCx@jAiAdBwCX{@j@eBlAgCtFwI|IuQ??"
+    },
+    {
+      "fromId": "paper-harbour",
+      "toId": "second-stitch",
+      "fromPoint": [
+        103.828,
+        1.287
+      ],
+      "toPoint": [
+        103.806,
+        1.294
+      ],
+      "waypoints": [
+        [
+          103.828035,
+          1.287188
+        ],
+        [
+          103.805888,
+          1.294044
+        ]
+      ],
+      "meters": 3063.8,
+      "polyline6": "g`qmAecd`eE??}ItQuFvImAfCk@dBYz@eBvCkAhAmCy@iC{@cPmF}Qbk@iw@wXsEvAB^u@|Ky@Eu@Vc@l@Gx@Vv@l@b@sFlCgOjKiD|BgEhAsENwIBcARmBn@yBhB@hBFhJ@dB|DpF\\b@aEtEi@~@e@~A]fGgBx_@YrDOpNiBvx@g@tMqBvO?vD]dGUlCz@~@k@l@iB`Lc@xGg@rT]nQq@jNk@|Su@lVEzFS|Ew@zQe@|KuCbj@sB`l@GnAMzCKhAyCv`@]~EIbG^zLV|GmC~T{Axa@NxEAhAIzDmAt\\E|AQtHHbB\\fBr@|AmB^qDxAS`CYbGIhAzCtE`AxA_BrBw@nAmCvL]rFm@~N]rBmBhHoAxJIr@Oh@GhJ]vDYbDcHly@}Ezi@wBlUu@jI}B~YHvDmB`VgAlCu@jFu@dOQr@c@v@Eh@GdBsD|^SjCWrHf@dD|AlAvEfQh@r@bD~AnDn@rAAKdBGjFaBlBoEfFcAnAjB|AxF~FxA`Bb@nEA|AuF|@eDbAkF~DeLrMwFtIcBhCBz@KbAqGxI}I`KmSrPoM~JyJbGsBbB}@l@iBdAuBY{RpKyH~EnA~Bt@]tAtCfAi@nBaAnASnAOhAT??"
+    }
+  ]
+}

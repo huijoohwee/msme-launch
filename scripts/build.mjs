@@ -8,7 +8,8 @@ import {dirname,join,relative,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {gzipSync} from 'node:zlib';
 import {formatContentSecurityPolicyHeader} from 'agentic-os/content-security-policy';
-import {ownerFile,prepareOwners,root} from './owners.mjs';
+import {ownerFile,ownerImport,prepareOwners,root} from './owners.mjs';
+import {editionWalks} from '../web/walks.mjs';
 import {snapshotFor} from './snapshot.mjs';
 import {routeIdentity} from './gateway.mjs';
 const require=createRequire(import.meta.url);
@@ -22,6 +23,10 @@ export async function buildEdition(sample=false) {
   const baseIcons = join(dirname(dropdown),'icons.json');
   if (!(await readFile(baseIcons)).equals(await readFile(designIcons))) throw Error('dropdown-design-icons-pin-mismatch');
   const snapshot=await snapshotFor(sample);
+  const {walks}=JSON.parse(await readFile(join(root,'data',sample?'sample-walks.json':'walks.json'),'utf8'));
+  const {decodePolyline6ToLngLatPairs}=await ownerImport('agentic-geo','src/routes.mjs');
+  const {sphericalDistanceMeters}=await ownerImport('agentic-geo','src/core.mjs');
+  const paths=editionWalks(walks,snapshot.listings,decodePolyline6ToLngLatPairs,sphericalDistanceMeters);
   const reviewCodes = Object.fromEntries(snapshot.listings.filter(row => row.reviewUrl).map(row => {
     const code = qrcode(0, 'M');
     code.addData(row.reviewUrl);
@@ -60,8 +65,9 @@ export async function buildEdition(sample=false) {
         ctx.onResolve({filter:/^\.\/icons\.json$/},args=>{
           if (args.resolveDir===dirname(dropdown)) return {path:designIcons};
         });
-        ctx.onResolve({filter:/^(edition-data|singapore-land|route-identity)$/},args=>({path:args.path,namespace:'generated'}));
-        ctx.onLoad({filter:/.*/,namespace:'generated'},args=>({loader:'json',contents:JSON.stringify(args.path==='edition-data'?{...snapshot,reviewCodes}:args.path==='route-identity'?identity:land)}));
+        const generated={'edition-data':{...snapshot,reviewCodes},'edition-walks':paths,'route-identity':identity,'singapore-land':land};
+        ctx.onResolve({filter:/^(edition-data|edition-walks|singapore-land|route-identity)$/},args=>({path:args.path,namespace:'generated'}));
+        ctx.onLoad({filter:/.*/,namespace:'generated'},args=>({loader:'json',contents:JSON.stringify(generated[args.path])}));
       }}]};
     // Give the bundler shared entry points for the renderer, style and painter instead of shipping a monolith.
     const result=await bundle({...common,entryPoints:{
@@ -98,6 +104,7 @@ export async function buildEdition(sample=false) {
     const notices=['Singapore land geometry: Natural Earth (public domain), distributed in world-atlas 2.0.2.',
       'Contains simplified Master Plan 2019 Planning Area Boundary (No Sea), Urban Redevelopment Authority, accessed 2026-12-03. Source https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view · Singapore Open Data Licence https://data.gov.sg/open-data-licence'];
     for(const owner of ['agentic-base','agentic-design-system','agentic-geo','agentic-gateway','agentic-commerce-os']) notices.push(owner+'\n'+await readFile(ownerFile(owner,'LICENSE'),'utf8'));
+    if (paths.length) notices.push('Walking paths © OpenStreetMap contributors, ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/). Saved FOSSGIS OSRM foot routes. Source data: https://github.com/huijoohwee/msme-launch/blob/main/data/'+(sample?'sample-walks.json':'walks.json'));
     notices.push(await readFile(ownerFile('agentic-design-system','site/THIRD-PARTY-NOTICES.txt'),'utf8'));
     for(const name of packageNames) {
       const dir=join(root,'node_modules',name);
