@@ -44,7 +44,57 @@ for (const key of ['area','category']) for (const value of [...new Set(rows.map(
 const filterMenus=['area','category'].map(id=>enhanceSelect($(id)));
 let radiusMenu;
 let selected=null, mapMode=false, mapView=null, loading=null, visible=[], route='board';
-const listingUrl=id=>'#listing/'+encodeURIComponent(id);
+const browseHash=()=>location.hash || '#board';
+const primaryClick=event=>!event.defaultPrevented && event.button===0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+
+function currentFilters() {
+  return {query:$('search').value, category:$('category').value, area:$('area').value, since:sinceDay};
+}
+function setFilters({query='',category='',area='',since=''}) {
+  $('search').value=query;
+  for (const [id,value] of [['category',category],['area',area]]) {
+    const select=$(id);
+    select.value=[...select.options].some(option=>option.value===value) ? value : '';
+  }
+  sinceDay=validDay(since) && since<=snapshot.day ? since : '';
+  sinceCalendar.setValue(sinceDay);
+}
+function profileLink(row,cls) {
+  const anchor=link(row.name,'#listing/'+encodeURIComponent(row.id),cls);
+  anchor.addEventListener('click',event=>{
+    if (!primaryClick(event)) return;
+    const depth=history.state?.listingDepth || 0;
+    const inListing=location.hash.startsWith('#listing/');
+    const browse=inListing ? history.state?.browse : {
+      hash:browseHash(), filters:currentFilters(), selected, card:row.id,
+      inPanel:Boolean(mapPanel?.selection.contains(anchor)),
+    };
+    if (!browse) return;
+    event.preventDefault();
+    if (!inListing) history.replaceState({...history.state,browse},'');
+    history.pushState({browse,listingDepth:depth+1},'',anchor.hash);
+    render();
+    $('heading').tabIndex=-1;
+    $('heading').focus();
+  });
+  return anchor;
+}
+function browseReturnLink() {
+  const {browse,listingDepth}=history.state ?? {};
+  if (!browse || !listingDepth) return link('← Back to directory','#directory');
+  const name=browse.hash==='#map'?'map':browse.hash==='#directory'?'directory':'launch board';
+  const anchor=link('← Back to '+name,browse.hash);
+  anchor.addEventListener('click',event=>{
+    if (!primaryClick(event)) return;
+    event.preventDefault();
+    if (history.length>listingDepth) history.go(-listingDepth);
+    else {
+      history.replaceState({browse},'',browse.hash);
+      void enterRoute(true);
+    }
+  });
+  return anchor;
+}
 
 function mountTheme() {
   const key='msme-launch.theme';
@@ -93,7 +143,7 @@ function pick(id, fromMap=false) {
     detail.replaceChildren();
     detail.dataset.id = selected ?? '';
     if (row) {
-      const profile = link(row.name,listingUrl(row.id),'row-title');
+      const profile = profileLink(row,'row-title');
       const info = el('div');
       info.append(metadata(row),profile);
       const actions = el('div',undefined,'agentic-toolbar');
@@ -170,7 +220,7 @@ function resultRow(row) {
   const mark=el('span',row.name.split(/\s+/).filter(word => /[\p{Letter}\p{Number}]/u.test(word)).slice(0,2).map(word=>[...word][0]).join(''),'shop-mark');
   mark.setAttribute('aria-hidden','true');
   const info=el('div');
-  info.append(metadata(row),link(row.name,listingUrl(row.id),'row-title'),el('p',row.summary));
+  info.append(metadata(row),profileLink(row,'row-title'),el('p',row.summary));
   card.append(mark,info);
   if (mapMode) {
     if (row.coords) info.append(button('Locate on map','text-button',()=>{
@@ -180,16 +230,12 @@ function resultRow(row) {
   }
   return card;
 }
-function filterToArea(area) {
-  $('area').value=area; $('category').value=''; $('search').value='';
-  sinceDay=''; sinceCalendar.setValue(sinceDay);
-}
 function areaIndex() {
   const box=$('overview'); box.replaceChildren();
   const areas=[...new Set(rows.map(r=>r.area))].sort();
   if (!areas.length) box.append(el('p','Neighbourhoods appear with the first approved openings.','empty'));
   for (const area of areas) {
-    const node=button(area,'area-link',()=>{ filterToArea(area); location.hash='directory'; render(); });
+    const node=button(area,'area-link',()=>{ setFilters({area}); location.hash='directory'; render(); });
     node.dataset.area=area; node.append(createDesignIcon('ChevronDown')); box.append(node);
   }
 }
@@ -197,7 +243,7 @@ function outbound(label, url) {
   return Object.assign(link(label,url),{target:'_blank',rel:'noopener noreferrer'});
 }
 function listing(id) {
-  const row=rows.find(r=>r.id===id), panel=$('listing'); panel.replaceChildren(link('← Back to directory','#directory'));
+  const row=rows.find(r=>r.id===id), panel=$('listing'); panel.replaceChildren(browseReturnLink());
   $('heading').textContent=row?.name ?? 'Listing unavailable';
   $('intro').textContent=row?.summary ?? 'This listing is outside the saved edition.';
   if (!row) return;
@@ -218,7 +264,7 @@ function listing(id) {
     panel.append(el('h2','Follow this business'),socials);
   }
   if (row.coords) panel.append(button('Locate in the directory','text-button',()=>{
-    filterToArea(row.area); selected=row.id; location.hash='map';
+    setFilters({area:row.area}); selected=row.id; location.hash='map';
   }));
   const radius=el('select');
   const radiusField=el('label','Alternative search radius','radius-field');
@@ -232,7 +278,7 @@ function listing(id) {
     if (!row.coords) { alternatives.append(el('p','This listing has no map location.')); return; }
     if (!others.length) { alternatives.append(el('p','No other '+row.category.toLowerCase()+' listings within '+radius.value+' km.')); return; }
     const list=el('ul');
-    for (const {r,km} of others) { const item=el('li'); item.append(link(r.name,listingUrl(r.id)),document.createTextNode(' · '+km.toFixed(1)+' km')); list.append(item); }
+    for (const {r,km} of others) { const item=el('li'); item.append(profileLink(r),document.createTextNode(' · '+km.toFixed(1)+' km')); list.append(item); }
     alternatives.append(list);
   }
   panel.append(el('h2','Nearby alternatives'),radiusField,alternatives);
@@ -272,7 +318,10 @@ function render() {
   $('results-title').textContent=daily?'Daily launches':'Business listings';
   $('date-label').hidden=!daily; $('since-label').hidden=daily;
   const ordered=daily?board(rows,boardDay):[...rows].sort((a,b)=>b.day.localeCompare(a.day)||a.name.localeCompare(b.name));
-  visible=filterListings(ordered,{category:$('category').value,area:$('area').value,query:$('search').value,since:daily?'':sinceDay});
+  const filters=currentFilters();
+  if (daily) filters.since='';
+  $('clear-filters').hidden=!(filters.query || filters.category || filters.area || filters.since);
+  visible=filterListings(ordered,filters);
   if (!visible.some(r=>r.id===selected)) selected=null;
   for (const choice of $('overview').querySelectorAll('button')) {
     if (choice.dataset.area===$('area').value) choice.setAttribute('aria-current','true');
@@ -280,7 +329,17 @@ function render() {
   }
   $('results').replaceChildren(...visible.map(resultRow));
   if (!visible.length) $('results').append(el('p',rows.length?'No launches match this date and these filters.':'The first approved launch will appear here.','empty'));
-  void refreshMap();
+  return refreshMap();
+}
+async function enterRoute(returning=false,browse=history.state?.browse) {
+  const restore=browse && browse.hash===browseHash();
+  if (restore) { setFilters(browse.filters); selected=browse.selected; }
+  await render();
+  if (returning && restore && browse.hash===browseHash()) {
+    const card=$('card-'+browse.card)?.querySelector('.row-title');
+    const pinLink=browse.inPanel && !mapPanel?.selection.hidden && mapPanel?.selection.querySelector('a');
+    (pinLink || card || $('search')).focus();
+  }
 }
 $('brief-form').addEventListener('submit',event=>{
   event.preventDefault();
@@ -293,8 +352,31 @@ $('brief-form').addEventListener('submit',event=>{
   $('brief-status').textContent='Brief prepared. Share the downloaded file privately with your curator.';
 });
 $('search').addEventListener('input',render);
+$('clear-filters').addEventListener('click',()=>{
+  setFilters({since:route==='board'?sinceDay:''});
+  render();
+  $('search').focus();
+});
 for (const id of ['area','category']) $(id).addEventListener('change',render);
-window.addEventListener('hashchange',render);
+window.addEventListener('hashchange',event=>void enterRoute(new URL(event.oldURL).hash.startsWith('#listing/')));
+// History entries remember drill-downs. Save current edits separately for a reload in this tab.
+const reloadKey='msme-launch.browse.'+location.pathname;
+window.addEventListener('pagehide',()=>{
+  try {
+    if ($('workspace').hidden) sessionStorage.removeItem(reloadKey);
+    else sessionStorage.setItem(reloadKey,JSON.stringify({hash:browseHash(),filters:currentFilters(),selected}));
+  } catch { /* Browsing still works when tab storage is unavailable. */ }
+});
+function reloadBrowse() {
+  try {
+    const saved=sessionStorage.getItem(reloadKey);
+    sessionStorage.removeItem(reloadKey);
+    if (saved && performance.getEntriesByType('navigation')[0]?.type==='reload') {
+      const state=JSON.parse(saved);
+      if (state?.hash===browseHash() && ['query','category','area','since'].every(key=>typeof state.filters?.[key]==='string')) return state;
+    }
+  } catch { /* Fall back to the current history entry. */ }
+}
 const small=matchMedia('(max-width:730px)');
 function positionMap() {
   if(small.matches) $('filters').before($('map-dock'));
@@ -302,7 +384,7 @@ function positionMap() {
   mapView?.update(visible,selected);
 }
 positionMap(); small.addEventListener('change',positionMap);
-mountTheme(); areaIndex(); render();
+mountTheme(); areaIndex(); void enterRoute(false,reloadBrowse());
 if ('serviceWorker' in navigator) {
   const workers=navigator.serviceWorker;
   let controlled=Boolean(workers.controller);
