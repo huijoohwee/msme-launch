@@ -43,8 +43,15 @@ export function openMap(container, onPick, onError, onViewport) {
   const markers = new Map();
   map.addControl(new NavigationControl({showCompass:false}), 'top-right');
   map.on('error', onError);
-  map.on('moveend',onViewport);
-  map.on('resize',onViewport);
+  let viewportFrame=0;
+  function queueViewport() {
+    if (!viewportFrame) viewportFrame=requestAnimationFrame(()=>{
+      viewportFrame=0;
+      onViewport();
+    });
+  }
+  map.on('move',queueViewport);
+  map.on('resize',queueViewport);
   let loaded = false, activeWalk=null;
   function updateTheme() {
     if (loaded) applyDirectoryPalette(map,pack,palette());

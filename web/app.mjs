@@ -136,24 +136,35 @@ function metadata(row) {
   meta.append(el('span',row.category,'tag'),el('span',row.area)); return meta;
 }
 let mapPanel, mapIssue = '';
+const formatDistance=meters=>meters<1000?Math.round(meters)+' m':(meters/1000).toFixed(1)+' km';
 function walkingActions(row) {
   const group=el('div');
   const routes=mapView.walks.filter(walk=>walk.fromId===row.id);
   if (!routes.length) return el('small','No saved walking path from this business.');
-  const note=el('p','Saved walking path between the mapped street access points.','agentic-map-status');
-  note.setAttribute('role','status'); note.hidden=!activeWalk;
+  const note=el('p',undefined,'agentic-map-status');
+  note.setAttribute('role','status');
+  const fit=button('Fit walk','agentic-toolbar-item',()=>mapView.setWalk(activeWalk));
+  function showWalkDetails() {
+    note.hidden=!activeWalk;
+    fit.hidden=!activeWalk || !mapView.inView;
+    if (!activeWalk) { note.textContent=''; return; }
+    const destination=rows.find(r=>r.id===activeWalk.toId);
+    const direct=sphericalDistanceMeters(row.coords,destination.coords,6371008.8);
+    note.textContent='Saved walking path between the mapped street access points. The business pins are '+formatDistance(direct)+' apart in a straight line.';
+  }
   for (const walk of routes) {
     const name=rows.find(r=>r.id===walk.toId).name;
-    const distance=walk.meters<1000?Math.round(walk.meters)+' m':(walk.meters/1000).toFixed(1)+' km';
-    const toggle=button('Walk to '+name+' · '+distance,'agentic-toolbar-item',()=>{
+    const toggle=button('Walk to '+name+' · '+formatDistance(walk.meters),'agentic-toolbar-item',()=>{
       activeWalk=activeWalk===walk?null:walk;
-      for (const other of group.querySelectorAll('button')) other.setAttribute('aria-pressed',String(other===toggle && Boolean(activeWalk)));
-      note.hidden=!activeWalk;
+      for (const other of group.querySelectorAll('[aria-pressed]')) other.setAttribute('aria-pressed',String(other===toggle && Boolean(activeWalk)));
+      showWalkDetails();
       mapView.setWalk(activeWalk);
+      drawResults();
     });
     toggle.setAttribute('aria-pressed',String(activeWalk===walk)); group.append(toggle);
   }
-  group.append(note);
+  showWalkDetails();
+  group.append(fit,note);
   return group;
 }
 function pick(id, fromMap=false) {
@@ -173,8 +184,13 @@ function pick(id, fromMap=false) {
       info.append(metadata(row),profile);
       const actions = el('div',undefined,'agentic-toolbar');
       actions.append(button('Show in list','agentic-toolbar-item',()=>{
+        if (!document.getElementById('card-'+row.id)) { mapView.focusPin(row.id); drawResults(); }
         document.getElementById('card-'+row.id)?.querySelector('.row-title')?.focus();
-      }),button('Close','agentic-toolbar-item',()=>{ pick(null); mapView?.focusPin(row.id); }));
+      }),button('Close','agentic-toolbar-item',()=>{
+        pick(null);
+        if (followMap && mapView.inView && !mapView.inView(row.coords)) $('map-area-filter').focus();
+        else mapView.focusPin(row.id);
+      }));
       detail.append(info,actions,walkingActions(row));
     }
   }
@@ -258,7 +274,7 @@ function drawResults() {
   const filters=currentFilters();
   $('clear-filters').hidden=!(limited || filters.query || filters.category || filters.area || (route!=='board' && filters.since));
   const shown=limited?visible.filter(row=>mapView.inView(row.coords)):visible;
-  if (limited && selected && !shown.some(row=>row.id===selected)) pick(null);
+  if (limited && selected && !activeWalk && !shown.some(row=>row.id===selected)) pick(null);
   const empty=limited && visible.length && visible.every(row=>!row.coords)?'Matching businesses have no published locations. Turn off the map-area filter to see them.':
     limited && visible.length?'No businesses in this map area. Move the map, fit locations, or turn off the map-area filter.':
     rows.length?'No launches match this date and these filters.':'The first approved launch will appear here.';
@@ -269,8 +285,12 @@ function drawResults() {
     if (!shown.length) $('results').append(el('p',empty,'empty'));
     for (const card of $('results').children) card.toggleAttribute('data-selected',card.dataset.id===selected);
   }
-  if (mapPanel && mapMode) mapPanel.status.textContent=mapStatus(shown);
-  $('map-area-filter').setAttribute('aria-pressed',String(limited));
+  if (mapPanel && mapMode) {
+    const status=mapStatus(shown);
+    if (mapPanel.status.textContent!==status) mapPanel.status.textContent=status;
+  }
+  const control=$('map-area-filter');
+  if (control.getAttribute('aria-pressed')!==String(limited)) control.setAttribute('aria-pressed',String(limited));
 }
 function resultRow(row) {
   const card=el('article',undefined,'row'); card.id='card-'+row.id; card.dataset.id=row.id;
