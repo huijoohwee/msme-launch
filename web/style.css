@@ -105,9 +105,11 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
 @media (max-width:500px) {
   .app-bar nav a svg { display:none }
 }
+/* The brand link grows by padding and gives the space back with margin, so the app bar keeps its height (ML-F27). */
+@media (pointer:coarse), (max-width:768px) { .brand { padding-block:10px; margin-block:-10px } }
 @media (max-width:400px) {
   .app-bar { display:grid; justify-content:stretch; gap:0 }
-  .brand { justify-self:center; margin-block-start:var(--agentic-toolbar-inset) }
+  .brand { justify-self:center; margin-block-start:calc(var(--agentic-toolbar-inset) - 10px) }
 }
 #shortlist { margin:0 0 12px } #shortlist ul { padding-left:18px }
 .phrase-examples { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; margin:0; padding:0 18px 12px; font-size:.875rem }
@@ -115,3 +117,8 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
 #link-notice { margin:0; padding:0 18px 12px }
 .share-status:empty { display:none }
 .phone-bar > button[data-active]::after { content:"\2022"; margin-inline-start:4px }
+/* ML-F27: standalone controls reach the touch size on phones. Inline links inside a sentence keep their line height. */
+@media (pointer:coarse), (max-width:768px) {
+  .row-title, .text-button, #shortlist li a, .pack-link a, footer a, #listing > a, .profile-links a, #brief-form button { display:inline-flex; align-items:center; min-block-size:var(--agentic-control-height-touch); min-inline-size:var(--agentic-control-height-touch) }
+  summary { padding-block:12px }
+}

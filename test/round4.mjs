@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 // Browse round 4 consumer checks: ML-V18 selection link, ML-V20 examples, ML-V21 alternatives, ML-V22 edition date, ML-V23 share.
 const codecHash=/^#map\?area=[^&=]+&listing=[^&=]+$/;
-async function open(browser,width,{init,offline=false}={}) {
-  const ctx=await browser.newContext({viewport:{width,height:850},hasTouch:width===360,colorScheme:'light'});
+async function open(browser,width,{init,serviceWorkers='allow'}={}) {
+  const ctx=await browser.newContext({viewport:{width,height:850},hasTouch:width===360,colorScheme:'light',serviceWorkers});
   if (init) await ctx.addInitScript(init);
   const page=await ctx.newPage(), errors=[], sent=[];
   page.on('pageerror',error=>errors.push(error.message));
@@ -12,7 +12,7 @@ async function open(browser,width,{init,offline=false}={}) {
 const selected=page=>page.getByRole('region',{name:'Selected business'});
 
 // ML-V18: one link per map selection, history per selection, bad links open the plain map.
-async function checkSelectionLink(browser,url,width) {
+export async function checkSelectionLink(browser,url,width) {
   const {ctx,page,errors,sent}=await open(browser,width);
   await page.goto(url+'/#map?area=Tiong+Bahru&listing=common-loaf');
   await page.locator('.agentic-map-marker[data-id=common-loaf]').waitFor({state:'attached',timeout:20000});
@@ -61,7 +61,7 @@ async function checkSelectionLink(browser,url,width) {
     await bare.ctx.close();
   }
   // When the map cannot load, the link still shows the list with the listing selected.
-  const lost=await open(browser,width);
+  const lost=await open(browser,width,{serviceWorkers:'block'});
   await lost.page.route('**/map-view.css',route=>route.abort());
   await lost.page.goto(url+'/#map?area=Tiong+Bahru&listing=common-loaf');
   await lost.page.locator('#card-common-loaf[data-selected]').waitFor();

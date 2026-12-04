@@ -8,6 +8,7 @@ import {bindDirectory} from '../scripts/gateway.mjs';
 import {checkEditionUpdate, checkLegacyMigration} from './edition-update.mjs';
 import {checkMapArea,checkSavedWalks} from './map-area.mjs';
 import {checkRound4} from './round4.mjs';
+import {checkRound5} from './round5.mjs';
 import {checkPhoneBar} from './phone-bar.mjs';
 const executable=process.env.CHROME_PATH;
 // ML-V14 phrase filters, ML-V11 pin groups and ML-V12 phone sheet, on the sample edition.
@@ -134,6 +135,7 @@ try {
     await checkWiring(browser,url,width);
     await checkShortlist(browser,url,width);
     await checkRound4(browser,url,width,snapshot.day);
+    await checkRound5(browser,url,width);
     await checkPhoneBar(browser,url,width);
     const ctx=await browser.newContext({viewport:{width,height:850},hasTouch:width===360,colorScheme:'light'});
     await ctx.addInitScript(()=>Object.defineProperty(document,'modelContext',{configurable:true,value:{
@@ -445,7 +447,7 @@ try {
   await pin.press('Enter');
   assert.equal(await pin.getAttribute('aria-pressed'),'true');
   assert.equal(await plain.getByRole('button',{name:'Filters',exact:true}).isVisible(),true);
-  assert.equal(await plain.locator('#selection a').textContent(),'Second Stitch');
+  assert.equal(await plain.locator('#selection a.row-title').textContent(),'Second Stitch');
   assert.match(await plain.locator('#map-state').innerText(),/Offline directory · SVG fallback/);
   assert.equal(await plain.getByRole('button',{name:'Limit to map area'}).count(),0);
   await plain.getByRole('button',{name:/Walk to Paper Harbour/}).click();
@@ -458,7 +460,7 @@ try {
   assert.ok((await street.getAttribute('points')).split(' ').length>30);
   await plain.getByRole('button',{name:/Walk to Paper Harbour/}).click();
   assert.equal(await street.count(),0);
-  await plain.locator('#selection a').press('Enter');
+  await plain.locator('#selection a.row-title').press('Enter');
   await plain.getByRole('link',{name:'← Back to map'}).click();
   await plain.waitForFunction(()=>document.activeElement?.closest('#selection'));
   assert.equal(await pin.getAttribute('aria-pressed'),'true');

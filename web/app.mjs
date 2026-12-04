@@ -3,7 +3,7 @@ import {mountDashboard} from './dashboard.mjs';
 import {createDesignIcon} from 'design-icons';
 import {createCalendarNavigator} from 'calendar-owner';
 import {enhanceSelect} from 'dropdown-owner';
-import {sphericalDistanceMeters} from 'geo-owner';
+import {openStreetMapPointLink,sphericalDistanceMeters} from 'geo-owner';
 import {board,filterListings,nearbyAlternatives,validDay} from '../src/launches.mjs';
 import {examplePhrases,phraseFilters} from '../src/phrase.mjs';
 import {createRecordLinkCodec} from 'record-links-owner';
@@ -45,9 +45,10 @@ function selectBoardDay(day) {
   render();
 }
 const updateDashboard = mountDashboard(snapshot, selectBoardDay);
-document.querySelector('.skip').addEventListener('click',event=>{
-  event.preventDefault(); $('main').focus();
-});
+// Each skip link moves focus itself: a plain #hash link would change the route (ML-F29).
+const [skipMain,skipList]=document.querySelectorAll('.skip');
+skipMain.addEventListener('click',event=>{ event.preventDefault(); $('main').focus(); });
+skipList.addEventListener('click',event=>{ event.preventDefault(); phoneSheet.reveal(); $('results-title').focus(); });
 const labelsFor=key=>[...new Set(rows.map(r=>r[key]))].sort();
 for (const key of ['area','category']) for (const value of labelsFor(key)) $(key).add(new Option(value,value));
 const shortlist=createShortlist(new Set(rows.map(row=>row.id)));
@@ -195,6 +196,14 @@ function walkingActions(row) {
   group.append(fit,note);
   return group;
 }
+// Close and Escape (ML-F28) do the same: clear the selection, then return focus to the map area filter or the pin.
+function dismissSelection() {
+  const row=rows.find(item=>item.id===selected);
+  if (!row) return;
+  choose(null);
+  if (followMap && mapView.inView && !mapView.inView(row.coords)) $('map-area-filter').focus();
+  else mapView.focusPin(row.id);
+}
 function pick(id, fromMap=false) {
   const row = visible.find(item=>item.id===id && item.coords);
   if (activeWalk && activeWalk.fromId!==row?.id) { activeWalk=null; mapView.setWalk(null); }
@@ -214,11 +223,7 @@ function pick(id, fromMap=false) {
       actions.append(saveButton(shortlist,row),button('Show in list','agentic-toolbar-item',()=>{
         if (!document.getElementById('card-'+row.id)) { mapView.focusPin(row.id); drawResults(); }
         document.getElementById('card-'+row.id)?.querySelector('.row-title')?.focus();
-      }),button('Close','agentic-toolbar-item',()=>{
-        choose(null);
-        if (followMap && mapView.inView && !mapView.inView(row.coords)) $('map-area-filter').focus();
-        else mapView.focusPin(row.id);
-      }));
+      }),button('Close','agentic-toolbar-item',dismissSelection),mapLink(row,'agentic-toolbar-item'));
       detail.append(info,actions,walkingActions(row));
     }
   }
@@ -249,7 +254,7 @@ async function loadMap() {
     const {createMapPanel} = await import('map-panel-owner');
     mapPanel = createMapPanel(document,{
       title:'Launch locations', fitLabel:'Fit locations', onFit:()=>mapView?.fit(),
-      credit:$('map-credit').content.cloneNode(true),
+      credit:$('map-credit').content.cloneNode(true), onDismiss:dismissSelection,
     });
     mapPanel.element.id='map-panel';
     mapPanel.element.dataset.selectionTarget='directory.map';
@@ -352,9 +357,11 @@ function areaIndex() {
     node.dataset.area=area; node.append(createDesignIcon('ChevronDown')); box.append(node);
   }
 }
-function outbound(label, url) {
-  return Object.assign(link(label,url),{target:'_blank',rel:'noopener noreferrer'});
+function outbound(label, url, cls) {
+  return Object.assign(link(label,url,cls),{target:'_blank',rel:'noopener noreferrer'});
 }
+// The maps hand-off (ML-F26): one public point, nothing else, and no request until the visitor follows it.
+const mapLink=(row,cls)=>outbound('Open in OpenStreetMap',openStreetMapPointLink(row.coords),cls);
 // Opens the map on one listing through its selection link. The route code selects it and centres the camera.
 function showOnMap(row) { setFilters({area:row.area}); location.hash=links.href({listing:row.id,area:row.area}); }
 function listing(id) {
@@ -382,7 +389,7 @@ function listing(id) {
     for (const url of row.socialUrls) socials.append(outbound(new URL(url).hostname,url));
     panel.append(el('h2','Follow this business'),socials);
   }
-  if (row.coords) panel.append(button('Locate in the directory','text-button',()=>showOnMap(row)));
+  if (row.coords) panel.append(button('Locate in the directory','text-button',()=>showOnMap(row)),mapLink(row,'text-button'));
   const radius=el('select');
   const radiusField=el('label','Alternative search radius','radius-field');
   radiusField.append(radius);
@@ -433,6 +440,7 @@ function render() {
     if (id===activeNav) $(id).setAttribute('aria-current','page'); else $(id).removeAttribute('aria-current');
   }
   $('workspace').hidden=isListing || isPack; $('listing').hidden=!isListing; $('pack').hidden=!isPack;
+  skipList.hidden=isListing || isPack;
   for (const menu of filterMenus) menu.refresh();
   radiusMenu?.destroy(); radiusMenu=undefined;
   const daily=route==='board';

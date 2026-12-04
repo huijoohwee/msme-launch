@@ -53,6 +53,8 @@ export function mountPhoneSheet(sheet, mapArea, focusFilters) {
   window.addEventListener('resize', apply);
   return {
     setActive(value) { active = value; void apply(); },
+    // A collapsed sheet hides the list, so a skip link opens it before it moves focus there (ML-F29).
+    reveal() { if (shown && sheetControl.position === 'collapsed') sheetControl.setPosition('half'); },
     // Names the applied filters on the Filters control, with no result count (ML-A5). The chips list them inside the sheet.
     setFilters(names) {
       filters.toggleAttribute('data-active', names.length > 0);
