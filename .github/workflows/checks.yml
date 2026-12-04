@@ -15,13 +15,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Clone owner repositories
+      - name: Fetch owner repositories at pinned commits
         run: |
-          cd ..
-          for repo in agentic-os agentic-design-system agentic-base agentic-geo agentic-graph agentic-gateway agentic-commerce-os; do
-            git clone --depth 1 https://github.com/huijoohwee/$repo.git $repo || true
+          cd "$GITHUB_WORKSPACE/.."
+          for repo in $(jq -r 'keys[]' "$GITHUB_WORKSPACE/owners.json"); do
+            sha=$(jq -r --arg r "$repo" '.[$r]' "$GITHUB_WORKSPACE/owners.json")
+            git init -q "$repo"
+            git -C "$repo" fetch -q --depth 1 "https://github.com/huijoohwee/$repo.git" "$sha"
+            git -C "$repo" checkout -q FETCH_HEAD
           done
-          cd msme-launch
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -34,13 +36,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Clone owner repositories
+      - name: Fetch owner repositories at pinned commits
         run: |
-          cd ..
-          for repo in agentic-os agentic-design-system agentic-base agentic-geo agentic-graph agentic-gateway agentic-commerce-os; do
-            git clone --depth 1 https://github.com/huijoohwee/$repo.git $repo || true
+          cd "$GITHUB_WORKSPACE/.."
+          for repo in $(jq -r 'keys[]' "$GITHUB_WORKSPACE/owners.json"); do
+            sha=$(jq -r --arg r "$repo" '.[$r]' "$GITHUB_WORKSPACE/owners.json")
+            git init -q "$repo"
+            git -C "$repo" fetch -q --depth 1 "https://github.com/huijoohwee/$repo.git" "$sha"
+            git -C "$repo" checkout -q FETCH_HEAD
           done
-          cd msme-launch
       - uses: actions/setup-node@v4
         with:
           node-version: 22
