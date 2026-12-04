@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   domain:
-    name: Domain tests
+    name: Checks / Domain tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,7 +32,7 @@ jobs:
       - run: npm run check
 
   browser:
-    name: Browser tests
+    name: Checks / Browser tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
