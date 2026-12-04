@@ -1,6 +1,5 @@
 import qrcode from 'qrcode-generator';
 import {build as bundle} from 'esbuild';
-import {feature} from 'topojson-client';
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {mkdir,readFile,rename,writeFile,mkdtemp,rm,readdir} from 'node:fs/promises';
@@ -8,7 +7,8 @@ import {dirname,join,relative,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {gzipSync} from 'node:zlib';
 import {formatContentSecurityPolicyHeader} from 'agentic-os/content-security-policy';
-import {ownerFile,prepareOwners,root} from './owners.mjs';
+import {ownerFile,ownerImport,prepareOwners,root} from './owners.mjs';
+import {editionWalks} from '../web/walks.mjs';
 import {snapshotFor} from './snapshot.mjs';
 import {routeIdentity} from './gateway.mjs';
 const require=createRequire(import.meta.url);
@@ -17,11 +17,11 @@ export const policy="default-src 'self'; script-src 'self'; style-src 'self'; im
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 export async function buildEdition(sample=false) {
   prepareOwners();
-  const dropdown = ownerFile('agentic-base','packages/views-react/src/controls/nativeSelect.ts');
-  const designIcons = ownerFile('agentic-design-system','site/icons.json');
-  const baseIcons = join(dirname(dropdown),'icons.json');
-  if (!(await readFile(baseIcons)).equals(await readFile(designIcons))) throw Error('dropdown-design-icons-pin-mismatch');
   const snapshot=await snapshotFor(sample);
+  const {walks}=JSON.parse(await readFile(join(root,'data',sample?'sample-walks.json':'walks.json'),'utf8'));
+  const {decodePolyline6ToLngLatPairs}=await ownerImport('agentic-geo','src/routes.mjs');
+  const {sphericalDistanceMeters}=await ownerImport('agentic-geo','src/core.mjs');
+  const paths=editionWalks(walks,snapshot.listings,decodePolyline6ToLngLatPairs,sphericalDistanceMeters);
   const reviewCodes = Object.fromEntries(snapshot.listings.filter(row => row.reviewUrl).map(row => {
     const code = qrcode(0, 'M');
     code.addData(row.reviewUrl);
@@ -32,8 +32,12 @@ export async function buildEdition(sample=false) {
   const graph=JSON.parse(await readFile(ownerFile('agentic-graph','canvas/package.json')));
   if(graph.devDependencies?.['maplibre-gl']!==require('maplibre-gl/package.json').version &&
      graph.dependencies?.['maplibre-gl']!==require('maplibre-gl/package.json').version) throw Error('graph-map-engine-pin-mismatch');
-  const atlas=JSON.parse(await readFile(require.resolve('world-atlas/countries-10m.json')));
-  const land=feature(atlas,atlas.objects.countries.geometries.find(country=>country.id==='702'));
+  const sg = path => ownerFile('agentic-geo','data/sg/planning-areas/'+path);
+  const areas = await readFile(sg('planning-areas.geojson'));
+  const regionManifest = JSON.parse(await readFile(sg('manifest.json')));
+  if (hash(areas)!==regionManifest.artifact.sha256) throw Error('planning-area-owner-digest-mismatch');
+  const directory = {...JSON.parse(await readFile(ownerFile('agentic-geo','data/land/singapore.json'))),
+    areas:JSON.parse(areas)};
   const dist=join(root,sample?'dist/sample':'dist/live');
   await mkdir(join(dist,'assets'),{recursive:true});
   const tmp=await mkdtemp(join(dist,'assets','.building-'));
@@ -41,22 +45,25 @@ export async function buildEdition(sample=false) {
     const common={absWorkingDir:root, bundle:true, minify:true,format:'esm',splitting:true,target:'es2022',outdir:tmp,
       chunkNames:'chunk-[hash]',metafile:true,legalComments:'eof',
       tsconfigRaw:{compilerOptions:{useDefineForClassFields:false}},
-      alias:{'map-engine':join(mapRoot,'src/index.ts'),'map-distance':join(mapRoot,'src/geo/lng_lat.ts'),'map-style':join(mapRoot,'dist/maplibre-gl.css'),
+      alias:{'map-engine':join(mapRoot,'src/index.ts'),'map-style':join(mapRoot,'dist/maplibre-gl.css'),
         'dashboard-owner':ownerFile('agentic-design-system','site/dashboard.mjs'),
         'calendar-owner':ownerFile('agentic-design-system','site/calendar.mjs'),
-        'dropdown-owner':dropdown,
+        'dropdown-owner':ownerFile('agentic-design-system','site/native-select.js'),
+        'base-browser-view':ownerFile('agentic-base','packages/views-react/dist/browser-data-view.js'),
         'design-icons':ownerFile('agentic-design-system','site/toolbar-icons.js'),
         'gateway-owner':ownerFile('agentic-gateway','resolver.mjs'),
-        'longitude-owner':ownerFile('agentic-geo','src/core.mjs'),
+        'map-panel-owner':ownerFile('agentic-design-system','site/map-panel.js'),
+        'map-panel-style':ownerFile('agentic-design-system','site/map-panel.css'),
+        'geo-views':ownerFile('agentic-geo','src/views.mjs'),
+        'svg-view':ownerFile('agentic-geo','src/svg-view.mjs'),
+        'directory-style':ownerFile('agentic-geo','src/directory-view.mjs'),
+        'geo-owner':ownerFile('agentic-geo','src/core.mjs'),
         ...Object.fromEntries(Object.entries({'shared-profile':'vendor/shared-ui-profile','shared-type':'vendor/typography','graph-profile':'vendor/graph-profile','base-profile':'vendor/base-profile','shared-collection':'collection-layout','shared-panel':'floating-panel','shared-calendar':'calendar'})
           .map(([key,file])=>[key,ownerFile('agentic-design-system','site/'+file+'.css')]))},
       plugins:[{name:'owner-inputs',setup(ctx){
-        // Base's byte-identical icon projection resolves to the registry already used by the toolbar.
-        ctx.onResolve({filter:/^\.\/icons\.json$/},args=>{
-          if (args.resolveDir===dirname(dropdown)) return {path:designIcons};
-        });
-        ctx.onResolve({filter:/^(edition-data|singapore-land|route-identity)$/},args=>({path:args.path,namespace:'generated'}));
-        ctx.onLoad({filter:/.*/,namespace:'generated'},args=>({loader:'json',contents:JSON.stringify(args.path==='edition-data'?{...snapshot,reviewCodes}:args.path==='route-identity'?identity:land)}));
+        const generated={'edition-data':{...snapshot,reviewCodes},'edition-walks':paths,'route-identity':identity,'singapore-directory':directory};
+        ctx.onResolve({filter:/^(edition-data|edition-walks|singapore-directory|route-identity)$/},args=>({path:args.path,namespace:'generated'}));
+        ctx.onLoad({filter:/.*/,namespace:'generated'},args=>({loader:'json',contents:JSON.stringify(generated[args.path])}));
       }}]};
     // Give the bundler shared entry points for the renderer, style and painter instead of shipping a monolith.
     const result=await bundle({...common,entryPoints:{
@@ -66,6 +73,7 @@ export async function buildEdition(sample=false) {
       'map-expression':require.resolve('@maplibre/maplibre-gl-style-spec'),
       'map-shaders':join(mapRoot,'src/shaders/shaders.ts')
     }});
+    await writeFile(join(tmp,'planning-area-table.css'),await readFile(ownerFile('agentic-base','packages/views-react/dist/browser-data-view.css')));
     const names=(await readdir(tmp)).sort();
     const chunks=await Promise.all(names.map(async name=>[name,await readFile(join(tmp,name))]));
     const oversize=chunks.filter(([,b])=>b.length>=500000);
@@ -86,13 +94,14 @@ export async function buildEdition(sample=false) {
     const core=[base+'index.html',...Array.from(initial,path=>base+relative(tmp,resolve(root,path)))];
     const initialBytes=gzipSync(html).length+Array.from(initial,path=>gzipSync(chunks.find(([n])=>n===relative(tmp,resolve(root,path)))[1]).length).reduce((a,b)=>a+b,0);
     if(initialBytes>200000) throw Error('initial-load-budget');
-    const packageNames=new Set(['maplibre-gl','world-atlas','topojson-client']);
+    const packageNames=new Set(['maplibre-gl']);
     for (const path of Object.keys(result.metafile.inputs)) {
       const match=path.match(/(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)/); if(match) packageNames.add(match[1]);
     }
     const notices=['Singapore land geometry: Natural Earth (public domain), distributed in world-atlas 2.0.2.',
       'Contains simplified Master Plan 2019 Planning Area Boundary (No Sea), Urban Redevelopment Authority, accessed 2026-12-03. Source https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view · Singapore Open Data Licence https://data.gov.sg/open-data-licence'];
     for(const owner of ['agentic-base','agentic-design-system','agentic-geo','agentic-gateway','agentic-commerce-os']) notices.push(owner+'\n'+await readFile(ownerFile(owner,'LICENSE'),'utf8'));
+    if (paths.length) notices.push('Walking paths © OpenStreetMap contributors, ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/). Saved FOSSGIS OSRM foot routes. Source data: https://github.com/huijoohwee/msme-launch/blob/main/data/'+(sample?'sample-walks.json':'walks.json'));
     notices.push(await readFile(ownerFile('agentic-design-system','site/THIRD-PARTY-NOTICES.txt'),'utf8'));
     for(const name of packageNames) {
       const dir=join(root,'node_modules',name);

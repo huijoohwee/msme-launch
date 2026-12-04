@@ -3,7 +3,7 @@ import {mountDashboard} from './dashboard.mjs';
 import {createDesignIcon} from 'design-icons';
 import {createCalendarNavigator} from 'calendar-owner';
 import {enhanceSelect} from 'dropdown-owner';
-import {LngLat} from 'map-distance';
+import {sphericalDistanceMeters} from 'geo-owner';
 import {board,filterListings,nearbyAlternatives,validDay} from '../src/launches.mjs';
 
 const $ = id => document.getElementById(id);
@@ -44,7 +44,61 @@ for (const key of ['area','category']) for (const value of [...new Set(rows.map(
 const filterMenus=['area','category'].map(id=>enhanceSelect($(id)));
 let radiusMenu;
 let selected=null, mapMode=false, mapView=null, loading=null, visible=[], route='board';
-const listingUrl=id=>'#listing/'+encodeURIComponent(id);
+let followMap=false, pendingCamera=null, activeWalk=null, pendingWalkTo=null;
+function browseState() {
+  return {hash:browseHash(),filters:currentFilters(),selected,followMap,camera:mapMode?mapView?.camera?.():null,walkTo:activeWalk?.toId};
+}
+const browseHash=()=>location.hash || '#board';
+const primaryClick=event=>!event.defaultPrevented && event.button===0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+
+function currentFilters() {
+  return {query:$('search').value, category:$('category').value, area:$('area').value, since:sinceDay};
+}
+function setFilters({query='',category='',area='',since=''}) {
+  $('search').value=query;
+  for (const [id,value] of [['category',category],['area',area]]) {
+    const select=$(id);
+    select.value=[...select.options].some(option=>option.value===value) ? value : '';
+  }
+  sinceDay=validDay(since) && since<=snapshot.day ? since : '';
+  sinceCalendar.setValue(sinceDay);
+}
+function profileLink(row,cls) {
+  const anchor=link(row.name,'#listing/'+encodeURIComponent(row.id),cls);
+  anchor.addEventListener('click',event=>{
+    if (!primaryClick(event)) return;
+    const depth=history.state?.listingDepth || 0;
+    const inListing=location.hash.startsWith('#listing/');
+    const browse=inListing ? history.state?.browse : {
+      ...browseState(), card:row.id,
+      inPanel:Boolean(mapPanel?.selection.contains(anchor)),
+    };
+    if (!browse) return;
+    event.preventDefault();
+    if (!inListing) history.replaceState({...history.state,browse},'');
+    history.pushState({browse,listingDepth:depth+1},'',anchor.hash);
+    render();
+    $('heading').tabIndex=-1;
+    $('heading').focus();
+  });
+  return anchor;
+}
+function browseReturnLink() {
+  const {browse,listingDepth}=history.state ?? {};
+  if (!browse || !listingDepth) return link('← Back to directory','#directory');
+  const name=browse.hash==='#map'?'map':browse.hash==='#directory'?'directory':'launch board';
+  const anchor=link('← Back to '+name,browse.hash);
+  anchor.addEventListener('click',event=>{
+    if (!primaryClick(event)) return;
+    event.preventDefault();
+    if (history.length>listingDepth) history.go(-listingDepth);
+    else {
+      history.replaceState({browse},'',browse.hash);
+      void enterRoute(true);
+    }
+  });
+  return anchor;
+}
 
 function mountTheme() {
   const key='msme-launch.theme';
@@ -81,62 +135,184 @@ function metadata(row) {
   const meta=el('div',undefined,'listing-meta');
   meta.append(el('span',row.category,'tag'),el('span',row.area)); return meta;
 }
-function pick(id,fromMap=false) {
-  const row=visible.find(r=>r.id===id);
-  selected=row?.id ?? null;
-  const detail=$('selection'); detail.hidden=!row || !mapMode; detail.replaceChildren();
-  if (row) detail.append(link(row.name,listingUrl(row.id)),el('p',row.area+' · '+row.category));
-  for (const card of $('results').children) card.toggleAttribute('data-selected',card.dataset.id===selected);
-  mapView?.update(visible,selected);
-  if (fromMap && row) {
-    const card=document.getElementById('card-'+row.id);
-    card?.querySelector('a')?.focus({preventScroll:true});
-    card?.scrollIntoView({block:'nearest'});
+let mapPanel, mapIssue = '';
+const formatDistance=meters=>meters<1000?Math.round(meters)+' m':(meters/1000).toFixed(1)+' km';
+function walkingActions(row) {
+  const group=el('div');
+  const routes=mapView.walks.filter(walk=>walk.fromId===row.id);
+  if (!routes.length) return el('small','No saved walking path from this business.');
+  const note=el('p',undefined,'agentic-map-status');
+  note.setAttribute('role','status');
+  const fit=button('Fit walk','agentic-toolbar-item',()=>mapView.setWalk(activeWalk));
+  function showWalkDetails() {
+    note.hidden=!activeWalk;
+    fit.hidden=!activeWalk || !mapView.inView;
+    if (!activeWalk) { note.textContent=''; return; }
+    const destination=rows.find(r=>r.id===activeWalk.toId);
+    const direct=sphericalDistanceMeters(row.coords,destination.coords,6371008.8);
+    note.textContent='Saved walking path between the mapped street access points. The business pins are '+formatDistance(direct)+' apart in a straight line.';
   }
+  for (const walk of routes) {
+    const name=rows.find(r=>r.id===walk.toId).name;
+    const toggle=button('Walk to '+name+' · '+formatDistance(walk.meters),'agentic-toolbar-item',()=>{
+      activeWalk=activeWalk===walk?null:walk;
+      for (const other of group.querySelectorAll('[aria-pressed]')) other.setAttribute('aria-pressed',String(other===toggle && Boolean(activeWalk)));
+      showWalkDetails();
+      mapView.setWalk(activeWalk);
+      drawResults();
+    });
+    toggle.setAttribute('aria-pressed',String(activeWalk===walk)); group.append(toggle);
+  }
+  showWalkDetails();
+  group.append(fit,note);
+  return group;
+}
+function pick(id, fromMap=false) {
+  const row = visible.find(item=>item.id===id && item.coords);
+  if (activeWalk && activeWalk.fromId!==row?.id) { activeWalk=null; mapView.setWalk(null); }
+  selected = row?.id ?? null;
+  for (const card of $('results').children) card.toggleAttribute('data-selected',card.dataset.id===selected);
+  if (!mapPanel || !mapView) return;
+  const detail = mapPanel.selection;
+  detail.hidden = !row || !mapMode;
+  if (detail.dataset.id !== (selected ?? '')) {
+    detail.replaceChildren();
+    detail.dataset.id = selected ?? '';
+    if (row) {
+      const profile = profileLink(row,'row-title');
+      const info = el('div');
+      info.append(metadata(row),profile);
+      const actions = el('div',undefined,'agentic-toolbar');
+      actions.append(button('Show in list','agentic-toolbar-item',()=>{
+        if (!document.getElementById('card-'+row.id)) { mapView.focusPin(row.id); drawResults(); }
+        document.getElementById('card-'+row.id)?.querySelector('.row-title')?.focus();
+      }),button('Close','agentic-toolbar-item',()=>{
+        pick(null);
+        if (followMap && mapView.inView && !mapView.inView(row.coords)) $('map-area-filter').focus();
+        else mapView.focusPin(row.id);
+      }));
+      detail.append(info,actions,walkingActions(row));
+    }
+  }
+  mapView?.update(visible,selected,!followMap);
+  if (fromMap && row) detail.querySelector('a')?.focus({preventScroll:true});
+}
+function mapStatus(shown) {
+  const located = visible.filter(row=>row.coords).length;
+  if (mapIssue) return mapIssue;
+  if (!visible.length) return rows.length ? 'No locations match these filters.' : 'Locations appear here when a business is published.';
+  if (!located) return followMap && mapView?.inView?'Turn off the map-area filter to see businesses without a location.':'These businesses have no published location. Browse them in the list.';
+  const missing = visible.length-located;
+  if (followMap && mapView?.inView) return shown.length+' of '+located+' mapped businesses in view.'+
+    (missing?' Turn off the map-area filter to include '+missing+' list-only '+(missing===1?'business.':'businesses.'):'');
+  const label = mapView?.renderer === 'svg' ? 'Offline directory · SVG fallback · ' : '';
+  return label+located+' mapped '+(located===1?'business':'businesses')+
+    (missing?' · '+missing+' in the list only.':'.');
+}
+async function loadMap() {
+  if (!mapPanel) {
+    const {createMapPanel} = await import('map-panel-owner');
+    mapPanel = createMapPanel(document,{
+      title:'Launch locations', fitLabel:'Fit locations', onFit:()=>mapView?.fit(),
+      credit:$('map-credit').content.cloneNode(true),
+    });
+    mapPanel.element.id='map-panel';
+    mapPanel.element.dataset.selectionTarget='directory.map';
+    mapPanel.viewport.id='map';
+    mapPanel.selection.id='selection';
+    mapPanel.selection.setAttribute('aria-label','Selected business');
+    mapPanel.status.id='map-state';
+    mapPanel.status.textContent='Loading the neighbourhood map…';
+    mapPanel.fit.disabled=true;
+    $('map-dock').append(mapPanel.element);
+    $('map-loading').hidden=true;
+  }
+  // The renderer reads resolved theme tokens on construction.
+  if (!$('map-styles')?.sheet) await new Promise((resolve,reject)=>{
+    const sheet=document.createElement('link');
+    sheet.id='map-styles'; sheet.rel='stylesheet'; sheet.href=new URL('./map-view.css',import.meta.url).href;
+    sheet.onload=resolve; sheet.onerror=()=>{ sheet.remove(); reject(new Error('map-styles-unavailable')); };
+    document.head.append(sheet);
+  });
+  const {openMap} = await import('./map.mjs');
+  mapIssue='';
+  const view = openMap(mapPanel.viewport,pick,()=>{
+    mapIssue='Map data unavailable. Browse the same businesses in the list.';
+    followMap=false; $('map-area-filter').hidden=true; drawResults();
+    mapPanel.status.textContent=mapIssue;
+  },()=>{ if (mapMode && followMap && mapView && !pendingCamera) drawResults(); });
+  if (view.walks.length) mapPanel.element.querySelector('.agentic-map-attribution').append($('walk-credit').content.cloneNode(true));
+  return view;
 }
 async function refreshMap() {
-  $('map-panel').hidden=!mapMode;
-  if (!mapMode) { $('selection').hidden=true; return; }
-  if (!mapView) $('map-state').textContent='Loading the neighbourhood map…';
+  const dock=$('map-dock');
+  dock.hidden=!mapMode;
+  if (!mapMode) return;
   try {
-    if (!loading) loading=import('./map.mjs').then(({openMap})=>openMap($('map'),pick,()=>{
-      $('map-state').textContent='Map data unavailable (map-data-unavailable). All listings are in the list.';
-    })).catch(error=>{ loading=null; throw error; });
+    loading ??= loadMap().catch(error=>{ loading=null; throw error; });
     mapView=await loading;
     if (!mapMode) return;
-    $('map-state').textContent = visible.some(row => !row.coords)
-      ? 'Listings without a location appear in the list. Map data from Natural Earth, public domain.'
-      : 'Singapore · Natural Earth, public domain.';
+    mapPanel.fit.disabled=!visible.some(row=>row.coords);
+    if (pendingWalkTo) {
+      activeWalk=mapView.walks.find(walk=>walk.fromId===selected && walk.toId===pendingWalkTo) ?? null;
+      mapView.setWalk(activeWalk,false); pendingWalkTo=null;
+      delete mapPanel.selection.dataset.id;
+    }
     pick(selected);
+    if (pendingCamera) { mapView.restoreCamera?.(pendingCamera); pendingCamera=null; }
+    $('map-area-filter').hidden=!mapView.inView || Boolean(mapIssue);
+    drawResults();
   } catch {
-    $('map-state').textContent='Map unavailable (map-unavailable). Browse the same results in the list.';
+    followMap=false; pendingCamera=null; drawResults();
+    const status=mapPanel?.status ?? $('map-loading');
+    status.textContent='Map unavailable. Browse the same businesses in the list.';
   }
+}
+let resultKey='';
+function drawResults() {
+  const limited=Boolean(mapMode && followMap && mapView?.inView);
+  const filters=currentFilters();
+  $('clear-filters').hidden=!(limited || filters.query || filters.category || filters.area || (route!=='board' && filters.since));
+  const shown=limited?visible.filter(row=>mapView.inView(row.coords)):visible;
+  if (limited && selected && !activeWalk && !shown.some(row=>row.id===selected)) pick(null);
+  const empty=limited && visible.length && visible.every(row=>!row.coords)?'Matching businesses have no published locations. Turn off the map-area filter to see them.':
+    limited && visible.length?'No businesses in this map area. Move the map, fit locations, or turn off the map-area filter.':
+    rows.length?'No launches match this date and these filters.':'The first approved launch will appear here.';
+  const key=JSON.stringify([mapMode,shown.map(row=>row.id),shown.length?'':empty]);
+  if (key!==resultKey) {
+    resultKey=key;
+    $('results').replaceChildren(...shown.map(resultRow));
+    if (!shown.length) $('results').append(el('p',empty,'empty'));
+    for (const card of $('results').children) card.toggleAttribute('data-selected',card.dataset.id===selected);
+  }
+  if (mapPanel && mapMode) {
+    const status=mapStatus(shown);
+    if (mapPanel.status.textContent!==status) mapPanel.status.textContent=status;
+  }
+  const control=$('map-area-filter');
+  if (control.getAttribute('aria-pressed')!==String(limited)) control.setAttribute('aria-pressed',String(limited));
 }
 function resultRow(row) {
   const card=el('article',undefined,'row'); card.id='card-'+row.id; card.dataset.id=row.id;
   const mark=el('span',row.name.split(/\s+/).filter(word => /[\p{Letter}\p{Number}]/u.test(word)).slice(0,2).map(word=>[...word][0]).join(''),'shop-mark');
   mark.setAttribute('aria-hidden','true');
   const info=el('div');
-  info.append(metadata(row),link(row.name,listingUrl(row.id),'row-title'),el('p',row.summary));
+  info.append(metadata(row),profileLink(row,'row-title'),el('p',row.summary));
   card.append(mark,info);
   if (mapMode) {
     if (row.coords) info.append(button('Locate on map','text-button',()=>{
-      pick(row.id); $('map').querySelector('[data-id="'+row.id+'"]')?.focus({preventScroll:false});
+      pick(row.id); mapView?.focusPin(row.id);
     }));
     else info.append(el('small','List only · location unavailable'));
   }
   return card;
-}
-function filterToArea(area) {
-  $('area').value=area; $('category').value=''; $('search').value='';
-  sinceDay=''; sinceCalendar.setValue(sinceDay);
 }
 function areaIndex() {
   const box=$('overview'); box.replaceChildren();
   const areas=[...new Set(rows.map(r=>r.area))].sort();
   if (!areas.length) box.append(el('p','Neighbourhoods appear with the first approved openings.','empty'));
   for (const area of areas) {
-    const node=button(area,'area-link',()=>{ filterToArea(area); location.hash='directory'; render(); });
+    const node=button(area,'area-link',()=>{ setFilters({area}); location.hash='directory'; render(); });
     node.dataset.area=area; node.append(createDesignIcon('ChevronDown')); box.append(node);
   }
 }
@@ -144,7 +320,7 @@ function outbound(label, url) {
   return Object.assign(link(label,url),{target:'_blank',rel:'noopener noreferrer'});
 }
 function listing(id) {
-  const row=rows.find(r=>r.id===id), panel=$('listing'); panel.replaceChildren(link('← Back to directory','#directory'));
+  const row=rows.find(r=>r.id===id), panel=$('listing'); panel.replaceChildren(browseReturnLink());
   $('heading').textContent=row?.name ?? 'Listing unavailable';
   $('intro').textContent=row?.summary ?? 'This listing is outside the saved edition.';
   if (!row) return;
@@ -165,7 +341,8 @@ function listing(id) {
     panel.append(el('h2','Follow this business'),socials);
   }
   if (row.coords) panel.append(button('Locate in the directory','text-button',()=>{
-    filterToArea(row.area); selected=row.id; location.hash='map';
+    setFilters({area:row.area}); selected=row.id;
+    pendingCamera={center:row.coords,zoom:14,bearing:0,pitch:0}; location.hash='map';
   }));
   const radius=el('select');
   const radiusField=el('label','Alternative search radius','radius-field');
@@ -174,12 +351,12 @@ function listing(id) {
   radius.value='5';
   const alternatives=el('div');
   function related() {
-    const others=nearbyAlternatives(rows,row,Number(radius.value),(a,b)=>LngLat.convert(a).distanceTo(LngLat.convert(b)));
+    const others=nearbyAlternatives(rows,row,Number(radius.value),(a,b)=>sphericalDistanceMeters(a,b,6371008.8));
     alternatives.replaceChildren();
     if (!row.coords) { alternatives.append(el('p','This listing has no map location.')); return; }
     if (!others.length) { alternatives.append(el('p','No other '+row.category.toLowerCase()+' listings within '+radius.value+' km.')); return; }
     const list=el('ul');
-    for (const {r,km} of others) { const item=el('li'); item.append(link(r.name,listingUrl(r.id)),document.createTextNode(' · '+km.toFixed(1)+' km')); list.append(item); }
+    for (const {r,km} of others) { const item=el('li'); item.append(profileLink(r),document.createTextNode(' · '+km.toFixed(1)+' km straight-line distance')); list.append(item); }
     alternatives.append(list);
   }
   panel.append(el('h2','Nearby alternatives'),radiusField,alternatives);
@@ -195,6 +372,8 @@ function render() {
   boardDay=validDay(archive) && archive <= snapshot.day ? archive : snapshot.day;
   boardCalendar.setValue(boardDay);
   mapMode=hash==='map';
+  $('planning-areas').hidden=!mapMode;
+  $('map-area-filter').hidden=!mapMode || !mapView?.inView || Boolean(mapIssue);
   $('workspace').classList.toggle('map-workspace',mapMode);
   route=mapMode || hash==='directory' || isListing ? 'directory':'board';
   const activeNav=isPack?null:mapMode?'browse-map':'nav-'+route;
@@ -219,15 +398,30 @@ function render() {
   $('results-title').textContent=daily?'Daily launches':'Business listings';
   $('date-label').hidden=!daily; $('since-label').hidden=daily;
   const ordered=daily?board(rows,boardDay):[...rows].sort((a,b)=>b.day.localeCompare(a.day)||a.name.localeCompare(b.name));
-  visible=filterListings(ordered,{category:$('category').value,area:$('area').value,query:$('search').value,since:daily?'':sinceDay});
+  const filters=currentFilters();
+  if (daily) filters.since='';
+  visible=filterListings(ordered,filters);
   if (!visible.some(r=>r.id===selected)) selected=null;
   for (const choice of $('overview').querySelectorAll('button')) {
     if (choice.dataset.area===$('area').value) choice.setAttribute('aria-current','true');
     else choice.removeAttribute('aria-current');
   }
-  $('results').replaceChildren(...visible.map(resultRow));
-  if (!visible.length) $('results').append(el('p',rows.length?'No launches match this date and these filters.':'The first approved launch will appear here.','empty'));
-  void refreshMap();
+  if (!mapMode || !pendingCamera) drawResults();
+  return refreshMap();
+}
+async function enterRoute(returning=false,browse=history.state?.browse) {
+  const restore=browse && browse.hash===browseHash();
+  if (restore) {
+    setFilters(browse.filters); selected=browse.selected; followMap=browse.followMap===true;
+    pendingCamera=browse.hash==='#map'?browse.camera:null;
+    pendingWalkTo=browse.hash==='#map'?browse.walkTo:null;
+  }
+  await render();
+  if (returning && restore && browse.hash===browseHash()) {
+    const card=$('card-'+browse.card)?.querySelector('.row-title');
+    const pinLink=browse.inPanel && !mapPanel?.selection.hidden && mapPanel?.selection.querySelector('a');
+    (pinLink || card || $('search')).focus();
+  }
 }
 $('brief-form').addEventListener('submit',event=>{
   event.preventDefault();
@@ -240,16 +434,55 @@ $('brief-form').addEventListener('submit',event=>{
   $('brief-status').textContent='Brief prepared. Share the downloaded file privately with your curator.';
 });
 $('search').addEventListener('input',render);
+$('map-area-filter').addEventListener('click',()=>{ followMap=!followMap; render(); });
+$('clear-filters').addEventListener('click',()=>{
+  if (mapMode) followMap=false;
+  setFilters({since:route==='board'?sinceDay:''});
+  render();
+  $('search').focus();
+});
+let planningAreasLoad;
+$('planning-areas').addEventListener('toggle', () => {
+  if (!$('planning-areas').open || planningAreasLoad) return;
+  const host = $('planning-areas-table');
+  planningAreasLoad = import('./planning-areas.mjs').then(({ mountPlanningAreas }) => mountPlanningAreas(host))
+    .catch(error => {
+      const status = document.createElement('p');
+      status.setAttribute('role', 'status');
+      status.textContent = error.message;
+      host.shadowRoot?.replaceChildren(status);
+      if (!host.shadowRoot) host.replaceChildren(status);
+      planningAreasLoad = undefined;
+    });
+});
 for (const id of ['area','category']) $(id).addEventListener('change',render);
-window.addEventListener('hashchange',render);
+window.addEventListener('hashchange',event=>void enterRoute(new URL(event.oldURL).hash.startsWith('#listing/')));
+// History entries remember drill-downs. Save current edits separately for a reload in this tab.
+const reloadKey='msme-launch.browse.'+location.pathname;
+window.addEventListener('pagehide',()=>{
+  try {
+    if ($('workspace').hidden) sessionStorage.removeItem(reloadKey);
+    else sessionStorage.setItem(reloadKey,JSON.stringify(browseState()));
+  } catch { /* Browsing still works when tab storage is unavailable. */ }
+});
+function reloadBrowse() {
+  try {
+    const saved=sessionStorage.getItem(reloadKey);
+    sessionStorage.removeItem(reloadKey);
+    if (saved && performance.getEntriesByType('navigation')[0]?.type==='reload') {
+      const state=JSON.parse(saved);
+      if (state?.hash===browseHash() && ['query','category','area','since'].every(key=>typeof state.filters?.[key]==='string')) return state;
+    }
+  } catch { /* Fall back to the current history entry. */ }
+}
 const small=matchMedia('(max-width:730px)');
 function positionMap() {
-  if(small.matches) $('filters').before($('map-panel'),$('selection'));
-  else document.querySelector('.side').prepend($('map-panel'),$('selection'));
-  mapView?.update(visible,selected);
+  if(small.matches) $('filters').before($('map-dock'));
+  else document.querySelector('.side').prepend($('map-dock'));
+  if (mapMode) mapView?.update(visible,selected,!followMap);
 }
 positionMap(); small.addEventListener('change',positionMap);
-mountTheme(); areaIndex(); render();
+mountTheme(); areaIndex(); void enterRoute(false,reloadBrowse());
 if ('serviceWorker' in navigator) {
   const workers=navigator.serviceWorker;
   let controlled=Boolean(workers.controller);
