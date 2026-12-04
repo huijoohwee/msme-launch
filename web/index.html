@@ -10,6 +10,7 @@
 </head>
 <body data-agentic-typography>
 <a class="skip" href="#main">Skip to launches</a>
+<a class="skip" href="#results-title">Skip to the list</a>
 <header class="app-bar">
   <a class="brand" href="#board"><span class="brand-mark"><i data-agentic-design-icon="Rocket"></i></span>MSME Launch</a>
   <div class="agentic-toolbar-dock">
@@ -26,7 +27,7 @@
   <div id="workspace" class="workspace">
     <section class="feed" aria-labelledby="results-title">
       <div class="panel-heading">
-        <h2 id="results-title">Daily launches</h2>
+        <h2 id="results-title" tabindex="-1">Daily launches</h2>
         <button id="clear-filters" type="button" class="agentic-toolbar-item" hidden>Clear filters</button>
       </div>
       <div class="filters agentic-form-controls" id="filters">
@@ -44,7 +45,7 @@
     <aside class="side">
       <div id="map-dock" hidden>
         <p id="map-loading" role="status">Loading the neighbourhood map…</p>
-        <template id="map-credit">Land · Natural Earth (public domain). Planning areas · <a href="https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view" rel="noopener noreferrer" target="_blank">URA 2019</a> · <a href="https://data.gov.sg/open-data-licence" rel="noopener noreferrer" target="_blank">Singapore Open Data Licence</a></template>
+        <template id="map-credit">Land · Natural Earth (public domain). Planning areas · <a href="https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view" rel="noopener noreferrer" target="_blank">URA 2019</a> · <a href="https://data.gov.sg/open-data-licence" rel="noopener noreferrer" target="_blank">Singapore Open Data Licence</a> · Place links open <a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer" target="_blank">OpenStreetMap</a></template>
         <template id="walk-credit"> · Walking paths © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Fix the map</a></template>
       </div>
       <details id="planning-areas" hidden>
