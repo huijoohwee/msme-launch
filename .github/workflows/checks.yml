@@ -15,6 +15,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Clone owner repositories
+        run: |
+          cd ..
+          for repo in agentic-os agentic-design-system agentic-base agentic-geo agentic-graph agentic-gateway agentic-commerce-os; do
+            git clone --depth 1 https://github.com/huijoohwee/$repo.git $repo || true
+          done
+          cd msme-launch
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -27,6 +34,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Clone owner repositories
+        run: |
+          cd ..
+          for repo in agentic-os agentic-design-system agentic-base agentic-geo agentic-graph agentic-gateway agentic-commerce-os; do
+            git clone --depth 1 https://github.com/huijoohwee/$repo.git $repo || true
+          done
+          cd msme-launch
       - uses: actions/setup-node@v4
         with:
           node-version: 22
