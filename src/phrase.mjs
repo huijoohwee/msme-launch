@@ -27,3 +27,16 @@ export function phraseFilters(text, {categories = [], areas = []} = {}) {
     !(connectors.has(folded[i]) && ((i > 0 && used[i - 1]) || (used[i + 1]))));
   return {category: filters.category ?? '', area: filters.area ?? '', query: query.join(' ')};
 }
+
+// Up to three example phrases, each a published category and a published area that share a listing.
+// The same edition always gives the same examples. No model call, no result counts.
+export function examplePhrases(rows, limit = 3) {
+  const labels = {categories: [...new Set(rows.map(row => row.category))], areas: [...new Set(rows.map(row => row.area))]};
+  const order = (a, b) => a.localeCompare(b, 'en-SG');
+  const phrases = [...new Set([...rows].sort((a, b) => order(a.category, b.category) || order(a.area, b.area))
+    .map(row => row.category + ' in ' + row.area))];
+  return phrases.filter(phrase => {
+    const hit = phraseFilters(phrase, labels);
+    return hit.category && hit.area && !hit.query;
+  }).slice(0, limit);
+}

@@ -102,3 +102,7 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
   .brand { justify-self:center; margin-block-start:var(--agentic-toolbar-inset) }
 }
 #shortlist { margin:0 0 12px } #shortlist ul { padding-left:18px }
+.phrase-examples { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; margin:0; padding:0 18px 12px; font-size:.875rem }
+.phrase-examples[hidden], #link-notice[hidden] { display:none }
+#link-notice { margin:0; padding:0 18px 12px }
+.share-status:empty { display:none }

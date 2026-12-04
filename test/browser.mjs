@@ -7,6 +7,7 @@ import {snapshotFor} from '../scripts/snapshot.mjs';
 import {bindDirectory} from '../scripts/gateway.mjs';
 import {checkEditionUpdate, checkLegacyMigration} from './edition-update.mjs';
 import {checkMapArea,checkSavedWalks} from './map-area.mjs';
+import {checkRound4} from './round4.mjs';
 const executable=process.env.CHROME_PATH;
 // ML-V14 phrase filters, ML-V11 pin groups and ML-V12 phone sheet, on the sample edition.
 async function checkWiring(browser,url,width) {
@@ -130,6 +131,7 @@ try {
     await checkMapArea(browser,url,width);
     await checkWiring(browser,url,width);
     await checkShortlist(browser,url,width);
+    await checkRound4(browser,url,width,snapshot.day);
     const ctx=await browser.newContext({viewport:{width,height:850},hasTouch:width===360,colorScheme:'light'});
     await ctx.addInitScript(()=>Object.defineProperty(document,'modelContext',{configurable:true,value:{
       registerTool(tool){ window.directoryTestTool=tool; }

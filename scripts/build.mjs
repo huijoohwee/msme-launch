@@ -50,6 +50,7 @@ export async function buildEdition(sample=false) {
         'calendar-owner':ownerFile('agentic-design-system','site/calendar.mjs'),
         'dropdown-owner':ownerFile('agentic-design-system','site/native-select.js'),
         'base-browser-view':ownerFile('agentic-base','packages/views-react/dist/browser-data-view.js'),
+        'record-links-owner':ownerFile('agentic-base','src/record-links.mjs'),
         'design-icons':ownerFile('agentic-design-system','site/toolbar-icons.js'),
         'gateway-owner':ownerFile('agentic-gateway','resolver.mjs'),
         'map-panel-owner':ownerFile('agentic-design-system','site/map-panel.js'),
