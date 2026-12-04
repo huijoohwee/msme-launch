@@ -62,4 +62,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Anchor the canonical profile on a local main
+        run: git checkout -q -B main
+      - run: npm run setup
       - run: npm run doctor
