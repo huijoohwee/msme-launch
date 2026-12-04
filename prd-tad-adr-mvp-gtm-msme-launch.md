@@ -1,20 +1,20 @@
 ---
 title: "MSME Launch: a daily launch board and local directory for new micro, small and medium enterprises"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.5.0"
-revision: "0.5.0"
+version: "0.6.0"
+revision: "0.6.0"
 date: "2026-12-04"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "MSME Launch product owner"
 continuity_id: "PRD-TAD-ADR-MSME-LAUNCH-001"
-prd_revision: "0.5.0"
-tad_revision: "0.5.0"
-adr_revision: "0.5.0"
-mvp_revision: "0.5.0"
-gtm_revision: "0.5.0"
-grounding_revision: "0.5.0"
-prior_revision: "0.4.0"
+prd_revision: "0.6.0"
+tad_revision: "0.6.0"
+adr_revision: "0.6.0"
+mvp_revision: "0.6.0"
+gtm_revision: "0.6.0"
+grounding_revision: "0.6.0"
+prior_revision: "0.5.0"
 local_rung: "dev-proven"
 delivered_rung: "spec-complete"
 lifecycle_status: "proposed"
@@ -22,7 +22,7 @@ demand_status: "unvalidated"
 runtime_readiness_policy: "fail-closed"
 lane: "authoring"
 universal_scope: false
-worktree_id: "agent/device-0232231d4a19/prd-050"
+worktree_id: "agent/device-0232231d4a19/msme-launch-prd-060"
 agent_id: "kirocrew-worker"
 guideline_revision: "3.5.1"
 load_policy: "on-demand"
@@ -52,15 +52,17 @@ The pilot gives an independent food or beverage business opening in Singapore on
 
 **Product decision for v0.2.0.** Show approved openings in a declared order and remove public votes, counters and ranks. Test whether founders will pay for launch help before building public intake or checkout. The live board orders openings alphabetically and has zero approved records. A separate sample edition contains six fictional businesses. [Live board](https://msme-launch.pages.dev/#board) · [Sample map](https://demo.msme-launch.pages.dev/#map)
 
-**Browse increment for v0.3.0 to v0.5.0.** Make list-and-map browsing faster on a phone without adding accounts, telemetry, model calls or public popularity signals. Group co-located map pins, keep the list in step with the visible map, offer a map-first phone layout, let a visitor keep an on-device shortlist and turn a typed phrase into the existing filters. Every new behaviour extends a shared owner or is recorded as consumer-only with a reason. All v0.2.0 decisions stand, including ML-A5.
+**Browse increment for v0.3.0 to v0.6.0.** Make list-and-map browsing faster on a phone without adding accounts, telemetry, model calls or public popularity signals. Group co-located map pins, keep the list in step with the visible map, offer a map-first phone layout, let a visitor keep an on-device shortlist and turn a typed phrase into the existing filters. Every new behaviour extends a shared owner or is recorded as consumer-only with a reason. All v0.2.0 decisions stand, including ML-A5.
 
 **Revision 0.4.0.** It follows 0.3.0 and changes the browse increment only. It re-ranks ML-F10 to ML-F14 from a behaviour study, corrects the gateway premise (no `#category` route exists today), folds in the ML-F11 plan from open pull request #17, and sets the round-3 build plan with one owner change per repository. Identifiers carry forward. Changed rows are marked "rev 0.4.0" in the Planning record.
 
-**Revision 0.5.0 (this revision).** It corrects the route and build record only. `msme-launch` binds `@today`, `#category` and `/launch` in its own `src/routes.mjs`. The shared Gateway binds no `msme-launch` route, and the Gateway phrase build (R3-2) is dropped. The record now carries the round-3 merges: `agentic-geo` `514e97e` (#24), `agentic-design-system` `fab8576` (#143) and the `msme-launch` wiring merge `6a51db0` (#21). No owner or code change is made by this revision.
+**Revision 0.5.0.** It corrects the route and build record only. `msme-launch` binds `@today`, `#category` and `/launch` in its own `src/routes.mjs`. The shared Gateway binds no `msme-launch` route, and the Gateway phrase build (R3-2) is dropped. The record now carries the round-3 merges: `agentic-geo` `514e97e` (#24), `agentic-design-system` `fab8576` (#143) and the `msme-launch` wiring merge `6a51db0` (#21). No owner or code change is made by this revision.
+
+**Revision 0.6.0 (this revision).** It records what shipped and what is verified. All five browse features are built and merged: ML-F10 to ML-F14. Their criteria ML-V10 to ML-V14 are covered by automated browser checks at 360 and 1280 px, offline and without WebGL. They are **not yet validated on a real phone**, so the delivered rating stays `spec-complete` and ML-H4 is still to run. The record adds the merged pull requests, the page-weight figures, the branch protection that now requires two checks, the release readback of 4 December 2026, the closed questions ML-Q9 and ML-Q12, and a ranked roadmap. No owner or code change is made by this revision.
 
 ## Scope and join
 
-The PRD, TAD, ADR, MVP and GTM share `PRD-TAD-ADR-MSME-LAUNCH-001@0.5.0`. The product owner is accountable for all five. The planning guideline and lifecycle sources are pinned in frontmatter. The local and delivered rungs describe the whole v0.2.0 Must slice. Individual criteria have their own evidence below.
+The PRD, TAD, ADR, MVP and GTM share `PRD-TAD-ADR-MSME-LAUNCH-001@0.6.0`. The product owner is accountable for all five. The planning guideline and lifecycle sources are pinned in frontmatter. The local and delivered rungs describe the whole v0.2.0 Must slice. Individual criteria have their own evidence below.
 
 - **Starting point.** The founder and customer pains are hypotheses. There are no recorded founder interviews, paid packs or retention measurements.
 - **First outcome.** Within 30 days, ten real businesses publish with consent and at least one pays for the pack with a receipt. Publishing, payment and delivery each require their own evidence.
@@ -119,6 +121,18 @@ The browse features below are re-ranked in revision 0.4.0 from the behaviour stu
 | — | Facility counts and listing comparison (study patterns P13 and P14) | Out of scope, not planned | No criterion. Revisit only with a new pain record. |
 | 6 | ML-P14 Visitors want to judge a neighbourhood's amenities | **ML-F15 · Won't (this increment)** — amenity layers | No criterion. Transit, school, healthcare and park layers need a licensed dataset in the Geo owner and a page-weight review. Revisit after ML-H4. |
 
+**Build status (rev 0.6.0, read from `gh` on 4 December 2026).** All pull requests below are merged. "Automated" means the checks in `npm run check` and `npm run check:browser`. No criterion has been run on a physical phone.
+
+| Feature | Status | Where it shipped | Criterion evidence |
+|---|---|---|---|
+| ML-F10 map-area browsing | Shipped | `msme-launch` #21 (merge `6a51db0`) with the positive pan-and-compare check | ML-V10 automated, not yet validated on a real phone |
+| ML-F11 pin grouping | Shipped | `agentic-geo` #24 (`514e97e`, `groupScreenPoints`), `agentic-design-system` #143 (`fab8576`, `createMapGroupMarker`), wired in #21 | ML-V11 automated, not yet validated on a real phone |
+| ML-F12 phone sheet | Shipped, public use gated by ML-H4 | `agentic-design-system` #143 (sheet positions), wired in #21 | ML-V12 automated, not yet validated on a real phone |
+| ML-F13 device-only shortlist | Shipped | `msme-launch` #23 (merge `526ab70`) with a one-line on-device notice | ML-V13 automated, not yet validated on a real phone |
+| ML-F14 typed-phrase filters | Shipped, consumer-only | `msme-launch` #21: exact-label phrase search over `filterListings`, removable chips | ML-V14 automated, not yet validated on a real phone |
+
+Supporting merges: `msme-launch` #21 also updated `owners.json` pins; #22 was this PRD at 0.5.0 (`86cb77f`); `agentic-os` #802 (`7e408e8`) added a neutral external-reference mode to the software-forensics skill, which the behaviour study used. The reference product is recorded only as REF-A and is not named or linked.
+
 Fixed-form mapping for the v0.3.0 and v0.4.0 browse features. Each fix reuses the named owner first.
 
 | Feature | Hook | Break | Fix | Close | Min-time / max-value note |
@@ -141,7 +155,7 @@ Fixed-form mapping for the v0.3.0 and v0.4.0 browse features. Each fix reuses th
 | Operating budget | Local edition, no model call | $0 platform spend, zero inference tokens and a verified hard-zero or deny-at-quota policy for each hosted effect |
 | Whole Must slice, local / delivered | dev-proven / spec-complete | dev-proven / dev-proven only with corresponding evidence |
 | Phone browse time to value (ML-F10–ML-F14) | Unmeasured | Four of five moderated visitors reach a named listing within 30 seconds at 360 px (ML-H4) |
-| Browse page weight | Measured at 36,045 initial gzip bytes for the sample edition on 4 December 2026 (see the open baseline check in ML-Q12) | Each v0.4.0 feature adds at most 8,000 initial gzip bytes. The 200,000-byte ceiling is unchanged. |
+| Browse page weight | Baseline 34,182 initial gzip bytes before round 3. Wiring added 1,405 B and the shortlist 597 B, so the browse increment is within the cap. Measured by the build on 4 December 2026 (ML-Q12 closed) | Each v0.4.0 feature adds at most 8,000 initial gzip bytes. The 200,000-byte ceiling is unchanged. |
 
 A labelled sponsored slot in a fixed position and an optional hand-off to the small-business care agent are Could items after the pilot. Buying a pack does not determine board position. Public voting, leaderboards and awards are excluded.
 
@@ -157,10 +171,10 @@ A labelled sponsored slot in a fixed position and an optional hand-off to the sm
 | ML-Q6 | Approve the handling of private contact data, outreach and pilot measurement. | Product owner with legal review before the corresponding collection or contact |
 | ML-Q7 | Default to business name ascending. A deterministic daily shuffle is an open alternative. | Product owner before changing the published ordering rule |
 | ML-Q8 | Decide the social-host allow-list, consent wording and withdrawal procedure. | Product owner with legal review before enabling links |
-| ML-Q9 | May a group marker show how many businesses it holds? The draft says yes: it is a location aggregate, not popularity, so ML-A5 does not apply. The list keeps no public result count. Pull request #17 asked the same question and left it open. | Product owner before ML-F11 ships (round-3 lane R3-1) |
-| ML-Q10 | Does an on-device shortlist need a notice? It stores listing slugs in the browser only. | Product owner under ML-Q6 before ML-F13 ships |
+| ML-Q9 | **Answered, shipped.** A group marker shows its member count ("2 businesses here") as a location aggregate, not popularity, so ML-A5 does not apply. The list keeps no public result count. | Closed by `msme-launch` #21 |
+| ML-Q10 | **Shipped with a default.** The shortlist stores listing slugs in the browser only and shows the one-line notice "Your shortlist stays on this device only." The wording stays reviewable. | Product owner under ML-Q6 may change the wording |
 | ML-Q11 | Should a selected listing be addressable by URL (the study's per-listing deep link, pattern P5)? The permanent listing slug already gives each business a stable page. Recommendation: out of scope for v0.4.0, because the pain is unmeasured and the change touches the URL contract of ML-N2. Revisit after ML-H2. | Product owner decides before any URL-state work. Not in round 3. |
-| ML-Q12 | Two baselines disagree: the metrics table reports 36,045 initial gzip bytes (4 December 2026), while the TAD reports 45,406 bytes for the live build. Re-measure the sample edition on `main` at the start of round 3 and record one figure. The 8,000-byte per-feature cap is measured against that figure. The behaviour study's coverage is also partial: the reference's 360 px filter and sheet controls were not driven, and the msme-launch demo was unreachable at observation time. ML-F12 is therefore designed from ML-V12 and the existing floating-panel family, not from observed controls. | Engineering owner at R3-0 (see the Round-3 build plan) |
+| ML-Q12 | **Closed.** One baseline is recorded: 34,182 initial gzip bytes before round 3, then +1,405 B (wiring) and +597 B (shortlist), each under the 8,000-byte cap. The behaviour study stays partial: the reference's 360 px filter and sheet controls were not driven, so ML-F12 follows ML-V12 and the floating-panel family. | Closed at R3-0 and R3-4 |
 
 ## TAD
 
@@ -351,7 +365,7 @@ Round 3 builds the browse features in the shared owners first and wires them onc
 
 Use semantic control names, visible keyboard focus and a list equivalent for every map action. Escape submitted text, keep founder contacts and raw analytics private and enforce CSP before production. Local sample Dev uses report-only CSP. Hosted Dev and production enforce CSP. Any proposed anti-bot service must satisfy the same $0 and privacy rules.
 
-Keep files below 600 lines, each served chunk below 500,000 bytes and initial transfer at most 200,000 gzip bytes. Load the map on demand. The live build measurement is open under ML-Q12. The MVP requires zero model calls. An external wait reopens on evidence of its named prerequisite.
+Keep files below 600 lines, each served chunk below 500,000 bytes and initial transfer at most 200,000 gzip bytes. Load the map on demand. The build reports initial gzip bytes (ML-Q12 closed). The MVP requires zero model calls. An external wait reopens on evidence of its named prerequisite.
 
 ## ADR
 
@@ -383,8 +397,8 @@ The minimum slice is ML-F1, ML-F2, ML-F5 and ML-F6. Development checks cover the
 | ML-V7 | A private seven-day recap isolates businesses and deduplicates observations in fixture tests. | Measurement consent and private founder delivery |
 | ML-V8 | CLI, MCP stdio and the WebMCP harness agree. The in-app browser queried the hosted production and demo boards. | Additional native hosts |
 | ML-V9 | Link tests cover approved hosts, consent and withdrawal. Hosted browsing issued zero external application requests. | Operator approval of production social hosts |
-| ML-V10 | The map-area control exists and its status line reports listings in view. Browser checks confirm it is absent without WebGL. The browse-polish lane added its icon. | The positive pan-and-compare check defined in ML-V10 (R3-4) |
-| ML-V11–ML-V14 | Not started. Each is `spec-complete` only. | Owner changes R3-1 to R3-3, then the wiring change R3-4, then the named checks |
+| ML-V10 | The positive pan-and-compare check passes in `npm run check:browser` at 360 and 1280 px, offline and without WebGL (`msme-launch` #21). | Real-phone validation under ML-H4 |
+| ML-V11–ML-V14 | Shipped and covered by automated browser checks (pin groups #21/#24/#143, phone sheet #21/#143, shortlist #23, phrase filters #21). `npm run check` and `npm run check:browser` pass on `main` at `526ab70`. **Not yet validated on a real phone.** | ML-H4: five moderated phone sessions |
 
 The browse-polish lane also aligned the board-date and since-date labels with the other filter labels. `npm run check` passed 9 of 9 tests and the MCP round trip. `npm run check:browser` passed at 360 and 1280 px, offline and without WebGL. A list result count was tried and removed because ML-A5 and the existing browser check forbid public counts.
 
@@ -393,6 +407,8 @@ The browse-polish lane also aligned the board-date and since-date labels with th
 ### Hypotheses and roadmap
 
 ML-H1 measures founder submissions (10 of 30 in 14 days). ML-H2 measures customer retention (20% seven-day return during 14 days). ML-H3 measures willingness to pay (one confirmed pack among ten offers in 30 days). ML-H4 measures phone browsing (four of five moderated visitors reach a listing within 30 seconds). The operator records the denominators and dates privately and excludes fixtures.
+
+**Ranked next steps (rev 0.6.0).** 1. ML-H4: five moderated phone sessions on the sample edition at 360 px, $0. 2. Founder and paid-help test: the live board has 0 listings, so ML-H1 and ML-H3 cannot start. 3. A daily scheduled rebuild so the board date stays current. 4. Make the Repository health check green by fixing the `agentic-os doctor` findings. 5. Refresh the `agentic-os`, `agentic-graph`, `agentic-commerce-os` and `maplibre-gl` pins later, each as its own owner lane.
 
 | Phase | Smallest increment | Exit or stop | Active budget |
 |---|---|---|---|
@@ -478,11 +494,15 @@ The planning checker examined one product artifact with zero findings. All pinne
 | Integrated source → hosted Dev | Direct Upload served the static candidate under enforced CSP. Mobile and desktop browsers reopened its map and founder form offline. | Recheck the exact file hashes, shell routing and missing-asset status after a host change. [Dev health](https://8c8b2eaf.msme-launch.pages.dev/health.json) |
 | Hosted Dev → production | Production serves the same sealed Pages package and edition as Dev. The retained empty predecessor passed its own preview rehearsal. | Use a separately authorized recovery and verify the resulting live route and returning devices. [Production health](https://msme-launch.pages.dev/health.json) · [Release and recovery receipts](docs/handoff.md#hosted-release-on-3-december-2026) |
 
+**Release of `main` at `526ab70` (done, read on 4 December 2026).** Production `health.json` reports build id `15249a4ee67d1c607158` and day 2026-12-04. The sample edition at the demo address reports build id `d7cd2ea3977c685d4bc6` and day 2026-12-02, which is its fixture day. Both were built from `526ab70`. The live board still has 0 approved listings. The receipt is kept in the workspace study folder, outside this repository.
+
+**Main branch protection.** `main` now requires the checks `Checks / Domain tests` and `Checks / Browser tests`. A third job, Repository health (`agentic-os doctor`), runs but is not required, and it failed on `526ab70`. Changing branch protection stays the owner's decision.
+
 **Next bounded handoff.** The operator confirms eligibility, contact and consent wording, then schedules the first consenting food or beverage opening in Singapore. Record a real founder outcome, receipt and fulfilment time before claiming demand or revenue.
 
 ## Planning record
 
-Each row joins one `continuity_id@revision`. Rows changed in revision 0.5.0 are marked.
+Each row joins one `continuity_id@revision`. Rows changed in revision 0.6.0 are marked.
 
 | Joined revision | Context, intent and directive | Role, action and outcome | Updated |
 |---|---|---|---|
@@ -490,5 +510,5 @@ Each row joins one `continuity_id@revision`. Rows changed in revision 0.5.0 are 
 | `PRD-TAD-ADR-MSME-LAUNCH-001@0.2.0` | Replace the vote-ranked board and paid featured-slot hypothesis with a declared order and manual Opening Pack. Narrow the pilot to independent Singapore F&B. | Product owner tests consenting launches, one receipt-backed sale and delivery time. This revision adds review/social link-outs, private recap criteria, owner bindings and the evidence gaps above. | 2026-12-03 |
 | `PRD-TAD-ADR-MSME-LAUNCH-001@0.3.0` | Make phone list-and-map browsing faster without accounts, telemetry, model calls or public counts. Extend shared owners rather than adding consumer variants. | Product owner adds ML-F10–ML-F15, ML-V10–ML-V14, ML-H4, ML-A7–ML-A9 and the browse reuse record. The browse-polish lane aligned filter labels and marked the map-area control; ML-V11–ML-V14 remain spec-complete. | 2026-12-04 |
 | `PRD-TAD-ADR-MSME-LAUNCH-001@0.4.0` | Changed. Re-rank ML-F10 to ML-F14 from the behaviour study. Correct the gateway premise: no `#category` route exists, so ML-F14 proposes a new exact-match Gateway phrase entry on the Base filter tree (ML-C8, ML-A9). Fold the ML-F11 plan from PR #17 (not closed by this revision). Add ML-Q11 (per-listing deep link, out of scope), ML-Q12 (baseline mismatch), ML-V10 to ML-V14 per-feature criteria, A10, and the round-3 build plan with one owner change per repository, one wiring change that alone edits `owners.json`, and ETA and caps per step. | Product owner revises the browse increment. Owner changes R3-1 to R3-3 and the wiring change R3-4 are planned, not built. No owner or code change is made by this revision. | 2026-12-04 |
-
-| `PRD-TAD-ADR-MSME-LAUNCH-001@0.5.0` | **Changed.** Correct the route record: `msme-launch` binds `@today`, `#category` and `/launch` in its own `src/routes.mjs`; the Gateway binds no `msme-launch` route; the Gateway phrase build (R3-2) is dropped. Record `msme-launch` PR #21 (wiring merge `6a51db0`) and the shared merges `agentic-geo` `514e97e` and `agentic-design-system` `fab8576`. | Product owner corrects the record. No owner or code change is made by this revision. | 2026-12-04 |
+| `PRD-TAD-ADR-MSME-LAUNCH-001@0.5.0` | **Changed (rev 0.5.0).** Correct the route record: `msme-launch` binds `@today`, `#category` and `/launch` in its own `src/routes.mjs`; the Gateway binds no `msme-launch` route; the Gateway phrase build (R3-2) is dropped. Record `msme-launch` PR #21 (wiring merge `6a51db0`) and the shared merges `agentic-geo` `514e97e` and `agentic-design-system` `fab8576`. | Product owner corrects the record. No owner or code change is made by this revision. | 2026-12-04 |
+| `PRD-TAD-ADR-MSME-LAUNCH-001@0.6.0` | **Changed.** Record the shipped browse increment: ML-F10 to ML-F14 merged (`msme-launch` #21, #23; `agentic-geo` #24; `agentic-design-system` #143), ML-V10 to ML-V14 automated but not validated on a real phone, two required checks on `main`, page-weight figures, release readback, closed ML-Q9 and ML-Q12, shortlist notice (ML-Q10), ranked next steps. | Product owner records evidence. No owner or code change is made by this revision. | 2026-12-04 |
