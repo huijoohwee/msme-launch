@@ -80,12 +80,20 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
 
 .filter-chips { display:flex; flex-wrap:wrap; gap:8px; padding:0 18px 12px }
 .filter-chip { white-space:nowrap }
-.phone-sheet-toggle { margin-inline-start:auto }
+.phone-bar { display:flex; flex:1 1 0; min-inline-size:0; gap:4px; align-items:stretch }
+.phone-bar[hidden] { display:none }
+.phone-bar > button { flex:1 1 0; min-inline-size:var(--agentic-control-height-touch); min-block-size:var(--agentic-control-height-touch); padding-inline:6px; justify-content:center; white-space:normal; line-height:1.1; font-size:var(--kg-text-xs) }
 @media (max-width:768px) {
   #workspace.map-workspace #map-dock { position:fixed; z-index:0; inset:var(--app-bar-height,3.5rem) 0 0; margin:0; border-radius:0 }
   #workspace.map-workspace #map-dock .agentic-map-panel { display:grid; grid-template-rows:auto minmax(0,1fr) auto auto auto; block-size:100%; border-radius:0 }
   #workspace.map-workspace #map-dock .agentic-map-viewport { block-size:auto; min-block-size:0 }
   .feed[data-agentic-sheet-position] { overflow:auto; overscroll-behavior:contain; border-radius:var(--agentic-panel-radius) }
+  /* One header row (handle and bar) at every position; the rest of the list wraps below and hides when collapsed. */
+  .feed[data-agentic-sheet-position] { display:flex; flex-wrap:wrap; align-content:flex-start }
+  .feed[data-agentic-sheet-position] > :not(.agentic-sheet-handle):not(.phone-bar) { flex:0 0 100%; min-inline-size:0 }
+  .feed[data-agentic-sheet-position] > .agentic-sheet-handle { flex:0 0 var(--agentic-control-height-touch); inline-size:var(--agentic-control-height-touch) }
+  .feed[data-agentic-sheet-position="collapsed"] > :not(.agentic-sheet-handle):not(.phone-bar) { display:none }
+  .feed:not([data-agentic-sheet-position]) > .agentic-sheet-handle { display:none }
   /* The selected business card floats just above the list sheet, so its actions stay reachable at every sheet position. */
   #workspace.map-workspace { --sheet-offset:0px }
   #workspace.map-workspace:has(.feed[data-agentic-sheet-position="collapsed"]) { --sheet-offset:var(--agentic-toolbar-height) }
@@ -106,3 +114,4 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
 .phrase-examples[hidden], #link-notice[hidden] { display:none }
 #link-notice { margin:0; padding:0 18px 12px }
 .share-status:empty { display:none }
+.phone-bar > button[data-active]::after { content:"\2022"; margin-inline-start:4px }

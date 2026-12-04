@@ -58,7 +58,7 @@ const examples=$('phrase-examples');
 for (const phrase of examplePhrases(rows)) examples.append(button(phrase,'text-button',()=>{ $('search').value=phrase; applyPhrase(); $('search').focus(); }));
 examples.hidden=!examples.children.length;
 const chips=mountFilterChips($('filters'), key=>{ $(key).value=''; render(); $('search').focus(); });
-const phoneSheet=mountPhoneSheet(document.querySelector('.feed'), $('clear-filters'));
+const phoneSheet=mountPhoneSheet(document.querySelector('.feed'),$('map-area-filter'),()=>$('search').focus());
 // A phrase such as "food & drink in tiong bahru" sets exact category and area labels. Other words stay as the name search.
 function applyPhrase() {
   const parsed=phraseFilters($('search').value,phraseLabels);
@@ -423,6 +423,7 @@ function render() {
   mapMode=hash==='map' || hash.startsWith('map?');
   phoneSheet.setActive(mapMode);
   chips.update({category:$('category').value, area:$('area').value});
+  phoneSheet.setFilters([$('category').value,$('area').value].filter(Boolean));
   $('planning-areas').hidden=!mapMode;
   $('map-area-filter').hidden=!mapMode || !mapView?.inView || Boolean(mapIssue);
   $('workspace').classList.toggle('map-workspace',mapMode);
