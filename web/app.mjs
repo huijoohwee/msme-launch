@@ -22,11 +22,11 @@ const rows=snapshot.listings;
 const edition=snapshot.sample ? 'Sample edition' : 'Local edition';
 let boardDay=snapshot.day, sinceDay='';
 const boardCalendar=createCalendarNavigator(document,{
-  label:'Board date',value:boardDay,max:snapshot.day,
+  label:'Board date',value:boardDay,max:snapshot.day,showLabel:false,
   onSelect: selectBoardDay,
 });
 const sinceCalendar=createCalendarNavigator(document,{
-  label:'Launched since',value:sinceDay,max:snapshot.day,optional:true,
+  label:'Launched since',value:sinceDay,max:snapshot.day,optional:true,showLabel:false,
   onSelect(day) { sinceDay=day; render(); },
 });
 $('date-label').append(boardCalendar.element);
