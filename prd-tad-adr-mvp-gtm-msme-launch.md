@@ -1,20 +1,20 @@
 ---
 title: "MSME Launch: a daily launch board and local directory for new micro, small and medium enterprises"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.4.0"
-revision: "0.4.0"
+version: "0.5.0"
+revision: "0.5.0"
 date: "2026-12-04"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "MSME Launch product owner"
 continuity_id: "PRD-TAD-ADR-MSME-LAUNCH-001"
-prd_revision: "0.4.0"
-tad_revision: "0.4.0"
-adr_revision: "0.4.0"
-mvp_revision: "0.4.0"
-gtm_revision: "0.4.0"
-grounding_revision: "0.4.0"
-prior_revision: "0.3.0"
+prd_revision: "0.5.0"
+tad_revision: "0.5.0"
+adr_revision: "0.5.0"
+mvp_revision: "0.5.0"
+gtm_revision: "0.5.0"
+grounding_revision: "0.5.0"
+prior_revision: "0.4.0"
 local_rung: "dev-proven"
 delivered_rung: "spec-complete"
 lifecycle_status: "proposed"
@@ -22,7 +22,7 @@ demand_status: "unvalidated"
 runtime_readiness_policy: "fail-closed"
 lane: "authoring"
 universal_scope: false
-worktree_id: "agent/device-0232231d4a19/msme-launch-prd-rev4"
+worktree_id: "agent/device-0232231d4a19/prd-050"
 agent_id: "kirocrew-worker"
 guideline_revision: "3.5.1"
 load_policy: "on-demand"
@@ -52,13 +52,15 @@ The pilot gives an independent food or beverage business opening in Singapore on
 
 **Product decision for v0.2.0.** Show approved openings in a declared order and remove public votes, counters and ranks. Test whether founders will pay for launch help before building public intake or checkout. The live board orders openings alphabetically and has zero approved records. A separate sample edition contains six fictional businesses. [Live board](https://msme-launch.pages.dev/#board) · [Sample map](https://demo.msme-launch.pages.dev/#map)
 
-**Browse increment for v0.3.0 and v0.4.0.** Make list-and-map browsing faster on a phone without adding accounts, telemetry, model calls or public popularity signals. Group co-located map pins, keep the list in step with the visible map, offer a map-first phone layout, let a visitor keep an on-device shortlist and turn a typed phrase into the existing filters. Every new behaviour extends a shared owner or is recorded as consumer-only with a reason. All v0.2.0 decisions stand, including ML-A5.
+**Browse increment for v0.3.0 to v0.5.0.** Make list-and-map browsing faster on a phone without adding accounts, telemetry, model calls or public popularity signals. Group co-located map pins, keep the list in step with the visible map, offer a map-first phone layout, let a visitor keep an on-device shortlist and turn a typed phrase into the existing filters. Every new behaviour extends a shared owner or is recorded as consumer-only with a reason. All v0.2.0 decisions stand, including ML-A5.
 
-**Revision 0.4.0 (this revision).** It follows 0.3.0 and changes the browse increment only. It re-ranks ML-F10 to ML-F14 from a behaviour study, corrects the gateway premise (no `#category` route exists today), folds in the ML-F11 plan from open pull request #17, and sets the round-3 build plan with one owner change per repository. Identifiers carry forward. Changed rows are marked "rev 0.4.0" in the Planning record.
+**Revision 0.4.0.** It follows 0.3.0 and changes the browse increment only. It re-ranks ML-F10 to ML-F14 from a behaviour study, corrects the gateway premise (no `#category` route exists today), folds in the ML-F11 plan from open pull request #17, and sets the round-3 build plan with one owner change per repository. Identifiers carry forward. Changed rows are marked "rev 0.4.0" in the Planning record.
+
+**Revision 0.5.0 (this revision).** It corrects the route and build record only. `msme-launch` binds `@today`, `#category` and `/launch` in its own `src/routes.mjs`. The shared Gateway binds no `msme-launch` route, and the Gateway phrase build (R3-2) is dropped. The record now carries the round-3 merges: `agentic-geo` `514e97e` (#24), `agentic-design-system` `fab8576` (#143) and the `msme-launch` wiring merge `6a51db0` (#21). No owner or code change is made by this revision.
 
 ## Scope and join
 
-The PRD, TAD, ADR, MVP and GTM share `PRD-TAD-ADR-MSME-LAUNCH-001@0.4.0`. The product owner is accountable for all five. The planning guideline and lifecycle sources are pinned in frontmatter. The local and delivered rungs describe the whole v0.2.0 Must slice. Individual criteria have their own evidence below.
+The PRD, TAD, ADR, MVP and GTM share `PRD-TAD-ADR-MSME-LAUNCH-001@0.5.0`. The product owner is accountable for all five. The planning guideline and lifecycle sources are pinned in frontmatter. The local and delivered rungs describe the whole v0.2.0 Must slice. Individual criteria have their own evidence below.
 
 - **Starting point.** The founder and customer pains are hypotheses. There are no recorded founder interviews, paid packs or retention measurements.
 - **First outcome.** Within 30 days, ten real businesses publish with consent and at least one pays for the pack with a receipt. Publishing, payment and delivery each require their own evidence.
@@ -125,7 +127,7 @@ Fixed-form mapping for the v0.3.0 and v0.4.0 browse features. Each fix reuses th
 | ML-F11 | Two openings sit on one block | One pin hides the other | One group marker that expands | Both are reachable in one tap | Extend Geo with the grouping maths and Design System with the group marker. The consumer only passes rows. |
 | ML-F12 | The visitor opens the map on a phone | The list sits below the fold | A draggable list sheet over the map | Map and list visible together | Extend the Design System floating-panel family. No consumer-only sheet. |
 | ML-F13 | A visitor plans a weekend walk | Places are forgotten between visits | A device-only shortlist | Shortlisted places open offline | Consumer-only device preference beside the existing saved edition. No account or server. |
-| ML-F14 | The visitor types what they want | Three controls to set | Phrase to the existing filters | Filters appear as removable chips | Propose a Gateway phrase entry built on the Base filter tree. Zero model calls. Exact match only. |
+| ML-F14 | The visitor types what they want | Three controls to set | Phrase to the existing filters | Filters appear as removable chips | Resolve the phrase in the consumer against the Base filter tree, wired from `src/routes.mjs`. No Gateway phrase entry is built. Zero model calls. Exact match only. |
 
 ### Success metrics
 
@@ -184,7 +186,7 @@ The product builds a public snapshot from approved records. Each day turns over 
 | ML-N8 | A social link is a text URL supplied by the founder. Opening the listing never fetches platform content. |
 | ML-N9 | Record consent for each business-supplied photo, text or link. On withdrawal, suppress the item in the next published snapshot. An offline device receives removal when it next updates. |
 | ML-N10 | Browse state (filters, map area, camera, shortlist) stays on the device. No browse feature sends an event, identifier or query to a server. |
-| ML-N11 | Each browse capability has one owner: viewport and grouping maths in Geo, markers, panels and sheets in the Design System, filter trees and phrase routes in Base and Gateway. The consumer passes product rows and keeps no copy or override of those behaviours. Forbid a conflicting, duplicate or overriding variant of any owner capability. |
+| ML-N11 | Each browse capability has one owner: viewport and grouping maths in Geo, markers, panels and sheets in the Design System, filter trees in Base, phrase routes in the consumer. The consumer passes product rows and keeps no copy or override of those behaviours. Forbid a conflicting, duplicate or overriding variant of any owner capability. |
 
 **Migration from v0.1.0.** Continue reading committed records with legacy `votes` values. On implementation, omit the field from all public projections, remove vote controls, totals, rank labels and vote-based ordering, and update browser and agent expectations together. Test ties with unequal legacy votes, keep dated archive links and permanent slugs, and test an offline device advancing from the old edition. Existing featured flags or draft assessments cannot serve as Opening Pack receipts.
 
@@ -201,7 +203,7 @@ The product builds a public snapshot from approved records. Each day turns over 
 | ML-C5 · Intake | `msme-launch` currently supports operator entry and read-only public routes. `agentic-commerce-os` is the reuse boundary for a future free-tier edge intake and storage contract. | Add public submission and pack requests only after ML-H1, privacy approval, verified $0 limits and replay-safe writes. ML-V5. |
 | ML-C6 · Opening Pack | `agentic-commerce-os` owns merchant offer setup, launch-pack and checkout contracts. The consumer assesses a draft and records matched receipts, delivery and refunds in its private ledger. [Offer assessment](scripts/offer.mjs) | Begin with manual payment confirmation against the agreed amount, currency and receipt. A manual PayNow transfer is a proposed Singapore option. Activate checkout only after ML-V6 has evidence. |
 | ML-C7 · Founder recap | Use `agentic-design-system` cards and the `agentic-graph` Agent Mission Dashboard as a reference for organizing observations. | A private operator-delivered recap can precede a founder dashboard. Private event collection and authorization remain open. ML-V7. |
-| ML-C8 · Agent routes | `agentic-gateway` today binds `@today` and `/launch` only. A `#category` route is **not** served: `resolver.mjs` in `agentic-gateway` at `5c96cb4` contains no `#` route and no category handling (checked 4 December 2026; the revision 0.3.0 statement that the gateway "already serves `#category`" was wrong). ML-F14 therefore proposes a **new** phrase entry in the Gateway. It is built on the existing Base filter tree (`selectRecords` in `agentic-base` `src/query.mjs`) and matches exact category and area labels only. [Routes](src/routes.mjs) | Keep read-only discovery. `/launch` currently returns `concierge-only`. Add the phrase entry as a Gateway change (round-3 lane R3-2), then update parity checks with ML-N3. The optional SME care hand-off stays deferred. ML-V8, ML-V14. |
+| ML-C8 · Agent routes | `msme-launch` binds `@today`, `#category` and `/launch` in its own `src/routes.mjs` (checked on `main` at `6a51db0`, 4 December 2026). The shared Gateway binds no `msme-launch` route and serves no `#category` route (`resolver.mjs` at `5c96cb4`). ML-F14 phrase handling stays in the consumer and reuses the Base filter tree (`selectRecords` in `agentic-base` `src/query.mjs`) with exact category and area labels only. [Routes](src/routes.mjs) | Keep read-only discovery. `/launch` currently returns `concierge-only`. Keep route parity checks with ML-N3. The Gateway phrase build (R3-2) is dropped. The optional SME care hand-off stays deferred. ML-V8, ML-V14. |
 
 **Browse reuse record (rev 0.4.0).** Exports were inspected at the pins in `owners.json` on 4 December 2026. "Proposed" names a delta the owner has not accepted; it is not an existing capability.
 
@@ -211,14 +213,14 @@ The product builds a public snapshot from approved records. Each day turns over 
 | Grouping maths (ML-F11) | `agentic-geo` `src/core.mjs` @ `3a53674` exports bounds, distance and longitude helpers only | none | **Extend owner (R3-3).** Proposed pure export `groupScreenPoints(points, {radiusPx})` (detail under ML-F11 below). | Geo unit tests, then ML-V11 |
 | Group marker (ML-F11) and phone sheet (ML-F12) | `agentic-design-system` `createMapMarker` in `site/map-panel.js` @ `054c6ee` takes one glyph; floating-panel family in `site/floating-panel.css` @ `054c6ee` | `web/map.mjs`, `web/app.mjs` via the map panel | **Extend owner, one change (R3-1).** Proposed `createMapGroupMarker` next to `createMapMarker`, and proposed sheet positions and keyboard contract in the panel family. One change, because both touch the same package exports. | DS tests, then ML-V11 and ML-V12 at 360 and 1280 px |
 | Shortlist store (ML-F13) | `agentic-database` @ `d4e439b` is a trusted-host SQLite store, not a browser store | none | **Retain local.** A device preference beside the service-worker edition. Use Database only if a signed-in, cross-device shortlist is approved, which is `Won't` for this increment. | ML-V13 offline test (R3-5) |
-| Phrase to filters (ML-F14) | `agentic-gateway` `createResolver` in `resolver.mjs` @ `5c96cb4` (no phrase route today); `agentic-base` `selectRecords` filter tree in `src/query.mjs` @ `3fbde9c` | `src/routes.mjs`, `scripts/snapshot.mjs` | **Extend owner, one change (R3-2).** Proposed Gateway phrase entry that resolves exact category and area labels to a Base filter tree. Browser, CLI, MCP and WebMCP call the same entry. | Gateway tests, then ML-V14 and ML-V8 parity |
+| Phrase to filters (ML-F14) | `agentic-gateway` `createResolver` in `resolver.mjs` @ `5c96cb4` (binds no msme-launch route; no phrase route); `agentic-base` `selectRecords` filter tree in `src/query.mjs` @ `3fbde9c` | `src/routes.mjs`, `scripts/snapshot.mjs` | **Consumer-only, no owner change.** The consumer resolves exact category and area labels to a Base filter tree from its own `src/routes.mjs`. The Gateway phrase build (R3-2) is dropped. | ML-V14 and ML-V8 parity |
 | Filter labels and map-area icon (polish) | `agentic-design-system` `createCalendarNavigator` `showLabel` option and `Map` icon @ `054c6ee` | `web/app.mjs`, `web/index.html` | **Reuse.** Done in the browse-polish lane: the calendar's own label is off and the consumer filter label is used, so all filter labels match. | `npm run check`, `npm run check:browser` |
 
 `agentic-commerce-os` and `agentic-graph` need no change for v0.4.0. Graph's Toolbar and Agent Mission Dashboard remain the interaction references for ML-C3 and ML-C7.
 
 `agentic-os` owns START, review, RELEASE and the deploy/rollback protocol. The application owns its static artifact, release targets and product data. No new shared module or always-loaded dependency is required for this document.
 
-**Duplicate and conflict guard (ML-N11).** Before any owner change, the lane must confirm that no existing export already does the job under another name. A second grouping function, a second sheet component or a Gateway route that duplicates Base filtering is a defect and is rejected at review.
+**Duplicate and conflict guard (ML-N11).** Before any owner change, the lane must confirm that no existing export already does the job under another name. A second grouping function, a second sheet component or a phrase route that duplicates Base filtering is a defect and is rejected at review.
 
 ### ML-F11 pin grouping: plan folded from pull request #17
 
@@ -298,7 +300,7 @@ flowchart LR
   D --> S[Device shortlist]
 ```
 
-Flow types for ML-F10–ML-F14: the user journey is ML-D5. The data flow is device-local under ML-N10 and adds nothing to ML-D3. Topology is unchanged from ML-D4. Workflow and orchestration/harness flows are not applicable: no human hand-off or model call takes part. ML-F14 adds one Gateway route in the agent path, shown as the Gateway phrase entry in the round-3 plan, not as a new diagram.
+Flow types for ML-F10–ML-F14: the user journey is ML-D5. The data flow is device-local under ML-N10 and adds nothing to ML-D3. Topology is unchanged from ML-D4. Workflow and orchestration/harness flows are not applicable: no human hand-off or model call takes part. ML-F14 adds a consumer phrase route only; no Gateway route is added.
 
 | Diagram | Node inventory | Implementation boundary | Criteria |
 |---|---|---|---|
@@ -308,11 +310,11 @@ Flow types for ML-F10–ML-F14: the user journey is ML-D5. The data flow is devi
 | ML-D4 | B browser, H static edition, D device cache, G map assets, E edge intake, S private log | Static path runs on loopback. Dotted connections require a separately admitted writer. | ML-N5, ML-N7 |
 | ML-D5 | P phrase or filters, F filter state, M map, L list, G group marker, D listing, S shortlist | F, M, L and D exist. G, S and phrase input are proposed. | ML-V10–ML-V14 |
 
-### Round-3 build plan (rev 0.4.0)
+### Round-3 build plan (rev 0.5.0)
 
 Round 3 builds the browse features in the shared owners first and wires them once. Rules:
 
-- **One owner change per repository.** Each owner change has its own lane and its own pull request. The three owner changes are: Geo grouping (R3-3), Design System group marker and phone sheet in one change (R3-1), and Gateway phrase entry (R3-2).
+- **One owner change per repository.** Each owner change has its own lane and its own pull request. The two owner changes are: Geo grouping (R3-3) and Design System group marker and phone sheet in one change (R3-1). Both merged: Geo `514e97e` (#24), Design System `fab8576` (#143). The Gateway phrase entry (R3-2) is dropped.
 - **One wiring change alone edits `owners.json`.** The msme-launch wiring change (R3-4) is the only change that bumps owner pins. No owner lane edits `owners.json`, so two pin bumps can never collide.
 - **Lanes never share a write path.** Each lane names the files it writes in its admission scope. The owner lanes write only inside their own repository. R3-4 writes `web/map.mjs`, `web/app.mjs`, `test/browser.mjs` and `owners.json`. R3-5 writes only consumer files it names at admission.
 - **Admission.** Each lane starts with `npm run lane -- <scope> --write=<path>` in its own repository. A refusal from another active lane is a wait, not a reason to retire that lane.
@@ -321,14 +323,14 @@ Round 3 builds the browse features in the shared owners first and wires them onc
 |---|---|---|---|---|---|
 | R3-0 | Re-measure the sample-edition baseline on `main` and close ML-Q9 and ML-Q12 | 0.5 | 2 active hours | none | One recorded baseline and two answers |
 | R3-1 | Design System: `createMapGroupMarker` and phone-sheet positions and keyboard contract (one change) | 2 | 6 active hours | Owner-side only; consumer cap applies at R3-4 | DS tests green. Accessible name, Escape, focus return, 48 px targets. |
-| R3-2 | Gateway: phrase entry resolving exact category and area labels to a Base filter tree | 1.5 | 5 active hours | none | Gateway tests green. Browser, CLI, MCP and WebMCP parity for one phrase. |
+| R3-2 | Dropped. No Gateway phrase entry is built; ML-F14 stays in the consumer. | 0 | none | none | Not applicable |
 | R3-3 | Geo: `groupScreenPoints` pure export with owner tests | 0.5 | 3 active hours | none | Geo tests green, including the four cases in the ML-F11 plan. |
 | R3-4 | msme-launch wiring: the only `owners.json` change. Pins for R3-1 to R3-3, consumer `web/map.mjs` and `web/app.mjs`, positive ML-F10 check, ML-V11 to ML-V12 checks, ML-V14 phrase entry in the consumer | 1.5 | 6 active hours | ≤8,000 initial gzip bytes for ML-F11 and ≤8,000 for ML-F12, each measured against the R3-0 baseline | `npm run check` and `npm run check:browser` at 360 and 1280 px, offline and without WebGL |
 | R3-5 | msme-launch consumer-only shortlist (ML-F13) in its own lane, no `owners.json` change | 1 | 4 active hours | ≤8,000 initial gzip bytes | ML-V13 offline test |
 
 **Gates and stops.** R3-1 to R3-3 can run in parallel because they touch different repositories, but the pin bump waits for all three. R3-4 may merge when the automated gates pass. The phone sheet is turned on for public visitors only when ML-H4 is at least three of five. If ML-H4 is below three, the wiring change is reverted by restoring the previous `owners.json` pin for the Design System, and ML-F12 stays off. Each step is recorded as a planning-record row when its exit gate passes.
 
-**Priority order.** The build order follows the rank in the table above, with the owner constraints in the rules. ML-F10 (rank 1) needs no owner change and rides in R3-4. ML-F12 (rank 2) and ML-F11 (rank 4) share the Design System change (R3-1). ML-F14 (rank 3) is R3-2. ML-F13 (rank 5) is R3-5.
+**Priority order.** The build order follows the rank in the table above, with the owner constraints in the rules. ML-F10 (rank 1) needs no owner change and rides in R3-4. ML-F12 (rank 2) and ML-F11 (rank 4) share the Design System change (R3-1). ML-F14 (rank 3) is consumer-only and rides in R3-4. ML-F13 (rank 5) is R3-5.
 
 **Alignment and work-tree integrity.** Before R3-4, compare the findings of the R3-4 run with those of the prior run. Stop at zero `blocker` findings, or after three alignment cycles without fewer open `blocker` findings across two consecutive cycles. Each lane records its `worktree_id` and `agent_id`. Owners of the same capability are never run concurrently.
 
@@ -363,7 +365,7 @@ Keep files below 600 lines, each served chunk below 500,000 bytes and initial tr
 | ML-A6 | Allow founder-supplied social URLs as link-outs, with recorded consent and removal on request. | This meets the discovery need without downloading third-party content. Defer feeds, APIs and embeds. Revisit only after ML-H2 and the ML-Q6/ML-Q8 review. |
 | ML-A7 | Build pin grouping, the group marker and the phone sheet in Geo and the Design System, then consume them at exact pins. Group marker and phone sheet ship in one Design System change. | Alternatives were a consumer-only grouping (rejected: a second owner of map maths and marker styling, against ML-N11) and the pinned map renderer's built-in source clustering (rejected for now: it replaces the shared accessible DOM markers and has no SVG fallback). Owner extensions reach other products. Revisit if the owner declines the export. |
 | ML-A8 | Keep the shortlist on the device. No account and no Database record. | It meets ML-P12 at $0 with no personal data. A cross-device shortlist needs sign-in, consent and the Database host, so it is `Won't` for this increment. Revisit after ML-H2 shows repeat visitors. |
-| ML-A9 | Resolve typed phrases by exact match against published category and area labels, through a proposed Gateway phrase entry built on the Base filter tree. No model call. | Deterministic, free and identical for browser and agent routes. The Gateway serves no phrase route today, so this is a new owner capability, not a reuse. Fuzzy or model-based parsing is deferred until ML-H4 shows unmatched phrases are common. |
+| ML-A9 | Resolve typed phrases by exact match against published category and area labels, in the consumer on the Base filter tree. No model call. | Deterministic, free and identical for browser and agent routes. The Gateway binds no `msme-launch` route and the Gateway phrase build (R3-2) is dropped. Fuzzy or model-based parsing is deferred until ML-H4 shows unmatched phrases are common. |
 | ML-A10 | Keep the per-listing deep link out of v0.4.0 (open question ML-Q11). | The permanent slug already gives each listing a stable page. A selection-in-URL change needs a measured pain and touches the URL contract, so it waits for ML-H2. |
 
 ## MVP
@@ -480,11 +482,13 @@ The planning checker examined one product artifact with zero findings. All pinne
 
 ## Planning record
 
-Each row joins one `continuity_id@revision`. Rows changed in revision 0.4.0 are marked.
+Each row joins one `continuity_id@revision`. Rows changed in revision 0.5.0 are marked.
 
 | Joined revision | Context, intent and directive | Role, action and outcome | Updated |
 |---|---|---|---|
 | `PRD-TAD-ADR-MSME-LAUNCH-001@0.1.0` | Establish a low-cost daily board and directory from shared owners. Admit a concierge product lane. | Product owner prepared the pilot. Local implementation produced a ranked sample board, list/map, offline edition and read-only routes. | 2026-12-02 |
 | `PRD-TAD-ADR-MSME-LAUNCH-001@0.2.0` | Replace the vote-ranked board and paid featured-slot hypothesis with a declared order and manual Opening Pack. Narrow the pilot to independent Singapore F&B. | Product owner tests consenting launches, one receipt-backed sale and delivery time. This revision adds review/social link-outs, private recap criteria, owner bindings and the evidence gaps above. | 2026-12-03 |
 | `PRD-TAD-ADR-MSME-LAUNCH-001@0.3.0` | Make phone list-and-map browsing faster without accounts, telemetry, model calls or public counts. Extend shared owners rather than adding consumer variants. | Product owner adds ML-F10–ML-F15, ML-V10–ML-V14, ML-H4, ML-A7–ML-A9 and the browse reuse record. The browse-polish lane aligned filter labels and marked the map-area control; ML-V11–ML-V14 remain spec-complete. | 2026-12-04 |
-| `PRD-TAD-ADR-MSME-LAUNCH-001@0.4.0` | **Changed.** Re-rank ML-F10 to ML-F14 from the behaviour study. Correct the gateway premise: no `#category` route exists, so ML-F14 proposes a new exact-match Gateway phrase entry on the Base filter tree (ML-C8, ML-A9). Fold the ML-F11 plan from PR #17 (not closed by this revision). Add ML-Q11 (per-listing deep link, out of scope), ML-Q12 (baseline mismatch), ML-V10 to ML-V14 per-feature criteria, A10, and the round-3 build plan with one owner change per repository, one wiring change that alone edits `owners.json`, and ETA and caps per step. | Product owner revises the browse increment. Owner changes R3-1 to R3-3 and the wiring change R3-4 are planned, not built. No owner or code change is made by this revision. | 2026-12-04 |
+| `PRD-TAD-ADR-MSME-LAUNCH-001@0.4.0` | Changed. Re-rank ML-F10 to ML-F14 from the behaviour study. Correct the gateway premise: no `#category` route exists, so ML-F14 proposes a new exact-match Gateway phrase entry on the Base filter tree (ML-C8, ML-A9). Fold the ML-F11 plan from PR #17 (not closed by this revision). Add ML-Q11 (per-listing deep link, out of scope), ML-Q12 (baseline mismatch), ML-V10 to ML-V14 per-feature criteria, A10, and the round-3 build plan with one owner change per repository, one wiring change that alone edits `owners.json`, and ETA and caps per step. | Product owner revises the browse increment. Owner changes R3-1 to R3-3 and the wiring change R3-4 are planned, not built. No owner or code change is made by this revision. | 2026-12-04 |
+
+| `PRD-TAD-ADR-MSME-LAUNCH-001@0.5.0` | **Changed.** Correct the route record: `msme-launch` binds `@today`, `#category` and `/launch` in its own `src/routes.mjs`; the Gateway binds no `msme-launch` route; the Gateway phrase build (R3-2) is dropped. Record `msme-launch` PR #21 (wiring merge `6a51db0`) and the shared merges `agentic-geo` `514e97e` and `agentic-design-system` `fab8576`. | Product owner corrects the record. No owner or code change is made by this revision. | 2026-12-04 |
