@@ -57,4 +57,4 @@ npm run check:browser
 
 The browser check needs locally installed Chrome or a Chromium executable selected with `CHROME_PATH`. It uses fresh mobile and desktop contexts, a loopback server with enforced CSP, a real service worker, an offline browser and a WebMCP registration test host. MCP stdio uses a real SDK client and server. The build enforces a 200,000-byte gzip initial-load ceiling and a 500,000-byte maximum for each map or application asset.
 
-[Implementation evidence and release gates](docs/handoff.md) · [Product brief](prd-tad-adr-mvp-gtm-msme-launch.md)
+[Daily rebuild and publish](docs/daily-rebuild.md) keeps the board day current. · [Implementation evidence and release gates](docs/handoff.md) · [Product brief](prd-tad-adr-mvp-gtm-msme-launch.md)
