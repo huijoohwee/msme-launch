@@ -1,0 +1,56 @@
+name: Daily rebuild
+
+# Rebuilds the live edition just after Singapore midnight (16:05 UTC) so the board day stays current.
+# Needs two repository secrets, set by the owner: CLOUDFLARE_API_TOKEN (Pages: Edit only) and CLOUDFLARE_ACCOUNT_ID.
+# Scheduled runs publish. A manual run is a dry run unless "publish" is ticked.
+on:
+  schedule:
+    - cron: '5 16 * * *'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Upload to Cloudflare Pages (dev, verify, then main)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-rebuild
+  cancel-in-progress: false
+
+jobs:
+  rebuild:
+    name: Daily rebuild / Publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require Cloudflare secrets when publishing
+        if: github.event_name == 'schedule' || inputs.publish
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Set repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (see docs/daily-rebuild.md)"
+            exit 1
+          fi
+      - name: Fetch owner repositories at pinned commits
+        run: |
+          cd "$GITHUB_WORKSPACE/.."
+          for repo in $(jq -r 'keys[]' "$GITHUB_WORKSPACE/owners.json"); do
+            sha=$(jq -r --arg r "$repo" '.[$r]' "$GITHUB_WORKSPACE/owners.json")
+            git init -q "$repo"
+            git -C "$repo" fetch -q --depth 1 "https://github.com/huijoohwee/$repo.git" "$sha"
+            git -C "$repo" checkout -q FETCH_HEAD
+          done
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Rebuild and publish
+        run: node scripts/daily-rebuild.mjs ${{ (github.event_name == 'schedule' || inputs.publish) && '--publish' || '--dry-run' }}
