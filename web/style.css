@@ -85,7 +85,7 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
   #workspace.map-workspace #map-dock { position:fixed; z-index:0; inset:var(--app-bar-height,3.5rem) 0 0; margin:0; border-radius:0 }
   #workspace.map-workspace #map-dock .agentic-map-panel { display:grid; grid-template-rows:auto minmax(0,1fr) auto auto auto; block-size:100%; border-radius:0 }
   #workspace.map-workspace #map-dock .agentic-map-viewport { block-size:auto; min-block-size:0 }
-  .feed.agentic-panel-bottom-dock { overflow:auto; overscroll-behavior:contain; border-radius:var(--agentic-panel-radius) }
+  .feed[data-agentic-sheet-position] { overflow:auto; overscroll-behavior:contain; border-radius:var(--agentic-panel-radius) }
   /* The selected business card floats just above the list sheet, so its actions stay reachable at every sheet position. */
   #workspace.map-workspace { --sheet-offset:0px }
   #workspace.map-workspace:has(.feed[data-agentic-sheet-position="collapsed"]) { --sheet-offset:var(--agentic-toolbar-height) }
