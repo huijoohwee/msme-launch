@@ -11,7 +11,7 @@
     "doctor": "agentic-os doctor",
     "lane": "agentic-os start",
     "land": "agentic-os land",
-    "check": "node --test test/domain.test.mjs test/concierge.test.mjs && node scripts/build.mjs && node test/agents.mjs",
+    "check": "node --test test/domain.test.mjs test/concierge.test.mjs test/phrase.test.mjs && node scripts/build.mjs && node test/agents.mjs",
     "build": "node scripts/build.mjs",
     "dev": "node scripts/serve.mjs --sample",
     "preview": "node scripts/serve.mjs",

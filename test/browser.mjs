@@ -8,6 +8,71 @@ import {bindDirectory} from '../scripts/gateway.mjs';
 import {checkEditionUpdate, checkLegacyMigration} from './edition-update.mjs';
 import {checkMapArea,checkSavedWalks} from './map-area.mjs';
 const executable=process.env.CHROME_PATH;
+// ML-V14 phrase filters, ML-V11 pin groups and ML-V12 phone sheet, on the sample edition.
+async function checkWiring(browser,url,width) {
+  const ctx=await browser.newContext({viewport:{width,height:850},hasTouch:width===360,colorScheme:'light'});
+  const page=await ctx.newPage(), errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.goto(url+'/#directory');
+  await page.locator('.row').first().waitFor();
+  const ids=()=>page.locator('.row').evaluateAll(nodes=>nodes.map(n=>n.dataset.id).sort());
+  const search=page.getByRole('searchbox');
+  await search.fill('food & drink in tiong bahru');
+  assert.equal(await search.inputValue(),'');
+  assert.equal(await page.locator('#category').inputValue(),'Food & drink');
+  assert.equal(await page.locator('#area').inputValue(),'Tiong Bahru');
+  assert.deepEqual(await ids(),['common-loaf']);
+  await page.getByRole('button',{name:'Remove area filter Tiong Bahru',exact:true}).click();
+  assert.equal(await page.locator('#area').inputValue(),'');
+  assert.equal(await page.evaluate(()=>document.activeElement?.id),'search');
+  assert.deepEqual(await ids(),['common-loaf','little-mill']);
+  await page.getByRole('button',{name:'Remove category filter Food & drink',exact:true}).click();
+  assert.equal(await page.locator('#filter-chips').isVisible(),false);
+  await search.fill('moss');
+  assert.equal(await search.inputValue(),'moss');
+  assert.deepEqual(await ids(),['moss-and-mortar']);
+  await search.fill('');
+  assert.equal((await ids()).length,6);
+
+  await page.getByRole('link',{name:'Browse the map'}).click();
+  const sheet=page.locator('.feed');
+  const toggleSheet=page.getByRole('button',{name:/^List size: /});
+  // ML-V12: on a phone the map fills the viewport and the list is a bottom sheet with three positions.
+  if (width===360) {
+    await page.waitForFunction(()=>document.querySelector('.feed')?.dataset.agenticSheetPosition);
+    assert.equal(await sheet.getAttribute('data-agentic-sheet-position'),'half');
+    const box=await page.locator('#map-dock').boundingBox();
+    assert.ok(box.width>=359 && box.height>=600,'The map fills the phone viewport');
+    await toggleSheet.click();
+    assert.equal(await sheet.getAttribute('data-agentic-sheet-position'),'full');
+    await toggleSheet.press('Enter');
+    assert.equal(await sheet.getAttribute('data-agentic-sheet-position'),'collapsed');
+    await toggleSheet.press('Enter');
+    assert.equal(await sheet.getAttribute('data-agentic-sheet-position'),'half');
+    // The half sheet covers the lower map, so collapse it before the group pins are tapped.
+    await toggleSheet.press('Enter');
+    await toggleSheet.press('Enter');
+    assert.equal(await sheet.getAttribute('data-agentic-sheet-position'),'collapsed');
+  } else {
+    assert.equal(await sheet.getAttribute('data-agentic-sheet-position'),null);
+    assert.equal(await toggleSheet.isVisible(),false);
+  }
+  // ML-V11: overlapping pins form one group; its members stay reachable through it.
+  const group=page.locator('.agentic-map-group').first();
+  await group.waitFor({timeout:20000});
+  const toggle=group.locator('.agentic-map-marker--group');
+  assert.match(await toggle.getAttribute('aria-label'),/^\d+ businesses here$/);
+  await toggle.click();
+  const member=group.locator('.agentic-map-group-list button').first();
+  const memberName=(await member.textContent()).trim();
+  await member.click();
+  assert.ok((await page.getByRole('region',{name:'Selected business'}).textContent()).includes(memberName));
+  await page.getByRole('link',{name:'Board',exact:true}).click();
+  await page.waitForFunction(()=>!document.querySelector('.feed').dataset.agenticSheetPosition);
+  assert.equal(await sheet.getAttribute('data-agentic-sheet-position'),null);
+  assert.deepEqual(errors,[]);
+  await ctx.close();
+}
 const {server,url}=await serve({port:0,sample:true});
 let browser;
 try {
@@ -22,6 +87,7 @@ try {
   assert.equal((await api.invoke('/launch')).native.reason,'concierge-only');
   for(const width of [360,1280]) {
     await checkMapArea(browser,url,width);
+    await checkWiring(browser,url,width);
     const ctx=await browser.newContext({viewport:{width,height:850},hasTouch:width===360,colorScheme:'light'});
     await ctx.addInitScript(()=>Object.defineProperty(document,'modelContext',{configurable:true,value:{
       registerTool(tool){ window.directoryTestTool=tool; }
@@ -156,7 +222,7 @@ try {
     await sincePicker.getByRole('button',{name:'Clear date',exact:true}).click();
     await sinceTrigger.waitFor();
     assert.equal((await ids()).length,snapshot.listings.length);
-    await page.locator('.agentic-map-marker').first().waitFor({timeout:20000});
+    await page.locator('.agentic-map-group, .agentic-map-marker[data-id]:not([hidden])').first().waitFor({timeout:20000});
     assert.equal(await page.locator('#area').isVisible(),false);
     assert.equal(await page.locator('#category').isVisible(),false);
     await trigger('Area').click();
@@ -181,7 +247,7 @@ try {
     assert.ok(await survivingPin.evaluate((node,original)=>node===original,pinHandle));
     const expected=(await api.invoke('#category',{category:'Services'})).native.filter(r=>r.area==='Queenstown');
     assert.deepEqual((await ids()).sort(),expected.map(r=>r.id).sort());
-    const markers=page.locator('.agentic-map-marker');
+    const markers=page.locator('.agentic-map-marker[data-id]');
     assert.deepEqual(await markers.evaluateAll(nodes=>nodes.map(n=>n.dataset.id)),['second-stitch']);
     await page.locator('#card-second-stitch').getByText('Locate on map').click();
     assert.equal(await markers.getAttribute('aria-pressed'),'true');
@@ -226,12 +292,14 @@ try {
     assert.equal(await markers.count(),5);
     await sinceTrigger.waitFor();
     assert.equal(await selection.isVisible(),false);
+    // On a phone the full-screen map covers the neighbourhood list, so open the directory first.
+    await page.getByRole('link',{name:'Directory',exact:true}).click();
     await page.locator('#overview').getByRole('button',{name:/Joo Chiat/}).click();
     assert.equal(await trigger('Area').locator('.agentic-menu-label').textContent(),'Joo Chiat');
     assert.equal(await trigger('Category').locator('.agentic-menu-label').textContent(),'All categories');
     await choose('Area','All areas');
     await page.getByRole('link',{name:'Browse the map'}).click();
-    await page.locator('.agentic-map-marker').first().waitFor();
+    await page.locator('.agentic-map-group, .agentic-map-marker[data-id]:not([hidden])').first().waitFor();
     await page.waitForFunction(()=>document.querySelector('.maplibregl-canvas')?.width>0);
     if ((await page.locator('#map-state').innerText()).includes('unavailable')) throw Error(await page.locator('#map-state').innerText());
     assert.match(await page.locator('#map-state').textContent(),/5 mapped businesses · 1 in the list only/);
@@ -240,20 +308,20 @@ try {
     const audit=await import(ownerFile('agentic-design-system','site/annotation-targets.js'));
     const report=await page.evaluate(audit.assertAnnotationTargets,{requiredTargets:['directory.map'],scrollIntoView:true});
     assert.equal(report.ok,true);
-    const pixel=()=>page.locator('.agentic-map-marker').evaluateAll(nodes=>nodes.map(node=>node.style.transform));
+    const pixel=()=>page.locator('.agentic-map-marker[data-id]').evaluateAll(nodes=>nodes.map(node=>node.style.transform));
     await trigger('Fit locations').click();
     const initial=await pixel();
     await page.getByRole('button',{name:'Zoom in',exact:true}).click();
-    await page.waitForFunction(initial=>[...document.querySelectorAll('.agentic-map-marker')].some((node,index)=>node.style.transform!==initial[index]),initial);
+    await page.waitForFunction(initial=>[...document.querySelectorAll('.agentic-map-marker[data-id]')].some((node,index)=>node.style.transform!==initial[index]),initial);
     await trigger('Fit locations').click();
-    await page.waitForFunction(initial=>[...document.querySelectorAll('.agentic-map-marker')].every((node,index)=>node.style.transform===initial[index]),initial);
+    await page.waitForFunction(initial=>[...document.querySelectorAll('.agentic-map-marker[data-id]')].every((node,index)=>node.style.transform===initial[index]),initial);
     await page.screenshot({path:'.cache/checks/map-'+width+'.png',fullPage:true});
     await trigger('Theme: System').click();
     await trigger('Theme: Light').click();
     assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
     await ctx.setOffline(true);
     await page.reload();
-    await page.getByRole('button',{name:'Select Moss & Mortar'}).waitFor();
+    await page.locator('.agentic-map-marker[data-id]').first().waitFor({state:'attached'});
     await trigger('Fit locations').click();
     await page.goto(url+'/#listing/common-loaf');
     await page.reload(); await page.waitForFunction(()=>document.querySelector('h1').textContent==='Common Loaf');
@@ -322,6 +390,9 @@ try {
   assert.ok(await svg.locator('path.agentic-geo-area').count() > 50, 'Bundled land and planning areas in SVG');
   const pin=svg.getByRole('button',{name:'Select Second Stitch'});
   await pin.waitFor();
+  // The drawing re-fits to its container after layout settles, so wait for the final size.
+  await plain.waitForFunction(()=>{const box=document.querySelector('svg.agentic-geo-svg [aria-label="Select Second Stitch"]')?.getBoundingClientRect();
+    return box && box.width>=44 && box.height>=44;});
   const target=await pin.boundingBox();
   assert.ok(target && target.width >= 44 && target.height >= 44, 'SVG business pin touch target');
   await pin.press('Enter');

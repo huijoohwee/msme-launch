@@ -26,10 +26,11 @@ export async function checkSavedWalks(listings) {
 async function screenMatches(page) {
   await page.waitForFunction(()=>{
     const viewport=document.getElementById('map').getBoundingClientRect();
-    const inside=[...document.querySelectorAll('.agentic-map-marker')].filter(pin=>{
-      const box=pin.getBoundingClientRect(),x=box.x+box.width/2,y=box.y+box.height/2;
-      return x>=viewport.left && x<=viewport.right && y>=viewport.top && y<=viewport.bottom;
-    }).map(pin=>pin.dataset.id).sort();
+    const within=box=>{const x=box.x+box.width/2,y=box.y+box.height/2; return x>=viewport.left && x<=viewport.right && y>=viewport.top && y<=viewport.bottom;};
+    const pins=[...document.querySelectorAll('.agentic-map-marker[data-id]')].filter(pin=>!pin.hidden && within(pin.getBoundingClientRect())).map(pin=>pin.dataset.id);
+    const groupedIds=[...document.querySelectorAll('.agentic-map-group')].filter(group=>within(group.getBoundingClientRect()))
+      .flatMap(group=>group.dataset.memberIds.split(' '));
+    const inside=[...new Set([...pins,...groupedIds])].sort();
     const cards=[...document.querySelectorAll('#results article')].map(card=>card.dataset.id).sort();
     return JSON.stringify(cards)===JSON.stringify(inside);
   },undefined,{timeout:6000});
@@ -39,7 +40,8 @@ async function pan(page,mobile,whileHeld) {
   const canvas=page.locator('#map canvas');
   await canvas.scrollIntoViewIfNeeded();
   const box=await canvas.boundingBox();
-  const start={x:box.x+box.width*.2,y:box.y+box.height*.45};
+  // On a phone the floating selection card and the list sheet cover the lower map, so drag from the top edge.
+  const start={x:box.x+box.width*.2,y:box.y+box.height*(mobile?.05:.45)};
   const dx=box.width*.65;
   if (!mobile) {
     await page.mouse.move(start.x,start.y); await page.mouse.down();
@@ -80,6 +82,9 @@ export async function checkMapArea(browser,url,width) {
     await control.waitFor();
     await page.evaluate(async()=>{await navigator.serviceWorker.ready; if(!navigator.serviceWorker.controller)
       await new Promise(done=>navigator.serviceWorker.addEventListener('controllerchange',done,{once:true}));});
+    // Common Loaf and Paper Harbour share a group at the fitted zoom; zoom in until the pin is separate.
+    for (let zoom=0; zoom<4 && !await page.getByRole('button',{name:'Select Common Loaf',exact:true}).isVisible(); zoom++)
+      await page.getByRole('button',{name:'Zoom in',exact:true}).click();
     await page.getByRole('button',{name:'Select Common Loaf',exact:true}).press('Enter');
     const walk=page.getByRole('button',{name:'Walk to Paper Harbour · 815 m'});
     await walk.click();
@@ -98,7 +103,7 @@ export async function checkMapArea(browser,url,width) {
     await screenMatches(page);
     const cards=page.locator('#results article');
     assert.deepEqual((await cards.evaluateAll(nodes=>nodes.map(n=>n.dataset.id))).sort(),['common-loaf','paper-harbour']);
-    assert.equal(await page.locator('.agentic-map-marker').count(),5);
+    assert.equal(await page.locator('.agentic-map-marker[data-id]').count(),5);
     await ctx.setOffline(true); await page.reload();
     await page.waitForFunction(()=>document.getElementById('map-area-filter')?.getAttribute('aria-pressed')==='true');
     await screenMatches(page);
