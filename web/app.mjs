@@ -5,7 +5,10 @@ import {createCalendarNavigator} from 'calendar-owner';
 import {enhanceSelect} from 'dropdown-owner';
 import {sphericalDistanceMeters} from 'geo-owner';
 import {board,filterListings,nearbyAlternatives,validDay} from '../src/launches.mjs';
-import {phraseFilters} from '../src/phrase.mjs';
+import {examplePhrases,phraseFilters} from '../src/phrase.mjs';
+import {createRecordLinkCodec} from 'record-links-owner';
+import {createSelectionLinks} from './selection-link.mjs';
+import {shareLink} from './share.mjs';
 import {mountFilterChips} from './filter-chips.mjs';
 import {mountPhoneSheet} from './phone-sheet.mjs';
 import {createShortlist,mountShortlistPanel,saveButton} from './shortlist.mjs';
@@ -23,6 +26,7 @@ const button = (title,cls,action) => {
 };
 const time = day => Object.assign(el('time',day),{dateTime:day});
 const rows=snapshot.listings;
+const links=createSelectionLinks(createRecordLinkCodec);
 const edition=snapshot.sample ? 'Sample edition' : 'Local edition';
 let boardDay=snapshot.day, sinceDay='';
 const boardCalendar=createCalendarNavigator(document,{
@@ -50,6 +54,9 @@ const shortlist=createShortlist(new Set(rows.map(row=>row.id)));
 mountShortlistPanel($('shortlist'),shortlist,rows,row=>profileLink(row));
 const filterMenus=['area','category'].map(id=>enhanceSelect($(id)));
 const phraseLabels={categories:labelsFor('category'), areas:labelsFor('area')};
+const examples=$('phrase-examples');
+for (const phrase of examplePhrases(rows)) examples.append(button(phrase,'text-button',()=>{ $('search').value=phrase; applyPhrase(); $('search').focus(); }));
+examples.hidden=!examples.children.length;
 const chips=mountFilterChips($('filters'), key=>{ $(key).value=''; render(); $('search').focus(); });
 const phoneSheet=mountPhoneSheet(document.querySelector('.feed'), $('clear-filters'));
 // A phrase such as "food & drink in tiong bahru" sets exact category and area labels. Other words stay as the name search.
@@ -60,6 +67,7 @@ function applyPhrase() {
     if (parsed.area) $('area').value=parsed.area;
     $('search').value=parsed.query;
   }
+  examples.hidden=!examples.children.length || Boolean($('search').value);
   render();
 }
 let radiusMenu;
@@ -106,7 +114,7 @@ function profileLink(row,cls) {
 function browseReturnLink() {
   const {browse,listingDepth}=history.state ?? {};
   if (!browse || !listingDepth) return link('← Back to directory','#directory');
-  const name=browse.hash==='#map'?'map':browse.hash==='#directory'?'directory':'launch board';
+  const name=browse.hash.startsWith('#map')?'map':browse.hash==='#directory'?'directory':'launch board';
   const anchor=link('← Back to '+name,browse.hash);
   anchor.addEventListener('click',event=>{
     if (!primaryClick(event)) return;
@@ -207,7 +215,7 @@ function pick(id, fromMap=false) {
         if (!document.getElementById('card-'+row.id)) { mapView.focusPin(row.id); drawResults(); }
         document.getElementById('card-'+row.id)?.querySelector('.row-title')?.focus();
       }),button('Close','agentic-toolbar-item',()=>{
-        pick(null);
+        choose(null);
         if (followMap && mapView.inView && !mapView.inView(row.coords)) $('map-area-filter').focus();
         else mapView.focusPin(row.id);
       }));
@@ -216,6 +224,13 @@ function pick(id, fromMap=false) {
   }
   mapView?.update(visible,selected,!followMap);
   if (fromMap && row) detail.querySelector('a')?.focus({preventScroll:true});
+}
+// A user selection on the map writes the shareable link and a history entry, so Back and Forward step through selections.
+function choose(id,fromMap) {
+  pick(id,fromMap);
+  const row=rows.find(item=>item.id===selected);
+  const hash=links.href(row?{listing:row.id,area:row.area}:{});
+  if (mapMode && location.hash!==hash) history.pushState(null,'',hash);
 }
 function mapStatus(shown) {
   const located = visible.filter(row=>row.coords).length;
@@ -256,7 +271,7 @@ async function loadMap() {
   });
   const {openMap} = await import('./map.mjs');
   mapIssue='';
-  const view = openMap(mapPanel.viewport,pick,()=>{
+  const view = openMap(mapPanel.viewport,choose,()=>{
     mapIssue='Map data unavailable. Browse the same businesses in the list.';
     followMap=false; $('map-area-filter').hidden=true; drawResults();
     mapPanel.status.textContent=mapIssue;
@@ -322,7 +337,7 @@ function resultRow(row) {
   card.append(mark,info);
   if (mapMode) {
     if (row.coords) info.append(button('Locate on map','text-button',()=>{
-      pick(row.id); mapView?.focusPin(row.id);
+      choose(row.id); mapView?.focusPin(row.id);
     }));
     else info.append(el('small','List only · location unavailable'));
   }
@@ -340,12 +355,18 @@ function areaIndex() {
 function outbound(label, url) {
   return Object.assign(link(label,url),{target:'_blank',rel:'noopener noreferrer'});
 }
+// Opens the map on one listing through its selection link. The route code selects it and centres the camera.
+function showOnMap(row) { setFilters({area:row.area}); location.hash=links.href({listing:row.id,area:row.area}); }
 function listing(id) {
   const row=rows.find(r=>r.id===id), panel=$('listing'); panel.replaceChildren(browseReturnLink());
   $('heading').textContent=row?.name ?? 'Listing unavailable';
   $('intro').textContent=row?.summary ?? 'This listing is outside the saved edition.';
   if (!row) return;
-  panel.append(metadata(row),saveButton(shortlist,row),el('h2','Launch details'));
+  const shareStatus=el('p',undefined,'share-status'); shareStatus.setAttribute('role','status');
+  const share=button('Share','text-button',async()=>{
+    shareStatus.textContent=await shareLink(row.name,new URL('#listing/'+encodeURIComponent(row.id),location.href).href);
+  });
+  panel.append(metadata(row),saveButton(shortlist,row),share,shareStatus,el('h2','Launch details'));
   const dates=el('p');
   dates.append('Opened ',time(row.opened),' · Launched ',time(row.day));
   panel.append(dates);
@@ -361,10 +382,7 @@ function listing(id) {
     for (const url of row.socialUrls) socials.append(outbound(new URL(url).hostname,url));
     panel.append(el('h2','Follow this business'),socials);
   }
-  if (row.coords) panel.append(button('Locate in the directory','text-button',()=>{
-    setFilters({area:row.area}); selected=row.id;
-    pendingCamera={center:row.coords,zoom:14,bearing:0,pitch:0}; location.hash='map';
-  }));
+  if (row.coords) panel.append(button('Locate in the directory','text-button',()=>showOnMap(row)));
   const radius=el('select');
   const radiusField=el('label','Alternative search radius','radius-field');
   radiusField.append(radius);
@@ -377,7 +395,17 @@ function listing(id) {
     if (!row.coords) { alternatives.append(el('p','This listing has no map location.')); return; }
     if (!others.length) { alternatives.append(el('p','No other '+row.category.toLowerCase()+' listings within '+radius.value+' km.')); return; }
     const list=el('ul');
-    for (const {r,km} of others) { const item=el('li'); item.append(profileLink(r),document.createTextNode(' · '+km.toFixed(1)+' km straight-line distance')); list.append(item); }
+    for (const {r,km} of others) {
+      const item=el('li'), walk=el('span');
+      item.append(profileLink(r),document.createTextNode(' · '+km.toFixed(1)+' km straight-line distance'),walk);
+      if (r.coords) item.append(' ',button('Show on map','text-button',()=>showOnMap(r)));
+      list.append(item);
+      // Saved walking paths load with the map data, so this adds nothing to the first page load.
+      import('edition-walks').then(({default:saved})=>{
+        const path=saved.find(w=>w.fromId===row.id && w.toId===r.id);
+        if (path && walk.isConnected) walk.textContent=' · saved walking path '+formatDistance(path.meters);
+      }).catch(()=>{});
+    }
     alternatives.append(list);
   }
   panel.append(el('h2','Nearby alternatives'),radiusField,alternatives);
@@ -392,7 +420,7 @@ function render() {
   const archive=hash.startsWith('board/') ? hash.slice(6) : snapshot.day;
   boardDay=validDay(archive) && archive <= snapshot.day ? archive : snapshot.day;
   boardCalendar.setValue(boardDay);
-  mapMode=hash==='map';
+  mapMode=hash==='map' || hash.startsWith('map?');
   phoneSheet.setActive(mapMode);
   chips.update({category:$('category').value, area:$('area').value});
   $('planning-areas').hidden=!mapMode;
@@ -432,13 +460,30 @@ function render() {
   if (!mapMode || !pendingCamera) drawResults();
   return refreshMap();
 }
+const linkNotices={withdrawn:'That listing is no longer in this edition.','unknown-area':'That area is not in this edition.'};
+// Apply a #map?listing=&area= link. A link that cannot be honoured opens the plain map, with a notice when it names a missing listing or area.
+function applySelectionLink() {
+  const notice=$('link-notice'); notice.hidden=true;
+  if (location.hash!=='#map' && !location.hash.startsWith('#map?')) return;
+  const found=links.resolve(location.hash,rows);
+  if (found.status==='none') { selected=null; return; }
+  if (found.status!=='ok') {
+    history.replaceState(null,'','#map'); selected=null;
+    if (linkNotices[found.status]) { notice.textContent=linkNotices[found.status]; notice.hidden=false; }
+    return;
+  }
+  setFilters({area:found.area});
+  selected=found.row?.id ?? null; followMap=false;
+  pendingCamera=found.row?.coords ? {center:found.row.coords,zoom:14,bearing:0,pitch:0} : null;
+}
 async function enterRoute(returning=false,browse=history.state?.browse) {
   const restore=browse && browse.hash===browseHash();
   if (restore) {
     setFilters(browse.filters); selected=browse.selected; followMap=browse.followMap===true;
-    pendingCamera=browse.hash==='#map'?browse.camera:null;
-    pendingWalkTo=browse.hash==='#map'?browse.walkTo:null;
-  }
+    const onMap=browse.hash.startsWith('#map');
+    pendingCamera=onMap?browse.camera:null;
+    pendingWalkTo=onMap?browse.walkTo:null;
+  } else applySelectionLink();
   await render();
   if (returning && restore && browse.hash===browseHash()) {
     const card=$('card-'+browse.card)?.querySelector('.row-title');

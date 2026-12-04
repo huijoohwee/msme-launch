@@ -9,7 +9,7 @@ const workspace = process.env.MSME_OWNER_ROOT || dirname(dirname(common));
 export const pins = JSON.parse(readFileSync(join(root,'owners.json'),'utf8'));
 const assets = {
   'agentic-base': [
-    'src/projectors.mjs','src/query.mjs','src/schema.mjs','src/errors.mjs',
+    'src/projectors.mjs','src/query.mjs','src/record-links.mjs','src/schema.mjs','src/errors.mjs',
     'packages/views-react/dist/browser-data-view.js','packages/views-react/dist/browser-data-view.css','LICENSE',
   ],
   'agentic-design-system': [

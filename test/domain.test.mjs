@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {ownerImport,prepareOwners} from '../scripts/owners.mjs';
 import {board,filterListings,nearbyAlternatives,publicListings,singaporeDay,validateRecords} from '../src/launches.mjs';
 const samples=JSON.parse(readFileSync(new URL('../data/sample.json',import.meta.url)));
 const day='2026-12-02';
@@ -58,4 +59,30 @@ test('alternatives respect radius, category and the five closest distinct listin
   assert.deepEqual(nearbyAlternatives(rows,origin,1,meters).map(x=>x.r.id),['shop-0','shop-1']);
   assert.deepEqual(nearbyAlternatives(rows,origin,10,meters).map(x=>x.km),[0,1,2,3,4]);
   assert.deepEqual(nearbyAlternatives(rows,rows.at(-1),10,meters),[]);
+});
+
+test('selection links carry only a listing and an area, and reject everything else',async()=>{
+  prepareOwners();
+  const {createRecordLinkCodec}=await ownerImport('agentic-base','src/record-links.mjs');
+  const {createSelectionLinks}=await import('../web/selection-link.mjs');
+  const links=createSelectionLinks(createRecordLinkCodec);
+  const rows=[{id:'common-loaf',area:'Tiong Bahru'},{id:'a-b',area:'Joo Chiat & East'}];
+  assert.equal(links.href({listing:'common-loaf',area:'Tiong Bahru'}),'#map?area=Tiong+Bahru&listing=common-loaf');
+  assert.equal(links.href(),'#map');
+  for (const extra of ['category','phrase','camera','shortlist','since']) assert.throws(()=>links.href({listing:'a-b',[extra]:'x'}),/only a listing and an area/);
+  const open=hash=>links.resolve(hash,rows);
+  assert.deepEqual(open('#map'),{status:'none'});
+  const ok=open(links.href({listing:'a-b',area:'Joo Chiat & East'}));
+  assert.equal(ok.status,'ok'); assert.equal(ok.row.id,'a-b'); assert.equal(ok.area,'Joo Chiat & East');
+  assert.deepEqual(open('#map?area=Tiong+Bahru'),{status:'ok',row:null,area:'Tiong Bahru'});
+  assert.equal(open('#map?listing=gone').status,'withdrawn');
+  assert.equal(open('#map?area=Nowhere&listing=common-loaf').status,'unknown-area');
+  for (const bad of ['#map?','#map?listing=%E0%A4%A','#map?x=1','#map?listing=a&listing=b','#map?category=Retail&listing=a-b','#map?listing=']) assert.equal(open(bad).status,'invalid',bad);
+  // A listing whose own area differs from the link's area opens on the listing's area.
+  assert.equal(open('#map?area=Joo+Chiat+%26+East&listing=common-loaf').area,'Tiong Bahru');
+});
+test('alternatives never include a listing without coordinates',()=>{
+  const origin={id:'o',coords:[0,0],category:'Retail'};
+  const rows=[origin,{...origin,id:'near',coords:[0,0.001]},{...origin,id:'nowhere',coords:null}];
+  assert.deepEqual(nearbyAlternatives(rows,origin,5,()=>100).map(x=>x.r.id),['near']);
 });

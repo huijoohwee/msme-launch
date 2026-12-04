@@ -59,7 +59,10 @@ export function mountDashboard(snapshot, selectDay) {
   const edition = document.createElement('span');
   edition.id = 'edition';
   edition.textContent = snapshot.sample ? 'Sample edition' : 'Local edition';
-  source.append(createDesignIcon('Globe2'), 'Singapore', document.createTextNode(' / '), edition);
+  const editionDate = document.createElement('span');
+  editionDate.id = 'edition-date';
+  editionDate.append('Edition date ', Object.assign(document.createElement('time'), {dateTime:snapshot.day, textContent:snapshot.day}));
+  source.append(createDesignIcon('Globe2'), 'Singapore', document.createTextNode(' / '), edition, document.createTextNode(' · '), editionDate);
   const title = document.createElement('div');
   title.append(source, heading);
   const calendar = recentBoardDates(snapshot.day, selectDay);
