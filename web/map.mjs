@@ -1,15 +1,17 @@
 import {Map as CityMap, Marker, NavigationControl, setWorkerUrl} from 'map-engine';
-import {geographicBounds} from 'geo-owner';
+import {geographicBounds, groupScreenPoints} from 'geo-owner';
 import {tryOpenOfflineDirectory, isPointInMapViewport} from 'geo-views';
 import {renderSvgView} from 'svg-view';
 import {directoryStyle,applyDirectoryPalette,directorySvgLayers} from 'directory-style';
-import {createMapMarker, readMapPalette} from 'map-panel-owner';
+import {createMapGroupMarker, createMapMarker, readMapPalette} from 'map-panel-owner';
 import directory from 'singapore-directory';
 import walks from 'edition-walks';
 import 'map-panel-style';
 import 'map-style';
 
 const home = {center:[103.846, 1.33], zoom:10};
+// PRD ML-V11 fixes 32 px. shortcut: phone markers are 44 px, so pins 32-44 px apart still overlap. Upgrade if ML-V11 changes.
+const GROUP_RADIUS_PX = 32;
 
 const emptyRoutes={type:'FeatureCollection',features:[]};
 const pack = {...directory, route:emptyRoutes};
@@ -24,8 +26,11 @@ export function openMap(container, onPick, onError, onViewport) {
   });
   if (!map) return svgDirectory(container,onPick,palette);
   const markers = new Map();
+  let located = [], selectedId = null, groups = [], groupOf = new Map();
   map.addControl(new NavigationControl({showCompass:false}), 'top-right');
   map.on('error', onError);
+  // Pixel distances change only with zoom, so groups are rebuilt on zoom and not on every pan frame.
+  map.on('zoom', layoutGroups);
   let viewportFrame=0;
   function queueViewport() {
     if (!viewportFrame) viewportFrame=requestAnimationFrame(()=>{
@@ -52,11 +57,14 @@ export function openMap(container, onPick, onError, onViewport) {
     map.resize();
     const points = [...markers.values()].map(marker => marker.getLngLat().toArray());
     if (!points.length) { map.jumpTo(home); return; }
-    map.fitBounds(geographicBounds(points), {padding:38, maxZoom:points.length === 1 ? 12 : 13, duration:0});
+    // On a phone the list sheet covers the lower map, so the fitted points stay above it.
+    const sheet = container.ownerDocument.querySelector('.agentic-panel-bottom-dock')?.offsetHeight ?? 0;
+    map.fitBounds(geographicBounds(points), {padding:{top:38, right:38, bottom:38+sheet, left:38}, maxZoom:points.length === 1 ? 12 : 13, duration:0});
   }
   function update(rows, selected, autoFit=true) {
     map.resize();
-    const located = rows.filter(row => row.coords);
+    located = rows.filter(row => row.coords);
+    selectedId = selected;
     const ids = new Set(located.map(row => row.id));
     let changed = false;
     for (const [id, marker] of markers) {
@@ -85,13 +93,33 @@ export function openMap(container, onPick, onError, onViewport) {
       else delete pin.dataset.caption;
       areas.add(row.area);
     }
+    layoutGroups();
     if (changed && autoFit) fit();
+  }
+  // Pins whose screen positions overlap become one group marker. Its button lists the members.
+  function layoutGroups() {
+    for (const group of groups) group.remove();
+    groups = []; groupOf = new Map();
+    for (const row of located) markers.get(row.id).getElement().hidden = false;
+    // The selected pin stays out of groups, so the business in the detail panel is always visible.
+    const points = located.filter(row => row.id !== selectedId).map(row => ({id:row.id, ...map.project(row.coords)}));
+    for (const group of groupScreenPoints(points, GROUP_RADIUS_PX)) {
+      if (group.ids.length < 2) continue;
+      const members = group.ids.map(id => ({id, label:located.find(row => row.id === id).name}));
+      const wrap = createMapGroupMarker(container.ownerDocument, {
+        label:members.length+' businesses here', countLabel:String(members.length), members, onSelect:id=>onPick(id,true),
+      });
+      wrap.dataset.memberIds = group.ids.join(' ');
+      for (const id of group.ids) { markers.get(id).getElement().hidden = true; groupOf.set(id, wrap); }
+      groups.push(new Marker({element:wrap}).setLngLat(map.unproject([group.x, group.y])).addTo(map));
+    }
   }
   function focusPin(id) {
     const marker=markers.get(id);
     if (!marker) return;
     if (!isPointInMapViewport(map,marker.getLngLat().toArray())) map.panTo(marker.getLngLat(),{duration:0});
-    marker.getElement().focus();
+    const pin=marker.getElement();
+    (pin.hidden ? groupOf.get(id)?.querySelector('button') : pin)?.focus();
   }
   function restoreCamera(camera) {
     if (Array.isArray(camera?.center) && camera.center.length===2 && camera.center.every(Number.isFinite) &&
@@ -123,6 +151,13 @@ function svgDirectory(container, onPick, palette) {
   function syncSelection() {
     for (const [id,target] of targets) target.setAttribute('aria-pressed',String(id===selectedId));
   }
+  // The container height can change after the first draw (the status line grows), so the drawing follows it.
+  new ResizeObserver(()=>{
+    if (!container.clientWidth || !container.clientHeight) return;
+    const focused = container.contains(document.activeElement) ? document.activeElement.dataset.placeId : undefined;
+    fit(); syncSelection();
+    targets.get(focused)?.focus({preventScroll:true});
+  }).observe(container);
   function update(rows, selected) {
     currentRows = rows.filter(row=>row.coords);
     const nextIds = JSON.stringify(currentRows.map(row=>row.id));

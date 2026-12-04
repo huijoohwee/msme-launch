@@ -5,6 +5,9 @@ import {createCalendarNavigator} from 'calendar-owner';
 import {enhanceSelect} from 'dropdown-owner';
 import {sphericalDistanceMeters} from 'geo-owner';
 import {board,filterListings,nearbyAlternatives,validDay} from '../src/launches.mjs';
+import {phraseFilters} from '../src/phrase.mjs';
+import {mountFilterChips} from './filter-chips.mjs';
+import {mountPhoneSheet} from './phone-sheet.mjs';
 
 const $ = id => document.getElementById(id);
 const el = (tag, text, cls) => {
@@ -40,8 +43,22 @@ const updateDashboard = mountDashboard(snapshot, selectBoardDay);
 document.querySelector('.skip').addEventListener('click',event=>{
   event.preventDefault(); $('main').focus();
 });
-for (const key of ['area','category']) for (const value of [...new Set(rows.map(r=>r[key]))].sort()) $(key).add(new Option(value,value));
+const labelsFor=key=>[...new Set(rows.map(r=>r[key]))].sort();
+for (const key of ['area','category']) for (const value of labelsFor(key)) $(key).add(new Option(value,value));
 const filterMenus=['area','category'].map(id=>enhanceSelect($(id)));
+const phraseLabels={categories:labelsFor('category'), areas:labelsFor('area')};
+const chips=mountFilterChips($('filters'), key=>{ $(key).value=''; render(); $('search').focus(); });
+const phoneSheet=mountPhoneSheet(document.querySelector('.feed'), $('clear-filters'));
+// A phrase such as "food & drink in tiong bahru" sets exact category and area labels. Other words stay as the name search.
+function applyPhrase() {
+  const parsed=phraseFilters($('search').value,phraseLabels);
+  if (parsed.category || parsed.area) {
+    if (parsed.category) $('category').value=parsed.category;
+    if (parsed.area) $('area').value=parsed.area;
+    $('search').value=parsed.query;
+  }
+  render();
+}
 let radiusMenu;
 let selected=null, mapMode=false, mapView=null, loading=null, visible=[], route='board';
 let followMap=false, pendingCamera=null, activeWalk=null, pendingWalkTo=null;
@@ -372,6 +389,8 @@ function render() {
   boardDay=validDay(archive) && archive <= snapshot.day ? archive : snapshot.day;
   boardCalendar.setValue(boardDay);
   mapMode=hash==='map';
+  phoneSheet.setActive(mapMode);
+  chips.update({category:$('category').value, area:$('area').value});
   $('planning-areas').hidden=!mapMode;
   $('map-area-filter').hidden=!mapMode || !mapView?.inView || Boolean(mapIssue);
   $('workspace').classList.toggle('map-workspace',mapMode);
@@ -433,7 +452,7 @@ $('brief-form').addEventListener('submit',event=>{
   setTimeout(()=>URL.revokeObjectURL(url),1000);
   $('brief-status').textContent='Brief prepared. Share the downloaded file privately with your curator.';
 });
-$('search').addEventListener('input',render);
+$('search').addEventListener('input',applyPhrase);
 $('map-area-filter').addEventListener('click',()=>{ followMap=!followMap; render(); });
 $('clear-filters').addEventListener('click',()=>{
   if (mapMode) followMap=false;
@@ -475,13 +494,14 @@ function reloadBrowse() {
     }
   } catch { /* Fall back to the current history entry. */ }
 }
-const small=matchMedia('(max-width:730px)');
+const phone=matchMedia('(max-width:768px)');
 function positionMap() {
-  if(small.matches) $('filters').before($('map-dock'));
+  // On a phone the map sits outside the list, so the list can become a sheet over it.
+  if(phone.matches) $('workspace').prepend($('map-dock'));
   else document.querySelector('.side').prepend($('map-dock'));
   if (mapMode) mapView?.update(visible,selected,!followMap);
 }
-positionMap(); small.addEventListener('change',positionMap);
+positionMap(); phone.addEventListener('change',positionMap);
 mountTheme(); areaIndex(); void enterRoute(false,reloadBrowse());
 if ('serviceWorker' in navigator) {
   const workers=navigator.serviceWorker;

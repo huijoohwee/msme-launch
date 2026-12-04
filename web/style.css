@@ -78,6 +78,22 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
   #map-dock { margin:8px }
 }
 
+.filter-chips { display:flex; flex-wrap:wrap; gap:8px; padding:0 18px 12px }
+.filter-chip { white-space:nowrap }
+.phone-sheet-toggle { margin-inline-start:auto }
+@media (max-width:768px) {
+  #workspace.map-workspace #map-dock { position:fixed; z-index:0; inset:var(--app-bar-height,3.5rem) 0 0; margin:0; border-radius:0 }
+  #workspace.map-workspace #map-dock .agentic-map-panel { display:grid; grid-template-rows:auto minmax(0,1fr) auto auto auto; block-size:100%; border-radius:0 }
+  #workspace.map-workspace #map-dock .agentic-map-viewport { block-size:auto; min-block-size:0 }
+  .feed.agentic-panel-bottom-dock { overflow:auto; overscroll-behavior:contain; border-radius:var(--agentic-panel-radius) }
+  /* The selected business card floats just above the list sheet, so its actions stay reachable at every sheet position. */
+  #workspace.map-workspace { --sheet-offset:0px }
+  #workspace.map-workspace:has(.feed[data-agentic-sheet-position="collapsed"]) { --sheet-offset:var(--agentic-toolbar-height) }
+  #workspace.map-workspace:has(.feed[data-agentic-sheet-position="half"]) { --sheet-offset:45dvh }
+  #workspace.map-workspace:has(.feed[data-agentic-sheet-position="full"]) { --sheet-offset:100dvh }
+  #workspace.map-workspace #map-dock .agentic-map-selection { position:fixed; z-index:1; inset-inline:0; inset-block-end:var(--sheet-offset); max-block-size:40dvh; overflow:auto; margin:0; border-radius:0; background:var(--kg-surface-bg) }
+}
+
 @media (max-width:500px) {
   .app-bar nav a svg { display:none }
 }
