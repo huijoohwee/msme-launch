@@ -73,6 +73,47 @@ async function checkWiring(browser,url,width) {
   assert.deepEqual(errors,[]);
   await ctx.close();
 }
+// ML-V13: save and remove listings; the shortlist stays on the device, works offline, survives reload and sends nothing.
+async function checkShortlist(browser,url,width) {
+  const ctx=await browser.newContext({viewport:{width,height:850},hasTouch:width===360,colorScheme:'light'});
+  const page=await ctx.newPage(), errors=[], sent=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  page.on('request',req=>{if(req.method()!=='GET' || new URL(req.url()).search) sent.push(req.method()+' '+req.url());});
+  await page.goto(url+'/#directory');
+  await page.locator('.row').first().waitFor();
+  await page.waitForFunction(()=>navigator.serviceWorker.controller || navigator.serviceWorker.ready.then(()=>true));
+  const panel=page.locator('#shortlist');
+  await panel.locator('summary').click();
+  assert.match(await panel.innerText(),/stays on this device only/);
+  assert.equal(await panel.locator('li').count(),0);
+  const save=name=>page.locator('#results').getByRole('button',{name:'Save to shortlist: '+name,exact:true});
+  await save('Common Loaf').click();
+  await save('Little Mill').click();
+  assert.equal(await page.getByRole('button',{name:'Remove from shortlist: Common Loaf',exact:true}).first().getAttribute('aria-pressed'),'true');
+  assert.deepEqual(await panel.locator('li a').allInnerTexts(),['Common Loaf','Little Mill']);
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('msme-launch.shortlist'))),['common-loaf','little-mill']);
+  assert.equal(await page.locator('#shortlist summary').innerText(),'My shortlist');
+  await ctx.setOffline(true);
+  await page.reload();
+  await page.locator('.row').first().waitFor();
+  await panel.locator('summary').click();
+  assert.deepEqual(await panel.locator('li a').allInnerTexts(),['Common Loaf','Little Mill']);
+  await panel.getByRole('button',{name:'Remove from shortlist: Little Mill',exact:true}).click();
+  assert.deepEqual(await panel.locator('li a').allInnerTexts(),['Common Loaf']);
+  assert.equal(await save('Little Mill').getAttribute('aria-pressed'),'false');
+  await page.goto(url+'/#listing/common-loaf');
+  await page.reload();
+  assert.equal(await page.getByRole('button',{name:'Remove from shortlist: Common Loaf',exact:true}).first().getAttribute('aria-pressed'),'true');
+  // A withdrawn listing drops out at the next load.
+  await page.evaluate(()=>localStorage.setItem('msme-launch.shortlist',JSON.stringify(['common-loaf','gone-shop'])));
+  await page.goto(url+'/#directory');
+  await page.reload();
+  await page.locator('#shortlist summary').click();
+  assert.deepEqual(await page.locator('#shortlist li a').allInnerTexts(),['Common Loaf']);
+  assert.deepEqual(sent,[]);
+  assert.deepEqual(errors,[]);
+  await ctx.close();
+}
 const {server,url}=await serve({port:0,sample:true});
 let browser;
 try {
@@ -88,6 +129,7 @@ try {
   for(const width of [360,1280]) {
     await checkMapArea(browser,url,width);
     await checkWiring(browser,url,width);
+    await checkShortlist(browser,url,width);
     const ctx=await browser.newContext({viewport:{width,height:850},hasTouch:width===360,colorScheme:'light'});
     await ctx.addInitScript(()=>Object.defineProperty(document,'modelContext',{configurable:true,value:{
       registerTool(tool){ window.directoryTestTool=tool; }

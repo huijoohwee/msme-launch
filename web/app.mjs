@@ -8,6 +8,7 @@ import {board,filterListings,nearbyAlternatives,validDay} from '../src/launches.
 import {phraseFilters} from '../src/phrase.mjs';
 import {mountFilterChips} from './filter-chips.mjs';
 import {mountPhoneSheet} from './phone-sheet.mjs';
+import {createShortlist,mountShortlistPanel,saveButton} from './shortlist.mjs';
 
 const $ = id => document.getElementById(id);
 const el = (tag, text, cls) => {
@@ -45,6 +46,8 @@ document.querySelector('.skip').addEventListener('click',event=>{
 });
 const labelsFor=key=>[...new Set(rows.map(r=>r[key]))].sort();
 for (const key of ['area','category']) for (const value of labelsFor(key)) $(key).add(new Option(value,value));
+const shortlist=createShortlist(new Set(rows.map(row=>row.id)));
+mountShortlistPanel($('shortlist'),shortlist,rows,row=>profileLink(row));
 const filterMenus=['area','category'].map(id=>enhanceSelect($(id)));
 const phraseLabels={categories:labelsFor('category'), areas:labelsFor('area')};
 const chips=mountFilterChips($('filters'), key=>{ $(key).value=''; render(); $('search').focus(); });
@@ -200,7 +203,7 @@ function pick(id, fromMap=false) {
       const info = el('div');
       info.append(metadata(row),profile);
       const actions = el('div',undefined,'agentic-toolbar');
-      actions.append(button('Show in list','agentic-toolbar-item',()=>{
+      actions.append(saveButton(shortlist,row),button('Show in list','agentic-toolbar-item',()=>{
         if (!document.getElementById('card-'+row.id)) { mapView.focusPin(row.id); drawResults(); }
         document.getElementById('card-'+row.id)?.querySelector('.row-title')?.focus();
       }),button('Close','agentic-toolbar-item',()=>{
@@ -315,6 +318,7 @@ function resultRow(row) {
   mark.setAttribute('aria-hidden','true');
   const info=el('div');
   info.append(metadata(row),profileLink(row,'row-title'),el('p',row.summary));
+  info.append(saveButton(shortlist,row));
   card.append(mark,info);
   if (mapMode) {
     if (row.coords) info.append(button('Locate on map','text-button',()=>{
@@ -341,7 +345,7 @@ function listing(id) {
   $('heading').textContent=row?.name ?? 'Listing unavailable';
   $('intro').textContent=row?.summary ?? 'This listing is outside the saved edition.';
   if (!row) return;
-  panel.append(metadata(row),el('h2','Launch details'));
+  panel.append(metadata(row),saveButton(shortlist,row),el('h2','Launch details'));
   const dates=el('p');
   dates.append('Opened ',time(row.opened),' · Launched ',time(row.day));
   panel.append(dates);
