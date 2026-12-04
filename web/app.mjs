@@ -372,6 +372,7 @@ function render() {
   boardDay=validDay(archive) && archive <= snapshot.day ? archive : snapshot.day;
   boardCalendar.setValue(boardDay);
   mapMode=hash==='map';
+  $('planning-areas').hidden=!mapMode;
   $('map-area-filter').hidden=!mapMode || !mapView?.inView || Boolean(mapIssue);
   $('workspace').classList.toggle('map-workspace',mapMode);
   route=mapMode || hash==='directory' || isListing ? 'directory':'board';
@@ -439,6 +440,20 @@ $('clear-filters').addEventListener('click',()=>{
   setFilters({since:route==='board'?sinceDay:''});
   render();
   $('search').focus();
+});
+let planningAreasLoad;
+$('planning-areas').addEventListener('toggle', () => {
+  if (!$('planning-areas').open || planningAreasLoad) return;
+  const host = $('planning-areas-table');
+  planningAreasLoad = import('./planning-areas.mjs').then(({ mountPlanningAreas }) => mountPlanningAreas(host))
+    .catch(error => {
+      const status = document.createElement('p');
+      status.setAttribute('role', 'status');
+      status.textContent = error.message;
+      host.shadowRoot?.replaceChildren(status);
+      if (!host.shadowRoot) host.replaceChildren(status);
+      planningAreasLoad = undefined;
+    });
 });
 for (const id of ['area','category']) $(id).addEventListener('change',render);
 window.addEventListener('hashchange',event=>void enterRoute(new URL(event.oldURL).hash.startsWith('#listing/')));
