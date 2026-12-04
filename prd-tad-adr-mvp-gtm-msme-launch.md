@@ -112,7 +112,7 @@ Fixed-form mapping for the v0.3.0 features. Each fix reuses the named owner firs
 | Feature | Hook | Break | Fix | Close | Min-time / max-value note |
 |---|---|---|---|---|---|
 | ML-F10 | The visitor pans to a familiar street | The list still shows the whole island | The list follows the visible map on request | Every list card is a marker in view | Built in the consumer from `isPointInMapViewport` (Geo). Remaining work is a positive browser check. |
-| ML-F11 | Two openings sit on one block | One pin hides the other | One group marker that expands | Both are reachable in one tap | Extend Geo with the grouping maths and Design System with the group marker. The consumer only passes rows. |
+| ML-F11 | Two openings sit on one block | One pin hides the other | One group marker that expands | Both are reachable in one tap | Extend Geo with the grouping maths and Design System with the group marker. The consumer only passes rows. Plan: [pin grouping](.local-plans/pin-grouping.md). |
 | ML-F12 | The visitor opens the map on a phone | The list sits below the fold | A draggable list sheet over the map | Map and list visible together | Extend the Design System floating-panel family. No consumer-only sheet. |
 | ML-F13 | A visitor plans a weekend walk | Places are forgotten between visits | A device-only shortlist | Shortlisted places open offline | Consumer-only device preference beside the existing saved edition. No account or server. |
 | ML-F14 | The visitor types what they want | Three controls to set | Phrase to the existing filters | Filters appear as removable chips | Extend the Gateway resolver that already serves `#category`, and emit a Base filter tree. Zero model calls. |
