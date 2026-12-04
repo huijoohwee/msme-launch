@@ -1,19 +1,19 @@
 ---
 title: "MSME Launch: a daily launch board and local directory for new micro, small and medium enterprises"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.2.0"
-revision: "0.2.0"
-date: "2026-12-03"
+version: "0.3.0"
+revision: "0.3.0"
+date: "2026-12-04"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "MSME Launch product owner"
 continuity_id: "PRD-TAD-ADR-MSME-LAUNCH-001"
-prd_revision: "0.2.0"
-tad_revision: "0.2.0"
-adr_revision: "0.2.0"
-mvp_revision: "0.2.0"
-gtm_revision: "0.2.0"
-grounding_revision: "0.2.0"
+prd_revision: "0.3.0"
+tad_revision: "0.3.0"
+adr_revision: "0.3.0"
+mvp_revision: "0.3.0"
+gtm_revision: "0.3.0"
+grounding_revision: "0.3.0"
 local_rung: "dev-proven"
 delivered_rung: "spec-complete"
 lifecycle_status: "proposed"
@@ -21,26 +21,28 @@ demand_status: "unvalidated"
 runtime_readiness_policy: "fail-closed"
 lane: "authoring"
 universal_scope: false
-worktree_id: "agent/device-0232231d4a19/prd-v020-consolidation"
-agent_id: "codex"
+worktree_id: "agent/device-0232231d4a19/browse-polish"
+agent_id: "kiro"
 guideline_revision: "3.5.1"
 load_policy: "on-demand"
 source_docs:
-  - "huijoohwee.github.io@45b9384c3b3f8994d0ad4325efc1b9b39ab37c38:guidelines/prd-tad-adr-mvp-gtm-guidelines.md"
+  - "huijoohwee.github.io@fc53dc02ea98e3119d1d1015fc72e1747a6d5087:guidelines/prd-tad-adr-mvp-gtm-guidelines.md"
   - "agentic-os@8cf8d9b8427ae722a8d5cdbc116166e40ca9aca7:guides/prd-tad-adr-mvp-gtm-adlc-assets.md"
   - "agentic-os@8cf8d9b8427ae722a8d5cdbc116166e40ca9aca7:guides/SYSTEM-PROMPT-RUNTIME.md"
   - "agentic-os@8cf8d9b8427ae722a8d5cdbc116166e40ca9aca7:docs/START-WORKFLOW.md"
   - "agentic-os@8cf8d9b8427ae722a8d5cdbc116166e40ca9aca7:docs/adlc-runtime-rules.md"
   - "agentic-os@8cf8d9b8427ae722a8d5cdbc116166e40ca9aca7:docs/RELEASE-WORKFLOW.md"
-  - "msme-launch@f0f32418e4e74aa770a8604f0e9fdc6423617d7c:owners.json"
-  - "msme-launch@f0f32418e4e74aa770a8604f0e9fdc6423617d7c:docs/handoff.md"
-  - "agentic-design-system@e37e76f469147daa27822850c2babb06dc2640bd:README.md"
-  - "agentic-gateway@5c96cb4fe81b9ef4bdee863fd41f8a5ceea43d78:README.md"
+  - "msme-launch@32a74b546a4d200657622bd3d076dcee7bd00cfb:owners.json"
+  - "msme-launch@32a74b546a4d200657622bd3d076dcee7bd00cfb:docs/handoff.md"
+  - "agentic-design-system@054c6eeced28a145ff262f05e47af97c0657855d:site/map-panel.js"
+  - "agentic-gateway@5c96cb4fe81b9ef4bdee863fd41f8a5ceea43d78:resolver.mjs"
   - "agentic-commerce-os@99c500507c4b4c8d9ed553ec575bf22bad60ac71:README.md"
-  - "agentic-geo@4dea3f8216488d5300c28fe1713cc561a7c217a6:README.md"
-  - "agentic-base@110b3bb8cf6209a720113e2254fd6724ee34dc0d:README.md"
+  - "agentic-geo@3a536741c94e302019a1b46a502d0247354b74ec:src/views.mjs"
+  - "agentic-base@3fbde9cd40ada9f6bca9b0b3c12136a3f3b0ced5:src/query.mjs"
   - "agentic-graph@39c382658f5a2b520df22dd29f685a0245f8b266:docs/agent-mission-workspace-stream.md"
   - "agentic-graph@39c382658f5a2b520df22dd29f685a0245f8b266:README-sme-care-agent.md"
+  - "agentic-geo@3a536741c94e302019a1b46a502d0247354b74ec:src/core.mjs"
+  - "agentic-database@d4e439b432119cb4b766f6dc893b9cbd82dd2021:README.md"
 ---
 
 # MSME Launch
@@ -49,9 +51,11 @@ The pilot gives an independent food or beverage business opening in Singapore on
 
 **Product decision for v0.2.0.** Show approved openings in a declared order and remove public votes, counters and ranks. Test whether founders will pay for launch help before building public intake or checkout. The live board orders openings alphabetically and has zero approved records. A separate sample edition contains six fictional businesses. [Live board](https://msme-launch.pages.dev/#board) · [Sample map](https://demo.msme-launch.pages.dev/#map)
 
+**Browse increment for v0.3.0.** Make list-and-map browsing faster on a phone without adding accounts, telemetry, model calls or public popularity signals. Group co-located map pins, keep the list in step with the visible map, offer a map-first phone layout, let a visitor keep an on-device shortlist and turn a typed phrase into the existing filters. Every new behaviour extends a shared owner or is recorded as consumer-only with a reason. All v0.2.0 decisions stand, including ML-A5.
+
 ## Scope and join
 
-The PRD, TAD, ADR, MVP and GTM share `PRD-TAD-ADR-MSME-LAUNCH-001@0.2.0`. The product owner is accountable for all five. The planning guideline and lifecycle sources are pinned in frontmatter. The local and delivered rungs describe the whole v0.2.0 Must slice. Individual criteria have their own evidence below.
+The PRD, TAD, ADR, MVP and GTM share `PRD-TAD-ADR-MSME-LAUNCH-001@0.3.0`. The product owner is accountable for all five. The planning guideline and lifecycle sources are pinned in frontmatter. The local and delivered rungs describe the whole v0.2.0 Must slice. Individual criteria have their own evidence below.
 
 - **Starting point.** The founder and customer pains are hypotheses. There are no recorded founder interviews, paid packs or retention measurements.
 - **First outcome.** Within 30 days, ten real businesses publish with consent and at least one pays for the pack with a receipt. Publishing, payment and delivery each require their own evidence.
@@ -65,6 +69,7 @@ The PRD, TAD, ADR, MVP and GTM share `PRD-TAD-ADR-MSME-LAUNCH-001@0.2.0`. The pr
 | 1 | Will a founder entrust an opening to a community board? | A curator asks 30 eligible businesses and enters consenting launches by hand. Budget 8 active hours and $0. | ML-H1. Ten submissions in 14 days opens the public-form decision. Fewer than five triggers a segment review. Five to nine leaves the form deferred. |
 | 2 | Will a customer return to browse local openings? | Share the dated board for 14 days and measure visits privately under an approved measurement policy. | ML-H2. Target 50 weekly visitors and 20% seven-day return. Below 20 visitors, change the distribution channel. |
 | 3 | Will a founder pay for hands-on launch help? | During the same concierge pilot, offer a fixed-price pack to ten eligible founders and deliver it manually. | ML-H3. One human-confirmed payment within 30 days earns the first dollar. At zero paid, test the lower price once, then stop the paid path if it also fails. |
+| 4 | Does quicker phone browsing help a customer reach a listing? | Five moderated sessions on the sample edition at 360 px. Each visitor finds a named business type in a named area. Budget 3 active hours and $0. | ML-H4. Four of five reach a listing within 30 seconds. Below three, keep the current layout and drop ML-F12. Runs only after ML-H2 produces real visitors, so it does not outrank ranks 1–3. |
 
 ## PRD
 
@@ -95,6 +100,22 @@ Verification criteria (ML-V) define the target. The [MVP evidence table](#mvp) g
 | ML-P7 Founders cannot see what the launch achieved | **ML-F7 · Could** — private seven-day recap | **ML-V7 · recap-count.** The founder sees only their own launch's seven-day page views and link opens. Reconcile counts to private records. Public pages expose none of them. The pilot can deliver the recap by hand. |
 | Agent clients need the same approved records | **ML-F8 · Could** — read-only routes | **ML-V8 · route-parity.** CLI, MCP stdio and WebMCP return browser-equivalent IDs and ordering for the same edition. A closed intake route returns its typed refusal. |
 | ML-P8 A business's own social pages are hard to find | **ML-F9 · Should** — founder-supplied social links | **ML-V9 · social-links.** Store consent and an allow-listed HTTPS destination. Open with `rel="noopener noreferrer"` only on visitor action. Verify that viewing a listing sends no request for remote posts, images, counters, embeds or scripts. |
+| ML-P9 The list and the map disagree after the visitor pans | **ML-F10 · Should** — map-area browsing | **ML-V10 · map-area.** With the map-area control on, the list shows exactly the filtered listings whose markers are inside the visible map, and updates after each pan or zoom. Turning it off restores every filtered listing, including unlocated ones. The control is a pressed-state button with a visible icon and label. |
+| ML-P10 Nearby pins overlap and hide each other | **ML-F11 · Should** — co-located pin grouping | **ML-V11 · pin-group.** At any zoom, markers whose screen positions overlap form one group marker. Selecting it zooms to separate them, or lists them when they share a point. Every listing stays reachable by keyboard and from the list. Captions never overlap a neighbouring marker. |
+| ML-P11 A phone shows the map or the list, rarely both | **ML-F12 · Could** — map-first phone layout | **ML-V12 · phone-sheet.** At 360 px the map fills the viewport and the list sits in a sheet with collapsed, half and full positions. The sheet is keyboard- and screen-reader-operable, never traps focus, and the desktop layout is unchanged. |
+| ML-P12 A visitor loses the places they meant to visit | **ML-F13 · Could** — on-device shortlist | **ML-V13 · shortlist.** A visitor can save and remove listings. The shortlist stays on the device, works offline, survives a rebuild, drops withdrawn listings at the next edition and sends nothing to any server. |
+| ML-P13 Filters take several taps on a phone | **ML-F14 · Could** — typed-phrase filtering | **ML-V14 · phrase-filter.** A phrase such as "food in Tiong Bahru" sets category and area through the existing filter state when a word matches a published category or area exactly. It runs without model calls, shows each applied filter as removable, and leaves unmatched words as the name search. Agent routes accept the same phrase and return the same IDs. |
+| ML-P14 Visitors want to judge a neighbourhood's amenities | **ML-F15 · Won't (this increment)** — amenity layers | No criterion. Transit, school, healthcare and park layers need a licensed dataset in the Geo owner and a page-weight review. Revisit after ML-H4. |
+
+Fixed-form mapping for the v0.3.0 features. Each fix reuses the named owner first.
+
+| Feature | Hook | Break | Fix | Close | Min-time / max-value note |
+|---|---|---|---|---|---|
+| ML-F10 | The visitor pans to a familiar street | The list still shows the whole island | The list follows the visible map on request | Every list card is a marker in view | Built in the consumer from `isPointInMapViewport` (Geo). Remaining work is a positive browser check. |
+| ML-F11 | Two openings sit on one block | One pin hides the other | One group marker that expands | Both are reachable in one tap | Extend Geo with the grouping maths and Design System with the group marker. The consumer only passes rows. |
+| ML-F12 | The visitor opens the map on a phone | The list sits below the fold | A draggable list sheet over the map | Map and list visible together | Extend the Design System floating-panel family. No consumer-only sheet. |
+| ML-F13 | A visitor plans a weekend walk | Places are forgotten between visits | A device-only shortlist | Shortlisted places open offline | Consumer-only device preference beside the existing saved edition. No account or server. |
+| ML-F14 | The visitor types what they want | Three controls to set | Phrase to the existing filters | Filters appear as removable chips | Extend the Gateway resolver that already serves `#category`, and emit a Base filter tree. Zero model calls. |
 
 ### Success metrics
 
@@ -107,6 +128,8 @@ Verification criteria (ML-V) define the target. The [MVP evidence table](#mvp) g
 | Opening Pack | 0 verified payments or deliveries | One paid among ten offers by day 30. Time the first three packs against 90 operator minutes each and the 48-hour delivery target. |
 | Operating budget | Local edition, no model call | $0 platform spend, zero inference tokens and a verified hard-zero or deny-at-quota policy for each hosted effect |
 | Whole Must slice, local / delivered | dev-proven / spec-complete | dev-proven / dev-proven only with corresponding evidence |
+| Phone browse time to value (ML-F10–ML-F14) | Unmeasured | Four of five moderated visitors reach a named listing within 30 seconds at 360 px (ML-H4) |
+| Browse page weight | 36,045 initial gzip bytes for the sample edition on 4 December 2026 | Each v0.3.0 feature adds at most 8,000 initial gzip bytes. The 200,000-byte ceiling is unchanged. |
 
 A labelled sponsored slot in a fixed position and an optional hand-off to the small-business care agent are Could items after the pilot. Buying a pack does not determine board position. Public voting, leaderboards and awards are excluded.
 
@@ -122,6 +145,8 @@ A labelled sponsored slot in a fixed position and an optional hand-off to the sm
 | ML-Q6 | Approve the handling of private contact data, outreach and pilot measurement. | Product owner with legal review before the corresponding collection or contact |
 | ML-Q7 | Default to business name ascending. A deterministic daily shuffle is an open alternative. | Product owner before changing the published ordering rule |
 | ML-Q8 | Decide the social-host allow-list, consent wording and withdrawal procedure. | Product owner with legal review before enabling links |
+| ML-Q9 | May a group marker show how many businesses it holds? The draft says yes: it is a location aggregate, not popularity, so ML-A5 does not apply. The list keeps no public result count. | Product owner before ML-F11 ships |
+| ML-Q10 | Does an on-device shortlist need a notice? It stores listing slugs in the browser only. | Product owner under ML-Q6 before ML-F13 ships |
 
 ## TAD
 
@@ -146,6 +171,8 @@ The product builds a public snapshot from approved records. Each day turns over 
 | ML-N7 | Unknown cost, entitlement or headroom blocks the affected provider action. Exhaustion must refuse service at $0. |
 | ML-N8 | A social link is a text URL supplied by the founder. Opening the listing never fetches platform content. |
 | ML-N9 | Record consent for each business-supplied photo, text or link. On withdrawal, suppress the item in the next published snapshot. An offline device receives removal when it next updates. |
+| ML-N10 | Browse state (filters, map area, camera, shortlist) stays on the device. No browse feature sends an event, identifier or query to a server. |
+| ML-N11 | Each browse capability has one owner: viewport and grouping maths in Geo, markers, panels and sheets in the Design System, filter trees in Base, phrase routes in Gateway. The consumer passes product rows and keeps no copy or override of those behaviours. |
 
 **Migration from v0.1.0.** Continue reading committed records with legacy `votes` values. On implementation, omit the field from all public projections, remove vote controls, totals, rank labels and vote-based ordering, and update browser and agent expectations together. Test ties with unequal legacy votes, keep dated archive links and permanent slugs, and test an offline device advancing from the old edition. Existing featured flags or draft assessments cannot serve as Opening Pack receipts.
 
@@ -163,6 +190,20 @@ The product builds a public snapshot from approved records. Each day turns over 
 | ML-C6 · Opening Pack | `agentic-commerce-os` owns merchant offer setup, launch-pack and checkout contracts. The consumer assesses a draft and records matched receipts, delivery and refunds in its private ledger. [Offer assessment](scripts/offer.mjs) | Begin with manual payment confirmation against the agreed amount, currency and receipt. A manual PayNow transfer is a proposed Singapore option. Activate checkout only after ML-V6 has evidence. |
 | ML-C7 · Founder recap | Use `agentic-design-system` cards and the `agentic-graph` Agent Mission Dashboard as a reference for organizing observations. | A private operator-delivered recap can precede a founder dashboard. Private event collection and authorization remain open. ML-V7. |
 | ML-C8 · Agent routes | `agentic-gateway` binds `@today`, `#category` and `/launch`. CLI, MCP stdio and WebMCP use the same snapshot. [Routes](src/routes.mjs) | Keep read-only discovery. `/launch` currently returns `concierge-only`. Update parity checks with ML-N3. The optional SME care hand-off stays deferred. ML-V8. |
+
+**v0.3.0 browse reuse record.** Exports were inspected at the pins in `owners.json` on 4 December 2026. "Proposed" names a delta the owner has not accepted; it is not an existing capability.
+
+| Capability | Owner, export and pin | Current consumers | Decision and smallest delta | Check |
+|---|---|---|---|---|
+| Visible-map test (ML-F10) | `agentic-geo` `isPointInMapViewport` in `src/views.mjs` @ `3a53674` | `web/map.mjs`, `web/app.mjs` | **Reuse.** No delta. Add a positive browser check that pans and compares list IDs with markers in view. | `npm run check:browser` |
+| Grouping maths (ML-F11) | `agentic-geo` `src/core.mjs` @ `3a53674` exports bounds and distance only | none | **Extend owner.** Proposed pure export that groups screen points within a pixel radius, with owner tests. Then pin it. | Geo unit tests, then ML-V11 |
+| Group marker (ML-F11) | `agentic-design-system` `createMapMarker` in `site/map-panel.js` @ `054c6ee` takes one glyph | `web/map.mjs` | **Extend owner.** Proposed group variant with an accessible name and expanded state. The consumer adds no marker CSS. | DS tests, then ML-V11 at 360 and 1280 px |
+| Phone sheet (ML-F12) | `agentic-design-system` floating-panel family in `site/floating-panel.css` @ `054c6ee` | `web/app.mjs` via the map panel | **Extend owner.** Proposed sheet positions and keyboard contract in the panel family. | DS tests, then ML-V12 |
+| Shortlist store (ML-F13) | `agentic-database` @ `d4e439b` is a trusted-host SQLite store, not a browser store | none | **Retain local.** A device preference beside the service-worker edition. Use Database only if a signed-in, cross-device shortlist is approved, which is `Won't` for this increment. | ML-V13 offline test |
+| Phrase to filters (ML-F14) | `agentic-gateway` `createResolver` in `resolver.mjs` @ `5c96cb4`; `agentic-base` `selectRecords` filter tree in `src/query.mjs` @ `3fbde9c` | `src/routes.mjs`, `scripts/snapshot.mjs` | **Extend owner.** Proposed Gateway phrase entry that resolves exact category and area words to a Base filter tree. Browser, CLI, MCP and WebMCP call the same entry. | Gateway tests, then ML-V14 and ML-V8 parity |
+| Filter labels and map-area icon (polish) | `agentic-design-system` `createCalendarNavigator` `showLabel` option and `Map` icon @ `054c6ee` | `web/app.mjs`, `web/index.html` | **Reuse.** Done in the browse-polish lane: the calendar's own label is off and the consumer filter label is used, so all filter labels match. | `npm run check`, `npm run check:browser` |
+
+`agentic-commerce-os` and `agentic-graph` need no change for v0.3.0. Graph's Toolbar and Agent Mission Dashboard remain the interaction references for ML-C3 and ML-C7.
 
 `agentic-os` owns START, review, RELEASE and the deploy/rollback protocol. The application owns its static artifact, release targets and product data. No new shared module or always-loaded dependency is required for this document.
 
@@ -217,12 +258,29 @@ flowchart LR
   E -.-> S[Private request log]
 ```
 
+**ML-D5 · Browse journey · flowchart LR · v1, 2026-12-04.** A phone visitor narrows the directory by phrase or filters, then by map area, and reaches a listing or the shortlist.
+
+```mermaid
+flowchart LR
+  P[Typed phrase or filters] --> F[Shared filter state]
+  F --> M[Map with grouped pins]
+  M -->|map-area on| L[List of listings in view]
+  F -->|map-area off| L
+  M --> G[Group marker expands]
+  G --> D[Listing]
+  L --> D
+  D --> S[Device shortlist]
+```
+
+Flow types for ML-F10–ML-F14: the user journey is ML-D5. The data flow is device-local under ML-N10 and adds nothing to ML-D3. Topology is unchanged from ML-D4. Workflow and orchestration/harness flows are not applicable: no human hand-off or model call takes part.
+
 | Diagram | Node inventory | Implementation boundary | Criteria |
 |---|---|---|---|
 | ML-D1 | F founder, Q curator, P pack, B board, L listing, V directory | The hosted edition serves the board and directory. Real paid service and founder handoff await pilot evidence. | ML-V1, ML-V2, ML-V5, ML-V6 |
 | ML-D2 | F founder, O operator, C commerce record | The private ledger supports manual payment confirmation and delivery. Founder settlement and the first paid delivery await a real pilot transaction. | ML-V6, ML-V7 |
 | ML-D3 | E edge log, Q curator, R records, S snapshot, W web views, A agent routes, O offline edition | Local flows use committed records. The dotted edge is proposed. | ML-V1, ML-V2, ML-V5, ML-V8 |
 | ML-D4 | B browser, H static edition, D device cache, G map assets, E edge intake, S private log | Static path runs on loopback. Dotted connections require a separately admitted writer. | ML-N5, ML-N7 |
+| ML-D5 | P phrase or filters, F filter state, M map, L list, G group marker, D listing, S shortlist | F, M, L and D exist. G, S and phrase input are proposed. | ML-V10–ML-V14 |
 
 ### Failure, accessibility and operating budgets
 
@@ -232,6 +290,9 @@ flowchart LR
 | A submission is retried or two operators act on one pack | Reuse the request identity and apply a conditional state transition. Preserve the receipt, open fulfilment once and keep an audit entry for a refund. |
 | Map assets or coordinates are unavailable | Preserve the keyboard-accessible list and selection. Distinguish an unlocated business, a failed map load and an empty filtered result. |
 | A link fails validation or the founder withdraws consent | Hide the link, notify the operator and rebuild after correction or withdrawal. Exclude internal consent records from public and agent results. |
+| WebGL is unavailable for grouping or the phone sheet | The SVG fallback and the list keep every listing reachable. Group markers and the sheet are enhancements, never the only path. |
+| A shortlisted listing is withdrawn or the device storage is cleared | Drop the withdrawn slug at the next installed edition. An empty or unreadable shortlist shows the normal list, with no error to the visitor. |
+| A typed phrase matches nothing | Keep the whole phrase as the name search and say no category or area matched. Never guess. |
 | A build or cache update fails | Continue serving the preceding complete snapshot. Restore committed inputs for a rebuild. Replay a future private log only after verifying its deduplication and moderation history. |
 
 Use semantic control names, visible keyboard focus and a list equivalent for every map action. Escape submitted text, keep founder contacts and raw analytics private and enforce CSP before production. Local sample Dev uses report-only CSP. Hosted Dev and production enforce CSP. Any proposed anti-bot service must satisfy the same $0 and privacy rules.
@@ -248,6 +309,9 @@ Keep files below 600 lines, each served chunk below 500,000 bytes and initial tr
 | ML-A4 | Concierge launches and manual pack fulfilment precede public intake and checkout. | A founder conversation tests eligibility, pain and willingness to pay at low cost. Ten submissions from 30 invitations open the public-form decision. |
 | ML-A5 | Remove voting, public counters, ranking and awards. Keep a stable declared order and a private recap. | Popularity signals need traffic and abuse controls before they offer any value to this segment. This supersedes the v0.1.0 board and featured-slot hypothesis. Revisit ordering only after ML-H2 and ML-H3. |
 | ML-A6 | Allow founder-supplied social URLs as link-outs, with recorded consent and removal on request. | This meets the discovery need without downloading third-party content. Defer feeds, APIs and embeds. Revisit only after ML-H2 and the ML-Q6/ML-Q8 review. |
+| ML-A7 | Build pin grouping, the group marker and the phone sheet in Geo and the Design System, then consume them at exact pins. | Alternatives were a consumer-only grouping (rejected: a second owner of map maths and marker styling, against ML-N11) and the pinned map renderer's built-in source clustering (rejected for now: it replaces the shared accessible DOM markers and has no SVG fallback). Owner extensions reach other products. Revisit if the owner declines the export. |
+| ML-A8 | Keep the shortlist on the device. No account and no Database record. | It meets ML-P12 at $0 with no personal data. A cross-device shortlist needs sign-in, consent and the Database host, so it is `Won't` for this increment. Revisit after ML-H2 shows repeat visitors. |
+| ML-A9 | Resolve typed phrases by exact match against published categories and areas through the Gateway. No model call. | Deterministic, free and identical for browser and agent routes. Fuzzy or model-based parsing is deferred until ML-H4 shows unmatched phrases are common. |
 
 ## MVP
 
@@ -264,6 +328,10 @@ The minimum slice is ML-F1, ML-F2, ML-F5 and ML-F6. Development checks cover the
 | ML-V7 | A private seven-day recap isolates businesses and deduplicates observations in fixture tests. | Measurement consent and private founder delivery |
 | ML-V8 | CLI, MCP stdio and the WebMCP harness agree. The in-app browser queried the hosted production and demo boards. | Additional native hosts |
 | ML-V9 | Link tests cover approved hosts, consent and withdrawal. Hosted browsing issued zero external application requests. | Operator approval of production social hosts |
+| ML-V10 | The map-area control exists and its status line reports listings in view. Browser checks confirm it is absent without WebGL. The browse-polish lane added its icon. | A positive browser check that pans and compares list IDs with markers in view |
+| ML-V11–ML-V14 | Not started. Each is `spec-complete` only. | Owner exports per the v0.3.0 reuse record, then the named checks |
+
+The browse-polish lane also aligned the board-date and since-date labels with the other filter labels. `npm run check` passed 9 of 9 tests and the MCP round trip. `npm run check:browser` passed at 360 and 1280 px, offline and without WebGL. A list result count was tried and removed because ML-A5 and the existing browser check forbid public counts.
 
 **Five-minute demo.** Open the sample, filter by neighbourhood, locate a business on the map, open its permanent listing and review QR, then reload offline. The production board is reserved for approved founders. [Open the sample edition](https://demo.msme-launch.pages.dev/#map)
 
@@ -279,6 +347,9 @@ ML-H1 measures founder submissions (10 of 30 in 14 days). ML-H2 measures custome
 | 3 · Intake | Add public intake only after founder demand, privacy, replay and provider gates pass. | ML-V5. Unknown provider cost or quota blocks activation. | 2 build days after eligibility |
 | 4 · Pack checkout | Continue manual sales. Consider shared checkout after a receipt-backed sale. A sponsored slot is optional later. | ML-V6 and ML-H3. Stop after the one permitted lower-price retest fails. | 1 build day plus the 30-day observation |
 | 5 · Listing and follow-up | Add review and social links, check alternatives, deliver the private recap and retain read-only agent parity. | ML-V3, ML-V4, ML-V7, ML-V8 and ML-V9. Send shared capability gaps to the owner. | 3 build days after prerequisites |
+| 6 · Browse polish | In order: ML-F10 check (no new code), ML-F11 Geo and Design System exports, ML-F14 Gateway phrase entry, ML-F12 sheet, ML-F13 shortlist. Each owner change is its own lane and PR, followed by a consumer pin bump. | ML-V10–ML-V14 at 360 and 1280 px, offline and without WebGL. Stop ML-F12 if ML-H4 fails. Roll back by restoring the previous `owners.json` pin. | 0.5 day for ML-F10, 1 day per owner export, 0.5 day per consumer bump. $0. Each feature ≤8,000 initial gzip bytes. Waits on owner review, rechecked at each owner PR event. |
+
+Phase 6 is a hypothesis-led Should/Could set. It ranks below phases 1–4, which carry the founder and payer evidence, and proceeds only where it reuses a shared owner.
 
 ## GTM
 
@@ -317,10 +388,10 @@ All 16 domains have a disposition. Nine are covered, four deferred and three ina
 | C01 Customer pain | Covered | Founder and customer hypotheses in PRD. Validate with ML-H1. |
 | C02 Market size | Deferred | Use two sizing methods after ML-H1. |
 | C03 Offer and alternatives | Covered | GTM pack and price hypotheses. Test ML-H3. |
-| C04 Product experience | Covered | ML-F1–ML-F9, keyboard access and offline acceptance. |
-| C05 Architecture | Covered | ML-C1–ML-C8 and ML-D1–ML-D4. Revisit the shared map export at ML-Q1. |
+| C04 Product experience | Covered | ML-F1–ML-F14, keyboard access and offline acceptance. ML-H4 tests phone browsing. |
+| C05 Architecture | Covered | ML-C1–ML-C8, the v0.3.0 browse reuse record and ML-D1–ML-D5. Revisit the shared map export at ML-Q1. |
 | C06 Quality and security | Covered | Consent, failure, offline and provider rules. Close ML-Q6. |
-| C07 Decisions | Covered | ML-A1–ML-A6. |
+| C07 Decisions | Covered | ML-A1–ML-A9. |
 | C08 Demonstrable slice | Covered | Per-criterion local evidence and five-minute demo. |
 | C09 Distribution | Covered | Singapore pilot channels, activation and ML-H2. |
 | C10 Operations at scale | Deferred | Curator reassesses capacity at 20 submissions per week. |
@@ -360,3 +431,4 @@ The planning checker examined one product artifact with zero findings. All 15 pi
 |---|---|---|---|
 | `PRD-TAD-ADR-MSME-LAUNCH-001@0.1.0` | Establish a low-cost daily board and directory from shared owners. Admit a concierge product lane. | Product owner prepared the pilot. Local implementation produced a ranked sample board, list/map, offline edition and read-only routes. | 2026-12-02 |
 | `PRD-TAD-ADR-MSME-LAUNCH-001@0.2.0` | Replace the vote-ranked board and paid featured-slot hypothesis with a declared order and manual Opening Pack. Narrow the pilot to independent Singapore F&B. | Product owner tests consenting launches, one receipt-backed sale and delivery time. This revision adds review/social link-outs, private recap criteria, owner bindings and the evidence gaps above. | 2026-12-03 |
+| `PRD-TAD-ADR-MSME-LAUNCH-001@0.3.0` | Make phone list-and-map browsing faster without accounts, telemetry, model calls or public counts. Extend shared owners rather than adding consumer variants. | Product owner adds ML-F10–ML-F15, ML-V10–ML-V14, ML-H4, ML-A7–ML-A9 and the browse reuse record. The browse-polish lane aligned filter labels and marked the map-area control; ML-V11–ML-V14 remain spec-complete. | 2026-12-04 |
