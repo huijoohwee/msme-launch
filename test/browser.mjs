@@ -8,6 +8,7 @@ import {bindDirectory} from '../scripts/gateway.mjs';
 import {checkEditionUpdate, checkLegacyMigration} from './edition-update.mjs';
 import {checkMapArea,checkSavedWalks} from './map-area.mjs';
 import {checkRound4} from './round4.mjs';
+import {checkPhoneBar} from './phone-bar.mjs';
 const executable=process.env.CHROME_PATH;
 // ML-V14 phrase filters, ML-V11 pin groups and ML-V12 phone sheet, on the sample edition.
 async function checkWiring(browser,url,width) {
@@ -37,26 +38,27 @@ async function checkWiring(browser,url,width) {
 
   await page.getByRole('link',{name:'Browse the map'}).click();
   const sheet=page.locator('.feed');
-  const toggleSheet=page.getByRole('button',{name:/^List size: /});
+  const handle=page.getByRole('button',{name:'Resize list',exact:true});
+  const listToggle=page.getByRole('button',{name:'List',exact:true});
   // ML-V12: on a phone the map fills the viewport and the list is a bottom sheet with three positions.
   if (width===360) {
     await page.waitForFunction(()=>document.querySelector('.feed')?.dataset.agenticSheetPosition);
     assert.equal(await sheet.getAttribute('data-agentic-sheet-position'),'half');
     const box=await page.locator('#map-dock').boundingBox();
     assert.ok(box.width>=359 && box.height>=600,'The map fills the phone viewport');
-    await toggleSheet.click();
+    await handle.click();
     assert.equal(await sheet.getAttribute('data-agentic-sheet-position'),'full');
-    await toggleSheet.press('Enter');
+    await handle.press('Enter');
     assert.equal(await sheet.getAttribute('data-agentic-sheet-position'),'collapsed');
-    await toggleSheet.press('Enter');
+    await handle.press('Enter');
     assert.equal(await sheet.getAttribute('data-agentic-sheet-position'),'half');
     // The half sheet covers the lower map, so collapse it before the group pins are tapped.
-    await toggleSheet.press('Enter');
-    await toggleSheet.press('Enter');
+    await listToggle.click();
     assert.equal(await sheet.getAttribute('data-agentic-sheet-position'),'collapsed');
   } else {
     assert.equal(await sheet.getAttribute('data-agentic-sheet-position'),null);
-    assert.equal(await toggleSheet.isVisible(),false);
+    assert.equal(await handle.isVisible(),false);
+    assert.equal(await listToggle.isVisible(),false);
   }
   // ML-V11: overlapping pins form one group; its members stay reachable through it.
   const group=page.locator('.agentic-map-group').first();
@@ -132,6 +134,7 @@ try {
     await checkWiring(browser,url,width);
     await checkShortlist(browser,url,width);
     await checkRound4(browser,url,width,snapshot.day);
+    await checkPhoneBar(browser,url,width);
     const ctx=await browser.newContext({viewport:{width,height:850},hasTouch:width===360,colorScheme:'light'});
     await ctx.addInitScript(()=>Object.defineProperty(document,'modelContext',{configurable:true,value:{
       registerTool(tool){ window.directoryTestTool=tool; }
@@ -441,6 +444,7 @@ try {
   assert.ok(target && target.width >= 44 && target.height >= 44, 'SVG business pin touch target');
   await pin.press('Enter');
   assert.equal(await pin.getAttribute('aria-pressed'),'true');
+  assert.equal(await plain.getByRole('button',{name:'Filters',exact:true}).isVisible(),true);
   assert.equal(await plain.locator('#selection a').textContent(),'Second Stitch');
   assert.match(await plain.locator('#map-state').innerText(),/Offline directory · SVG fallback/);
   assert.equal(await plain.getByRole('button',{name:'Limit to map area'}).count(),0);
