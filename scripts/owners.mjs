@@ -10,11 +10,10 @@ export const pins = JSON.parse(readFileSync(join(root,'owners.json'),'utf8'));
 const assets = {
   'agentic-base': [
     'src/projectors.mjs','src/query.mjs','src/schema.mjs','src/errors.mjs',
-    'packages/views-react/src/controls/nativeSelect.ts','packages/views-react/src/controls/dropdownMenu.ts',
-    'packages/views-react/src/controls/icons.json','LICENSE',
+    'packages/views-react/dist/browser-data-view.js','packages/views-react/dist/browser-data-view.css','LICENSE',
   ],
   'agentic-design-system': [
-    'site/dashboard.mjs','site/toolbar-icons.js','site/icons.json','site/toolbar.css',
+    'site/native-select.js','site/dropdown-menu.js','site/dashboard.mjs','site/toolbar-icons.js','site/icons.json','site/toolbar.css',
     'site/map-panel.js','site/map-panel.css','site/annotation-targets.js','site/calendar.mjs','site/calendar.css','site/popover-surface.css',
     'site/collection-layout.css','site/floating-panel.css','site/vendor/shared-ui-profile.css',
     'site/vendor/typography.css','site/vendor/graph-profile.css','site/vendor/base-profile.css',

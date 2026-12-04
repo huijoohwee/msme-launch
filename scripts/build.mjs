@@ -17,10 +17,6 @@ export const policy="default-src 'self'; script-src 'self'; style-src 'self'; im
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 export async function buildEdition(sample=false) {
   prepareOwners();
-  const dropdown = ownerFile('agentic-base','packages/views-react/src/controls/nativeSelect.ts');
-  const designIcons = ownerFile('agentic-design-system','site/icons.json');
-  const baseIcons = join(dirname(dropdown),'icons.json');
-  if (!(await readFile(baseIcons)).equals(await readFile(designIcons))) throw Error('dropdown-design-icons-pin-mismatch');
   const snapshot=await snapshotFor(sample);
   const {walks}=JSON.parse(await readFile(join(root,'data',sample?'sample-walks.json':'walks.json'),'utf8'));
   const {decodePolyline6ToLngLatPairs}=await ownerImport('agentic-geo','src/routes.mjs');
@@ -52,7 +48,8 @@ export async function buildEdition(sample=false) {
       alias:{'map-engine':join(mapRoot,'src/index.ts'),'map-style':join(mapRoot,'dist/maplibre-gl.css'),
         'dashboard-owner':ownerFile('agentic-design-system','site/dashboard.mjs'),
         'calendar-owner':ownerFile('agentic-design-system','site/calendar.mjs'),
-        'dropdown-owner':dropdown,
+        'dropdown-owner':ownerFile('agentic-design-system','site/native-select.js'),
+        'base-browser-view':ownerFile('agentic-base','packages/views-react/dist/browser-data-view.js'),
         'design-icons':ownerFile('agentic-design-system','site/toolbar-icons.js'),
         'gateway-owner':ownerFile('agentic-gateway','resolver.mjs'),
         'map-panel-owner':ownerFile('agentic-design-system','site/map-panel.js'),
@@ -64,10 +61,6 @@ export async function buildEdition(sample=false) {
         ...Object.fromEntries(Object.entries({'shared-profile':'vendor/shared-ui-profile','shared-type':'vendor/typography','graph-profile':'vendor/graph-profile','base-profile':'vendor/base-profile','shared-collection':'collection-layout','shared-panel':'floating-panel','shared-calendar':'calendar'})
           .map(([key,file])=>[key,ownerFile('agentic-design-system','site/'+file+'.css')]))},
       plugins:[{name:'owner-inputs',setup(ctx){
-        // Base's byte-identical icon projection resolves to the registry already used by the toolbar.
-        ctx.onResolve({filter:/^\.\/icons\.json$/},args=>{
-          if (args.resolveDir===dirname(dropdown)) return {path:designIcons};
-        });
         const generated={'edition-data':{...snapshot,reviewCodes},'edition-walks':paths,'route-identity':identity,'singapore-directory':directory};
         ctx.onResolve({filter:/^(edition-data|edition-walks|singapore-directory|route-identity)$/},args=>({path:args.path,namespace:'generated'}));
         ctx.onLoad({filter:/.*/,namespace:'generated'},args=>({loader:'json',contents:JSON.stringify(generated[args.path])}));
@@ -80,6 +73,7 @@ export async function buildEdition(sample=false) {
       'map-expression':require.resolve('@maplibre/maplibre-gl-style-spec'),
       'map-shaders':join(mapRoot,'src/shaders/shaders.ts')
     }});
+    await writeFile(join(tmp,'planning-area-table.css'),await readFile(ownerFile('agentic-base','packages/views-react/dist/browser-data-view.css')));
     const names=(await readdir(tmp)).sort();
     const chunks=await Promise.all(names.map(async name=>[name,await readFile(join(tmp,name))]));
     const oversize=chunks.filter(([,b])=>b.length>=500000);
