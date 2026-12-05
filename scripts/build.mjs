@@ -13,7 +13,8 @@ import {snapshotFor} from './snapshot.mjs';
 import {routeIdentity} from './gateway.mjs';
 const require=createRequire(import.meta.url);
 const mapRoot=dirname(require.resolve('maplibre-gl/package.json'));
-export const policy="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
+// ML-N16: the one tile host of the opt-in online map (ML-F26), named with no wildcard.
+export const policy="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 export async function buildEdition(sample=false) {
   prepareOwners();

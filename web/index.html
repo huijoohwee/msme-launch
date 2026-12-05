@@ -44,8 +44,14 @@
     </section>
     <aside class="side">
       <div id="map-dock" hidden>
+        <div id="online-map" hidden>
+          <button id="online-map-toggle" type="button" class="agentic-toolbar-item" aria-pressed="false">Online map</button>
+          <p id="online-map-note">Loads map tiles from tiles.openfreemap.org after you tap, about 1 to 2 MB. That host sees your IP address and the area you view.</p>
+          <p id="online-map-state" role="status"></p>
+          <p id="online-credit" hidden><a href="https://openfreemap.org" rel="noopener noreferrer" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" rel="noopener noreferrer" target="_blank">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer" target="_blank">OpenStreetMap contributors</a></p>
+        </div>
         <p id="map-loading" role="status">Loading the neighbourhood map…</p>
-        <template id="map-credit">Land · Natural Earth (public domain). Planning areas · <a href="https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view" rel="noopener noreferrer" target="_blank">URA 2019</a> · <a href="https://data.gov.sg/open-data-licence" rel="noopener noreferrer" target="_blank">Singapore Open Data Licence</a> · Place links open <a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer" target="_blank">OpenStreetMap</a></template>
+        <template id="map-credit">Land · Natural Earth (public domain). Planning areas · <a href="https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view" rel="noopener noreferrer" target="_blank">URA 2019</a> · <a href="https://data.gov.sg/open-data-licence" rel="noopener noreferrer" target="_blank">Singapore Open Data Licence</a></template>
         <template id="walk-credit"> · Walking paths © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Fix the map</a></template>
       </div>
       <details id="planning-areas" hidden>

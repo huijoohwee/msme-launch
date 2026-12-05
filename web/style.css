@@ -122,3 +122,13 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
   .row-title, .text-button, #shortlist li a, .pack-link a, footer a, #listing > a, .profile-links a, #brief-form button { display:inline-flex; align-items:center; min-block-size:var(--agentic-control-height-touch); min-inline-size:var(--agentic-control-height-touch) }
   summary { padding-block:12px }
 }
+/* ML-F26: the online map control sits above the panel. Its notes are small print. */
+#online-map { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; padding:4px 8px; background:var(--kg-surface-bg) }
+#online-map > p { flex:1 1 12rem; margin:0; font-size:var(--kg-text-xs); color:var(--kg-text-secondary) }
+#online-map > p:empty, #online-map > [hidden] { display:none }
+@media (max-width:768px) {
+  /* On a phone the map fills the screen, so the control floats over its top edge and leaves the map's size and drag area alone. */
+  #workspace.map-workspace #online-map { position:absolute; z-index:3; inset:2.75rem 4rem auto 0; background:color-mix(in srgb,var(--kg-surface-bg) 92%,transparent); pointer-events:none }
+  #online-map button, #online-map a { pointer-events:auto }
+  #online-map button { margin-inline-start:auto }
+}
