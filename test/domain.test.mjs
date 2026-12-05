@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {ownerImport,prepareOwners} from '../scripts/owners.mjs';
-import {board,filterListings,nearbyAlternatives,publicListings,singaporeDay,validateRecords} from '../src/launches.mjs';
+import {board,filterListings,nearbyAlternatives,publicListings,singaporeDay,sortListings,validateRecords} from '../src/launches.mjs';
 const samples=JSON.parse(readFileSync(new URL('../data/sample.json',import.meta.url)));
 const day='2026-12-02';
 test('board-day ignores legacy votes and orders name, submission timestamp and slug',()=>{
@@ -41,10 +41,19 @@ test('public build separates the real and sample sources',()=>{
   validateRecords(real);
   assert.ok(real.every(r=>!samples.some(s=>r.id===s.id)));
 });
-test('filters intersect and listings without coordinates remain reachable',()=>{
+test('filters intersect, shortlist ids narrow results, and sort orders preserve board rules',()=>{
   const result=filterListings(samples,{area:'Queenstown',category:'Services'});
   assert.equal(result.length,2); assert.equal(result.filter(r=>r.coords===null).length,1);
   assert.equal(filterListings(result,{since:day}).length,1);
+  assert.deepEqual(filterListings(samples,{savedIds:new Set(['common-loaf','roving-repair'])}).map(r=>r.id),['common-loaf','roving-repair']);
+  assert.deepEqual(sortListings(samples,'name').map(r=>r.id),['common-loaf','little-mill','moss-and-mortar','paper-harbour','roving-repair','second-stitch']);
+  const openedRows=[
+    {id:'older',name:'Zeta',opened:'2026-11-10',day:'2026-12-02'},
+    {id:'newer',name:'Alpha',opened:'2026-11-28',day:'2026-12-01'},
+    {id:'middle',name:'Beta',opened:'2026-11-20',day:'2026-12-02'},
+  ];
+  assert.deepEqual(sortListings(openedRows,'opened').map(r=>r.id),['newer','middle','older']);
+  assert.deepEqual(sortListings(openedRows,'launch').map(r=>r.id),['middle','older','newer']);
 });
 test('validation rejects duplicate ids, unsupported features, invalid dates, counts and coordinates',()=>{
   const r=samples[0]; assert.throws(()=>validateRecords([r,r]),/duplicate/);
@@ -61,23 +70,40 @@ test('alternatives respect radius, category and the five closest distinct listin
   assert.deepEqual(nearbyAlternatives(rows,rows.at(-1),10,meters),[]);
 });
 
-test('selection links carry only a listing and an area, and reject everything else',async()=>{
+test('browse links encode public map and directory filters and reject device-local or invalid state',async()=>{
   prepareOwners();
   const {createRecordLinkCodec}=await ownerImport('agentic-base','src/record-links.mjs');
   const {createSelectionLinks}=await import('../web/selection-link.mjs');
   const links=createSelectionLinks(createRecordLinkCodec);
-  const rows=[{id:'common-loaf',area:'Tiong Bahru'},{id:'a-b',area:'Joo Chiat & East'}];
+  const rows=[
+    {id:'common-loaf',name:'Common Loaf',area:'Tiong Bahru',category:'Food & drink',summary:'Bakehouse',day:'2026-12-02'},
+    {id:'a-b',name:'East Shop',area:'Joo Chiat & East',category:'Retail',summary:'Shop',day:'2026-12-01'},
+  ];
   assert.equal(links.href({listing:'common-loaf',area:'Tiong Bahru'}),'#map?area=Tiong+Bahru&listing=common-loaf');
   assert.equal(links.href(),'#map');
-  for (const extra of ['category','phrase','camera','shortlist','since']) assert.throws(()=>links.href({listing:'a-b',[extra]:'x'}),/only a listing and an area/);
-  const open=hash=>links.resolve(hash,rows);
-  assert.deepEqual(open('#map'),{status:'none'});
+  assert.equal(links.href({view:'directory'}),'#directory');
+  const multiMap=links.href({listing:'common-loaf',area:'Tiong Bahru',category:'Food & drink',since:'2026-12-01',q:'loaf'});
+  assert.equal(multiMap,'#map?area=Tiong+Bahru&category=Food+%26+drink&since=2026-12-01&q=loaf&listing=common-loaf');
+  const multiDir=links.href({view:'directory',area:'Joo Chiat & East',category:'Retail',since:'2026-12-01',q:'east'});
+  assert.equal(multiDir,'#directory?area=Joo+Chiat+%26+East&category=Retail&since=2026-12-01&q=east');
+  for (const extra of ['phrase','camera','shortlist','online','sort','saved']) {
+    assert.throws(()=>links.href({listing:'a-b',[extra]:'x'}),/Unsupported browse link field/);
+  }
+  assert.throws(()=>links.href({view:'directory',listing:'common-loaf'}),/Invalid browse link view/);
+  const open=hash=>links.resolve(hash,rows,'2026-12-02');
+  assert.deepEqual(open('#map'),{status:'none',view:'map'});
+  assert.deepEqual(open('#directory'),{status:'none',view:'directory'});
   const ok=open(links.href({listing:'a-b',area:'Joo Chiat & East'}));
   assert.equal(ok.status,'ok'); assert.equal(ok.row.id,'a-b'); assert.equal(ok.area,'Joo Chiat & East');
-  assert.deepEqual(open('#map?area=Tiong+Bahru'),{status:'ok',row:null,area:'Tiong Bahru'});
+  const okDir=open(multiDir);
+  assert.equal(okDir.status,'ok'); assert.equal(okDir.view,'directory'); assert.equal(okDir.category,'Retail'); assert.equal(okDir.query,'east');
+  assert.equal(open('#map?area=Tiong+Bahru').area,'Tiong Bahru');
   assert.equal(open('#map?listing=gone').status,'withdrawn');
   assert.equal(open('#map?area=Nowhere&listing=common-loaf').status,'unknown-area');
-  for (const bad of ['#map?','#map?listing=%E0%A4%A','#map?x=1','#map?listing=a&listing=b','#map?category=Retail&listing=a-b','#map?listing=']) assert.equal(open(bad).status,'invalid',bad);
+  assert.equal(open('#directory?area=Nowhere').status,'unknown-area');
+  for (const bad of ['#map?','#map?listing=%E0%A4%A','#map?x=1','#map?listing=a&listing=b','#map?category=Unknown&listing=a-b','#map?category=Retail&listing=common-loaf','#map?since=2026-12-09','#directory?listing=common-loaf','#map?listing=']) {
+    assert.equal(open(bad).status,'invalid',bad);
+  }
   // A listing whose own area differs from the link's area opens on the listing's area.
   assert.equal(open('#map?area=Joo+Chiat+%26+East&listing=common-loaf').area,'Tiong Bahru');
 });

@@ -51,10 +51,19 @@ export function board(rows, day) {
     byName.compare(a.name, b.name) || a.submitted.localeCompare(b.submitted) || a.id.localeCompare(b.id, 'en'));
 }
 
-export function filterListings(rows, {category = '', area = '', since = '', query = ''} = {}) {
+export function sortListings(rows, order = 'launch') {
+  return [...rows].sort((a, b) => {
+    if (order === 'opened' && a.opened !== b.opened) return b.opened.localeCompare(a.opened);
+    if (order !== 'name' && a.day !== b.day) return b.day.localeCompare(a.day);
+    return byName.compare(a.name, b.name) || b.day.localeCompare(a.day) || a.id.localeCompare(b.id, 'en');
+  });
+}
+
+export function filterListings(rows, {category = '', area = '', since = '', query = '', savedIds = null} = {}) {
   const needle = query.trim().toLocaleLowerCase('en-SG');
   return rows.filter(r => (!category || category === r.category) && (!area || area === r.area) &&
-    (!since || r.day >= since) && [r.name, r.area, r.category, r.summary].some(s => s.toLocaleLowerCase('en-SG').includes(needle)));
+    (!since || r.day >= since) && (!savedIds || savedIds.has(r.id)) &&
+    [r.name, r.area, r.category, r.summary].some(s => s.toLocaleLowerCase('en-SG').includes(needle)));
 }
 
 export function nearbyAlternatives(rows, listing, radiusKm, distanceMeters) {
