@@ -25,6 +25,11 @@
   .workspace.map-workspace { grid-template-columns:minmax(19rem,.85fr) minmax(0,1.5fr) }
   .map-workspace #results { max-height:62vh; overflow:auto }
 }
+@media (min-width:769px) {
+  .workspace.map-workspace.map-full { grid-template-columns:minmax(0,1fr) }
+  .workspace.map-workspace.map-full > .feed { display:none }
+  .workspace.map-workspace.map-full .agentic-map-viewport { min-block-size:66vh }
+}
 @media (max-width:730px) {
   #pack { grid-template-columns:minmax(0,1fr) }
   .row { grid-template-columns:2rem minmax(0,1fr) }
