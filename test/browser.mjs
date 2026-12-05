@@ -10,6 +10,7 @@ import {checkMapArea,checkSavedWalks} from './map-area.mjs';
 import {checkRound4} from './round4.mjs';
 import {checkRound5} from './round5.mjs';
 import {checkRound6} from './round6.mjs';
+import {checkRound7} from './round7.mjs';
 import {checkPhoneBar} from './phone-bar.mjs';
 const executable=process.env.CHROME_PATH;
 // ML-V14 phrase filters, ML-V11 pin groups and ML-V12 phone sheet, on the sample edition.
@@ -62,15 +63,17 @@ async function checkWiring(browser,url,width) {
     assert.equal(await handle.isVisible(),false);
     assert.equal(await listToggle.isVisible(),false);
   }
-  // ML-V11: overlapping pins form one group; its members stay reachable through it.
+  // ML-V11: overlapping pins form one group; distinct coordinates zoom to separate and keep members reachable.
   const group=page.locator('.agentic-map-group').first();
   await group.waitFor({timeout:20000});
+  const memberIds=(await group.getAttribute('data-member-ids')).split(' ');
   const toggle=group.locator('.agentic-map-marker--group');
   assert.match(await toggle.getAttribute('aria-label'),/^\d+ businesses here$/);
   await toggle.click();
-  const member=group.locator('.agentic-map-group-list button').first();
-  const memberName=(await member.textContent()).trim();
-  await member.click();
+  const separated=page.locator('.agentic-map-marker[data-id="'+memberIds[0]+'"]:not([hidden])');
+  await separated.waitFor();
+  const memberName=(await separated.getAttribute('aria-label')).replace(/^Select /,'');
+  await separated.click();
   assert.ok((await page.getByRole('region',{name:'Selected business'}).textContent()).includes(memberName));
   await page.getByRole('link',{name:'Board',exact:true}).click();
   await page.waitForFunction(()=>!document.querySelector('.feed').dataset.agenticSheetPosition);
@@ -138,6 +141,7 @@ try {
     await checkRound4(browser,url,width,snapshot.day);
     await checkRound5(browser,url,width);
     await checkRound6(browser,url,width);
+    await checkRound7(browser,url,width);
     await checkPhoneBar(browser,url,width);
     const ctx=await browser.newContext({viewport:{width,height:850},hasTouch:width===360,colorScheme:'light'});
     await ctx.addInitScript(()=>Object.defineProperty(document,'modelContext',{configurable:true,value:{

@@ -36,13 +36,14 @@ button:where(:not(.agentic-form-control, .agentic-toolbar-item)) { font:inherit;
 .panel-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 18px 12px }
 .panel-heading h2, #listing h2 { margin:0; font:600 var(--kg-text-lg)/1.25 var(--agentic-font-sans); letter-spacing:-.02em }
 .panel-heading > svg, .count { color:var(--kg-text-tertiary) }
-.filters > #map-area-filter { align-self:end }
+.filters > #map-area-filter, .filters > #saved-filter { align-self:end }
 .count, .area-count, .position { font-family:var(--agentic-font-mono); font-variant-numeric:tabular-nums; font-size:var(--kg-text-xs) }
 .filters { display:flex; flex-wrap:wrap; gap:8px 12px; padding:0 18px 14px; border-bottom:var(--kg-surface-border) }
 .filters > label, .filter-field, .radius-field { display:grid; min-width:0; gap:4px; font-size:var(--kg-text-xs); font-weight:550; color:var(--kg-text-secondary) }
 .row { display:grid; grid-template-columns:2rem minmax(0,1fr) auto; align-items:start; gap:10px; padding:16px 18px; scroll-margin-block-start:var(--agentic-toolbar-dock-height) }
 .row + .row { border-top:var(--kg-surface-border) }
 .row[data-selected] { background:var(--kg-table-row-selected-bg) }
+.row[data-preview]:not([data-selected]) { background:var(--kg-table-row-hover-bg) }
 .position { padding-top:2px; color:var(--kg-text-tertiary) }
 .row-title { font-size:var(--kg-text-base); letter-spacing:-.015em; font-weight:650; text-decoration:none }
 .row-title:hover, .brand:hover { text-decoration:underline }
@@ -84,12 +85,13 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
 .phone-bar[hidden] { display:none }
 .phone-bar > button { flex:1 1 0; min-inline-size:var(--agentic-control-height-touch); min-block-size:var(--agentic-control-height-touch); padding-inline:6px; justify-content:center; white-space:normal; line-height:1.1; font-size:var(--kg-text-xs) }
 @media (max-width:768px) {
-  #workspace.map-workspace #map-dock { position:fixed; z-index:0; inset:var(--app-bar-height,3.5rem) 0 0; margin:0; border-radius:0 }
-  #workspace.map-workspace #map-dock .agentic-map-panel { display:grid; grid-template-rows:auto minmax(0,1fr) auto auto auto; block-size:100%; border-radius:0 }
+  #workspace.map-workspace > .side { display:none }
+  #workspace.map-workspace #map-dock { position:fixed; z-index:0; inset:var(--app-bar-height,3.5rem) 0 0; display:flex; flex-direction:column; margin:0; border-radius:0; background:var(--kg-surface-bg) }
+  #workspace.map-workspace #map-dock .agentic-map-panel { flex:1 1 0; min-block-size:0; display:grid; grid-template-rows:auto minmax(0,1fr) auto auto; border-radius:0 }
   #workspace.map-workspace #map-dock .agentic-map-viewport { block-size:auto; min-block-size:0 }
-  .feed[data-agentic-sheet-position] { overflow:auto; overscroll-behavior:contain; border-radius:var(--agentic-panel-radius) }
-  /* One header row (handle and bar) at every position; the rest of the list wraps below and hides when collapsed. */
-  .feed[data-agentic-sheet-position] { display:flex; flex-wrap:wrap; align-content:flex-start }
+  /* One sticky header row (handle and bar) below the app bar; the rest of the list wraps below and hides when collapsed. */
+  .feed[data-agentic-sheet-position] { --agentic-floating-panel-block-start-offset:calc(var(--app-bar-height,3.5rem) + var(--agentic-menu-edge-gap)); display:flex; flex-wrap:wrap; align-content:flex-start; overflow:auto; overscroll-behavior:contain; border-radius:var(--agentic-panel-radius) }
+  .feed[data-agentic-sheet-position] > .agentic-sheet-handle, .feed[data-agentic-sheet-position] > .phone-bar { position:sticky; top:0; z-index:2; background:var(--kg-surface-bg) }
   .feed[data-agentic-sheet-position] > :not(.agentic-sheet-handle):not(.phone-bar) { flex:0 0 100%; min-inline-size:0 }
   .feed[data-agentic-sheet-position] > .agentic-sheet-handle { flex:0 0 var(--agentic-control-height-touch); inline-size:var(--agentic-control-height-touch) }
   .feed[data-agentic-sheet-position="collapsed"] > :not(.agentic-sheet-handle):not(.phone-bar) { display:none }
@@ -100,6 +102,9 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
   #workspace.map-workspace:has(.feed[data-agentic-sheet-position="half"]) { --sheet-offset:45dvh }
   #workspace.map-workspace:has(.feed[data-agentic-sheet-position="full"]) { --sheet-offset:100dvh }
   #workspace.map-workspace #map-dock .agentic-map-selection { position:fixed; z-index:1; inset-inline:0; inset-block-end:var(--sheet-offset); max-block-size:40dvh; overflow:auto; margin:0; border-radius:0; background:var(--kg-surface-bg) }
+  #workspace.map-workspace:has(.feed[data-agentic-sheet-position="half"]) #map-dock .agentic-map-selection { max-block-size:18dvh }
+  #workspace.map-workspace #online-map { gap:2px 8px; padding:2px 8px }
+  #workspace.map-workspace #online-map > p { flex:1 1 11rem; font-size:.6875rem; line-height:1.25 }
 }
 
 @media (max-width:500px) {
@@ -123,12 +128,6 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
   summary { padding-block:12px }
 }
 /* ML-F26: the online map control sits above the panel. Its notes are small print. */
-#online-map { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; padding:4px 8px; background:var(--kg-surface-bg) }
+#online-map { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; padding:4px 8px; border-bottom:var(--kg-surface-border); background:var(--kg-surface-bg) }
 #online-map > p { flex:1 1 12rem; margin:0; font-size:var(--kg-text-xs); color:var(--kg-text-secondary) }
 #online-map > p:empty, #online-map > [hidden] { display:none }
-@media (max-width:768px) {
-  /* On a phone the map fills the screen, so the control floats over its top edge and leaves the map's size and drag area alone. */
-  #workspace.map-workspace #online-map { position:absolute; z-index:3; inset:2.75rem 4rem auto 0; background:color-mix(in srgb,var(--kg-surface-bg) 92%,transparent); pointer-events:none }
-  #online-map button, #online-map a { pointer-events:auto }
-  #online-map button { margin-inline-start:auto }
-}
