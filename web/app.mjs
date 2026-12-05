@@ -223,8 +223,8 @@ function pick(id, fromMap=false) {
       actions.append(saveButton(shortlist,row),button('Show in list','agentic-toolbar-item',()=>{
         if (!document.getElementById('card-'+row.id)) { mapView.focusPin(row.id); drawResults(); }
         document.getElementById('card-'+row.id)?.querySelector('.row-title')?.focus();
-      }),button('Close','agentic-toolbar-item',dismissSelection),mapLink(row,'agentic-toolbar-item'));
-      detail.append(info,actions,walkingActions(row));
+      }),button('Close','agentic-toolbar-item',dismissSelection));
+      detail.append(info,actions,...mapView.online?[]:[walkingActions(row)]);
     }
   }
   mapView?.update(visible,selected,!followMap);
@@ -301,6 +301,7 @@ async function refreshMap() {
     pick(selected);
     if (pendingCamera) { mapView.restoreCamera?.(pendingCamera); pendingCamera=null; }
     $('map-area-filter').hidden=!mapView.inView || Boolean(mapIssue);
+    syncOnline();
     drawResults();
   } catch {
     followMap=false; pendingCamera=null; drawResults();
@@ -308,6 +309,27 @@ async function refreshMap() {
     status.textContent='Map unavailable. Browse the same businesses in the list.';
   }
 }
+// The online map (ML-F26) is the visitor's choice for this visit only: nothing stored, nothing in a link. Offline or without WebGL it is not offered.
+const onlineToggle=$('online-map-toggle'), onlineState=$('online-map-state');
+let wasOffline=false;
+function syncOnline() {
+  const off=!navigator.onLine || !$('connection').hidden;
+  $('online-map').hidden=!mapView?.setOnline || Boolean(mapIssue);
+  onlineToggle.disabled=off && onlineToggle.getAttribute('aria-pressed')!=='true';
+  if (off!==wasOffline) { wasOffline=off; onlineState.textContent=off?'Unavailable while you are offline.':''; }
+}
+function showOnline(on) {
+  onlineToggle.setAttribute('aria-pressed',String(on));
+  $('online-credit').hidden=!on;
+  activeWalk=null;
+  delete mapPanel.selection.dataset.id; pick(selected); drawResults();
+}
+onlineToggle.addEventListener('click',()=>{
+  const on=onlineToggle.getAttribute('aria-pressed')!=='true';
+  onlineState.textContent='';
+  mapView.setOnline(on,()=>{ showOnline(false); onlineState.textContent='The online map could not load. Showing the offline map.'; });
+  showOnline(on);
+});
 let resultKey='';
 function drawResults() {
   const limited=Boolean(mapMode && followMap && mapView?.inView);
@@ -360,8 +382,6 @@ function areaIndex() {
 function outbound(label, url, cls) {
   return Object.assign(link(label,url,cls),{target:'_blank',rel:'noopener noreferrer'});
 }
-// The maps hand-off (ML-F26): one public point, nothing else, and no request until the visitor follows it.
-const mapLink=(row,cls)=>outbound('Open in OpenStreetMap',openStreetMapPointLink(row.coords),cls);
 // Opens the map on one listing through its selection link. The route code selects it and centres the camera.
 function showOnMap(row) { setFilters({area:row.area}); location.hash=links.href({listing:row.id,area:row.area}); }
 function listing(id) {
@@ -373,7 +393,10 @@ function listing(id) {
   const share=button('Share','text-button',async()=>{
     shareStatus.textContent=await shareLink(row.name,new URL('#listing/'+encodeURIComponent(row.id),location.href).href);
   });
-  panel.append(metadata(row),saveButton(shortlist,row),share,shareStatus,el('h2','Launch details'));
+  panel.append(metadata(row));
+  // ML-F26: the on-map action leads. The OpenStreetMap link (one public point, no request until followed) comes after it, as plain text.
+  if (row.coords) panel.append(button('Show on the map','text-button',()=>showOnMap(row)),' ',outbound('Open in OpenStreetMap',openStreetMapPointLink(row.coords),'text-button'));
+  panel.append(saveButton(shortlist,row),share,shareStatus,el('h2','Launch details'));
   const dates=el('p');
   dates.append('Opened ',time(row.opened),' · Launched ',time(row.day));
   panel.append(dates);
@@ -389,7 +412,6 @@ function listing(id) {
     for (const url of row.socialUrls) socials.append(outbound(new URL(url).hostname,url));
     panel.append(el('h2','Follow this business'),socials);
   }
-  if (row.coords) panel.append(button('Locate in the directory','text-button',()=>showOnMap(row)),mapLink(row,'text-button'));
   const radius=el('select');
   const radiusField=el('label','Alternative search radius','radius-field');
   radiusField.append(radius);
@@ -577,6 +599,7 @@ async function connection() {
   if (online) try { online=(await fetch('./health.json',{cache:'no-store'})).ok; } catch { online=false; }
   $('connection').hidden=online;
   if (!online) $('connection').textContent='Offline · Showing the saved '+edition.toLowerCase()+' for '+snapshot.day+'.';
+  syncOnline();
 }
 window.addEventListener('online',connection); window.addEventListener('offline',connection); void connection();
 

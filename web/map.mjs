@@ -1,6 +1,6 @@
 import {Map as CityMap, Marker, NavigationControl, setWorkerUrl} from 'map-engine';
 import {geographicBounds, groupScreenPoints} from 'geo-owner';
-import {tryOpenOfflineDirectory, isPointInMapViewport} from 'geo-views';
+import {geoView, openMapLibreView, tryOpenOfflineDirectory, isPointInMapViewport} from 'geo-views';
 import {renderSvgView} from 'svg-view';
 import {directoryStyle,applyDirectoryPalette,directorySvgLayers} from 'directory-style';
 import {createMapGroupMarker, createMapMarker, readMapPalette} from 'map-panel-owner';
@@ -16,21 +16,25 @@ const GROUP_RADIUS_PX = 32;
 const emptyRoutes={type:'FeatureCollection',features:[]};
 const pack = {...directory, route:emptyRoutes};
 
+// The opt-in online view (ML-F26) is Geo's 2d-modern. It skips the offline-only palette and walking-path layers.
+// shortcut: any map error returns to the offline map, even one failed tile. Upgrade if OpenFreeMap proves flaky (ML-Q21).
 export function openMap(container, onPick, onError, onViewport) {
   setWorkerUrl(new URL('./maplibre-gl-worker.js', import.meta.url).href);
   const palette=()=>({...readMapPalette(container),route:getComputedStyle(container).getPropertyValue('--kg-accent').trim()});
-  const map = tryOpenOfflineDirectory(options=>new CityMap(options), {
-    container,...home,maxZoom:16,minZoom:8,locale:{'Map.Title':'Singapore business locations'},
+  const common={
+    container,maxZoom:16,minZoom:8,locale:{'Map.Title':'Singapore business locations'},
     attributionControl:false,dragRotate:false,pitchWithRotate:false,canvasContextAttributes:{antialias:true},
-    style:directoryStyle(pack,palette()),
-  });
+  };
+  const create=options=>new CityMap(options);
+  const open=(online,camera)=>online
+    ? openMapLibreView('2d-modern',create,{...common,...camera,style:geoView('2d-modern').styleUrl})
+    : tryOpenOfflineDirectory(create,{...common,...camera,style:directoryStyle(pack,palette())});
+  let map = open(false,home), online = false;
   if (!map) return svgDirectory(container,onPick,palette);
+  container.dataset.view='offline-directory';
   const markers = new Map();
-  let located = [], selectedId = null, groups = [], groupOf = new Map();
-  map.addControl(new NavigationControl({showCompass:false}), 'top-right');
-  map.on('error', onError);
+  let located = [], selectedId = null, groups = [], groupOf = new Map(), loaded = false, activeWalk=null, onFail;
   // Pixel distances change only with zoom, so groups are rebuilt on zoom and not on every pan frame.
-  map.on('zoom', layoutGroups);
   let viewportFrame=0;
   function queueViewport() {
     if (!viewportFrame) viewportFrame=requestAnimationFrame(()=>{
@@ -38,16 +42,41 @@ export function openMap(container, onPick, onError, onViewport) {
       onViewport();
     });
   }
-  map.on('move',queueViewport);
-  map.on('resize',queueViewport);
-  let loaded = false, activeWalk=null;
+  function attach(next) {
+    map=next; loaded=false;
+    map.addControl(new NavigationControl({showCompass:false}), 'top-right');
+    map.on('error',event=>{
+      if (next!==map) return;
+      if (!online) return onError(event);
+      // The offline map still works, so a failed online view returns to it. Leaving waits a tick: this runs inside the map's own event.
+      setTimeout(()=>{ if (online) { setOnline(false); onFail(); } });
+    });
+    map.on('zoom', layoutGroups);
+    map.on('move',queueViewport);
+    map.on('resize',queueViewport);
+    if (!online) map.once('style.load',()=>{ loaded=true; updateTheme(); drawWalk(); });
+    for (const marker of markers.values()) marker.addTo(map);
+  }
   function updateTheme() {
     if (loaded) applyDirectoryPalette(map,pack,palette());
   }
   function drawWalk() {
     if (loaded) map.getSource('directory-route').setData(activeWalk ? {type:'LineString',coordinates:activeWalk.coordinates} : emptyRoutes).catch(onError);
   }
-  map.once('style.load',()=>{ loaded=true; updateTheme(); drawWalk(); });
+  // Same markers, groups, selection and camera on the other map. Nothing is kept for the next visit.
+  function setOnline(on,fail) {
+    if (on===online) return;
+    const camera={center:map.getCenter().toArray(),zoom:map.getZoom()};
+    map.remove();
+    online=on; if (on) onFail=fail; activeWalk=null;
+    try { attach(open(on,camera)); } catch (error) {
+      if (!on) throw error;
+      online=false; attach(open(false,camera)); setTimeout(fail);
+    }
+    container.dataset.view=online?'2d-modern':'offline-directory';
+    layoutGroups(); queueViewport();
+  }
+  attach(map);
   function setWalk(walk, fitRoute=true) {
     activeWalk=walk; drawWalk();
     if (walk && fitRoute) map.fitBounds(geographicBounds(walk.coordinates),{padding:36,maxZoom:16,duration:0});
@@ -125,7 +154,7 @@ export function openMap(container, onPick, onError, onViewport) {
     if (Array.isArray(camera?.center) && camera.center.length===2 && camera.center.every(Number.isFinite) &&
       Math.abs(camera.center[1])<=85.1 && Number.isFinite(camera.zoom) && Number.isFinite(camera.bearing) && Number.isFinite(camera.pitch)) map.jumpTo(camera);
   }
-  return {renderer:'maplibre',updateTheme,update,fit,focusPin,walks,setWalk,restoreCamera,
+  return {renderer:'maplibre',updateTheme,update,fit,focusPin,walks,setWalk,restoreCamera,setOnline,get online(){ return online; },
     inView:point=>isPointInMapViewport(map,point),
     camera:()=>({center:map.getCenter().toArray(),zoom:map.getZoom(),bearing:map.getBearing(),pitch:map.getPitch()})};
 }

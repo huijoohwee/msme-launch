@@ -9,6 +9,7 @@ import {checkEditionUpdate, checkLegacyMigration} from './edition-update.mjs';
 import {checkMapArea,checkSavedWalks} from './map-area.mjs';
 import {checkRound4} from './round4.mjs';
 import {checkRound5} from './round5.mjs';
+import {checkRound6} from './round6.mjs';
 import {checkPhoneBar} from './phone-bar.mjs';
 const executable=process.env.CHROME_PATH;
 // ML-V14 phrase filters, ML-V11 pin groups and ML-V12 phone sheet, on the sample edition.
@@ -136,6 +137,7 @@ try {
     await checkShortlist(browser,url,width);
     await checkRound4(browser,url,width,snapshot.day);
     await checkRound5(browser,url,width);
+    await checkRound6(browser,url,width);
     await checkPhoneBar(browser,url,width);
     const ctx=await browser.newContext({viewport:{width,height:850},hasTouch:width===360,colorScheme:'light'});
     await ctx.addInitScript(()=>Object.defineProperty(document,'modelContext',{configurable:true,value:{

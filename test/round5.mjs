@@ -36,16 +36,15 @@ export function scanTouchTargets(page,min=MIN) {
   },min);
 }
 
-// ML-V24: one text link with the business's public point on the selection panel and the listing page; none without coordinates.
+// ML-V24 (c): one text link with the business's public point on the listing page only; none without coordinates.
+// Round 6 moved it off the selection panel (ML-A19). The on-map action (ML-V24 a) is checked in test/round6.mjs.
 async function checkHandoff(browser,url,width) {
   const {ctx,page,errors,external}=await open(browser,url,width);
   await page.goto(url+'/#map?area=Tiong+Bahru&listing=common-loaf');
   await page.waitForFunction(()=>document.querySelector('.agentic-map-marker[data-id=common-loaf]')?.getAttribute('aria-pressed')==='true',undefined,{timeout:20000});
-  const panel=selected(page).getByRole('link',{name:'Open in OpenStreetMap',exact:true});
-  assert.equal(await panel.count(),1);
-  assert.equal(await panel.getAttribute('href'),commonLoaf);
-  assert.equal(await panel.getAttribute('target'),'_blank');
-  assert.equal(await panel.getAttribute('rel'),'noopener noreferrer');
+  assert.equal(await selected(page).getByRole('link',{name:'Open in OpenStreetMap',exact:true}).count(),0);
+  assert.equal(await page.getByRole('link',{name:'Open in OpenStreetMap'}).count(),0);
+  assert.equal(/Place links/.test(await page.locator('.agentic-map-attribution').innerText()),false);
   // The profile link stays the first link, so selecting on the map still moves focus to it.
   assert.equal(await selected(page).locator('a').first().textContent(),'Common Loaf');
   await page.goto(url+'/#listing/common-loaf');
@@ -54,6 +53,8 @@ async function checkHandoff(browser,url,width) {
   assert.equal(await own.count(),1);
   assert.equal(await own.getAttribute('href'),commonLoaf);
   assert.equal(await own.getAttribute('rel'),'noopener noreferrer');
+  // The on-map action comes first, then the text link.
+  assert.deepEqual(await page.locator('#listing').evaluate(node=>[...node.querySelectorAll('button,a')].map(item=>item.textContent).filter(text=>/map|OpenStreetMap/i.test(text)).slice(0,2)),['Show on the map','Open in OpenStreetMap']);
   // Every listing with a point gets a link of the same shape, and a listing without one gets none.
   for (const id of ['moss-and-mortar','second-stitch','little-mill','paper-harbour']) {
     await page.goto(url+'/#listing/'+id);
