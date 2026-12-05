@@ -2,6 +2,7 @@ import qrcode from 'qrcode-generator';
 import {build as bundle} from 'esbuild';
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
+import {existsSync} from 'node:fs';
 import {mkdir,readFile,rename,writeFile,mkdtemp,rm,readdir} from 'node:fs/promises';
 import {dirname,join,relative,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -61,10 +62,15 @@ export async function buildEdition(sample=false) {
         'svg-view':ownerFile('agentic-geo','src/svg-view.mjs'),
         'directory-style':ownerFile('agentic-geo','src/directory-view.mjs'),
         'geo-owner':ownerFile('agentic-geo','src/core.mjs'),
+        ...(existsSync(ownerFile('agentic-geo','src/boundaries.mjs'))?{'boundaries-owner':ownerFile('agentic-geo','src/boundaries.mjs')}:{}),
         ...Object.fromEntries(Object.entries({'shared-profile':'vendor/shared-ui-profile','shared-type':'vendor/typography','graph-profile':'vendor/graph-profile','base-profile':'vendor/base-profile','shared-collection':'collection-layout','shared-panel':'floating-panel','shared-calendar':'calendar'})
           .map(([key,file])=>[key,ownerFile('agentic-design-system','site/'+file+'.css')]))},
       plugins:[{name:'owner-inputs',setup(ctx){
         const generated={'edition-data':{...snapshot,reviewCodes},'edition-walks':paths,'route-identity':identity,'singapore-directory':directory};
+        if(!existsSync(ownerFile('agentic-geo','src/boundaries.mjs'))) {
+          ctx.onResolve({filter:/^boundaries-owner$/},()=>({path:'boundaries-owner',namespace:'generated-esm'}));
+          ctx.onLoad({filter:/.*/,namespace:'generated-esm'},()=>({loader:'js',contents:'export const createSgPlanningAreaIndex=null;'}));
+        }
         ctx.onResolve({filter:/^(edition-data|edition-walks|singapore-directory|route-identity)$/},args=>({path:args.path,namespace:'generated'}));
         ctx.onLoad({filter:/.*/,namespace:'generated'},args=>({loader:'json',contents:JSON.stringify(generated[args.path])}));
       }}]};

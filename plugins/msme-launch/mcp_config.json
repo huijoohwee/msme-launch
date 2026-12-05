@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "msme-launch_directory": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/../../scripts/mcp.mjs",
+        "--profile",
+        "all"
+      ],
+      "env": {
+        "MSME_MCP_PROFILE": "all"
+      }
+    }
+  }
+}

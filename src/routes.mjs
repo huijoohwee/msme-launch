@@ -1,23 +1,246 @@
-import {board,filterListings,validDay} from './launches.mjs';
+import {board, filterListings, nearbyAlternatives, sortListings, validDay} from './launches.mjs';
+import {phraseFilters} from './phrase.mjs';
+import {planningAreasResourcePayload, queryPlanningAreas} from './planning-areas.mjs';
 
-export const directoryTool={
-  name:'query_launch_directory',
-  description:'Read a saved launch board by date, browse a category, or check submission availability.',
-  inputSchema:{type:'object',additionalProperties:false,required:['route'],properties:{
-    route:{type:'string',enum:['@today','#category','/launch']},day:{type:'string',format:'date'},category:{type:'string',maxLength:100}
-  }}
+export const SERVER_VERSION = '0.2.0';
+export const READ_ONLY_ANNOTATIONS = Object.freeze({
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+});
+
+const SORTS = new Set(['launch', 'opened', 'name']);
+const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+export const directoryTool = {
+  name: 'query_launch_directory',
+  title: 'Query MSME Launch Directory',
+  description: 'Read a saved Singapore launch board by date (alphabetical order), filter or sort the business directory by area, category, launch date or exact phrase, or check submission availability.',
+  annotations: READ_ONLY_ANNOTATIONS,
+  inputSchema: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      route: {type: 'string', enum: ['@today', '#directory', '#category', '/launch']},
+      day: {type: 'string', format: 'date'},
+      area: {type: 'string', maxLength: 100},
+      category: {type: 'string', maxLength: 100},
+      since: {type: 'string', format: 'date'},
+      query: {type: 'string', maxLength: 200},
+      phrase: {type: 'string', maxLength: 200},
+      sort: {type: 'string', enum: ['launch', 'opened', 'name']},
+    },
+  },
 };
-export function bindRoutes(snapshot,createResolver,{revision,schemaDigest}) {
-  const routes=['@today','#category','/launch'];
-  const manifest={id:'msme-launch/directory',owner:'msme-launch',major:1,revision,schemaDigest,routes,
-    features:['read-snapshot'],losses:[],operation:'discover-launches',input:'category or date',output:'snapshot records or typed refusal',
-    fidelity:'snapshot',mode:'read-only',locality:'device'};
-  const handlers={
-    '@today':({day=snapshot.day}={})=>validDay(day)?board(snapshot.listings,day):{ok:false,reason:'invalid-date'},
-    '#category':({category='' }={})=>filterListings(snapshot.listings,{category}),
-    '/launch':()=>({ok:false,reason:'concierge-only'})
+
+export const listingTool = {
+  name: 'get_launch_listing',
+  title: 'Get MSME Launch Listing',
+  description: 'Read one approved Singapore MSME listing by permanent slug, including nearby same-category alternatives and validated walking paths.',
+  annotations: READ_ONLY_ANNOTATIONS,
+  inputSchema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['slug'],
+    properties: {
+      slug: {type: 'string', minLength: 1, maxLength: 96},
+      radiusKm: {type: 'number', exclusiveMinimum: 0, maximum: 50},
+    },
+  },
+};
+
+export const planningAreasTool = {
+  name: 'list_planning_areas',
+  title: 'List Singapore Planning Areas',
+  description: 'Query the bundled 55 indicative Singapore URA Master Plan 2019 planning areas by region, search text, area name, or [longitude, latitude] coordinates.',
+  annotations: READ_ONLY_ANNOTATIONS,
+  inputSchema: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      region: {type: 'string', maxLength: 100},
+      query: {type: 'string', maxLength: 100},
+      area: {type: 'string', maxLength: 100},
+      point: {type: 'array', items: {type: 'number'}, minItems: 2, maxItems: 2},
+      nearestLimit: {type: 'integer', minimum: 1, maximum: 10},
+    },
+  },
+};
+
+export function mcpTools(profile = 'all') {
+  if (profile === 'directory') return [directoryTool, listingTool];
+  if (profile === 'spatial') return [planningAreasTool];
+  if (profile === 'all') return [directoryTool, listingTool, planningAreasTool];
+  throw new RangeError(`Unsupported MCP tool profile: ${profile}`);
+}
+
+export function mcpResources() {
+  return [
+    {
+      uri: 'msme://edition/info',
+      name: 'MSME Launch Edition Metadata',
+      description: 'Active snapshot day, edition mode, published categories and neighbourhoods, and read-only governance invariants.',
+      mimeType: 'application/json',
+    },
+    {
+      uri: 'msme://planning-areas',
+      name: 'Singapore URA 2019 Planning Areas',
+      description: 'Bundled 55 indicative Singapore planning areas and regions with Singapore Open Data Licence attribution.',
+      mimeType: 'application/json',
+    },
+  ];
+}
+
+export function mcpPrompts() {
+  return [
+    {
+      name: 'discover_openings',
+      description: 'Guided read-only workflow for discovering independent Singapore MSME openings by date, neighbourhood, category, or walking proximity.',
+      arguments: [
+        {name: 'area', description: 'Optional neighbourhood or URA planning area (e.g. Tiong Bahru, Joo Chiat)', required: false},
+        {name: 'category', description: 'Optional business category (e.g. Food & drink, Retail, Services)', required: false},
+        {name: 'day', description: 'Optional YYYY-MM-DD launch board date', required: false},
+      ],
+    },
+  ];
+}
+
+function resolveSearchFilters(rows, {area = '', category = '', query = '', phrase = ''} = {}) {
+  const labels = {
+    categories: [...new Set(rows.map(r => r.category))].sort(),
+    areas: [...new Set(rows.map(r => r.area))].sort(),
   };
-  const bindings=Object.fromEntries(routes.map(route=>[route,{revision,schemaDigest,costUsd:0,offline:true,invoke:handlers[route]}]));
-  const resolver=createResolver([{manifest,bindings}]);
-  return {manifest,discover:()=>resolver.discover(), invoke:(route,input)=>resolver.invoke({...manifest,route,required:[],acceptedLosses:[]},input)};
+  const fromPhrase = phrase ? phraseFilters(phrase, labels) : {category: '', area: '', query: ''};
+  const fromQuery = !phrase && query ? phraseFilters(query, labels) : {category: '', area: '', query};
+  const remaining = [fromPhrase.query, phrase ? query.trim() : fromQuery.query].filter(Boolean).join(' ');
+  return {
+    category: category || fromPhrase.category || fromQuery.category,
+    area: area || fromPhrase.area || fromQuery.area,
+    query: remaining,
+  };
+}
+
+export function bindRoutes(snapshot, createResolver, {revision, schemaDigest}, helpers = {}) {
+  const {walks = [], distanceMeters = null, openStreetMapPointLink = null, planningAreas = null} = helpers;
+  const routes = ['@today', '#directory', '#category', '#listing', '#planning-areas', '/launch'];
+  const manifest = {
+    id: 'msme-launch/directory', owner: 'msme-launch', major: 1, revision, schemaDigest, routes,
+    features: ['read-snapshot', 'planning-areas', 'listing-alternatives'], losses: [],
+    operation: 'discover-launches', input: 'board date, directory filter, slug, or planning-area query',
+    output: 'snapshot records, planning areas, or typed refusal', fidelity: 'snapshot', mode: 'read-only', locality: 'device',
+  };
+  const byId = new Map(snapshot.listings.map(r => [r.id, r]));
+
+  const browseDirectory = (input = {}) => {
+    const {since = '', sort = 'launch'} = input;
+    if (!SORTS.has(sort)) return {ok: false, reason: 'invalid-sort'};
+    if (since && (!validDay(since) || since > snapshot.day)) return {ok: false, reason: 'invalid-date'};
+    const resolved = resolveSearchFilters(snapshot.listings, input);
+    return filterListings(sortListings(snapshot.listings, sort), {...resolved, since});
+  };
+
+  const handlers = {
+    '@today': (input = {}) => {
+      const {day = snapshot.day, sort, since = ''} = input;
+      if (!validDay(day)) return {ok: false, reason: 'invalid-date'};
+      if (sort !== undefined) return {ok: false, reason: 'board-order-fixed'};
+      if (since) return {ok: false, reason: 'board-date-fixed'};
+      const ordered = board(snapshot.listings, day);
+      const hasFilter = Boolean(input.area || input.category || input.query || input.phrase);
+      return hasFilter ? filterListings(ordered, resolveSearchFilters(snapshot.listings, input)) : ordered;
+    },
+    '#directory': browseDirectory,
+    '#category': browseDirectory,
+    '#listing': ({slug = '', radiusKm = 5} = {}) => {
+      if (typeof slug !== 'string' || !SLUG_RE.test(slug) || slug.length > 96) return {ok: false, reason: 'invalid-slug'};
+      if (typeof radiusKm !== 'number' || !Number.isFinite(radiusKm) || radiusKm <= 0 || radiusKm > 50) {
+        return {ok: false, reason: 'invalid-radius'};
+      }
+      const listing = byId.get(slug);
+      if (!listing) return {ok: false, reason: 'listing-not-found'};
+      const outboundWalks = walks.filter(w => w.fromId === listing.id);
+      const walkMetersByTarget = new Map(outboundWalks.map(w => [w.toId, w.meters]));
+      const alternatives = listing.coords && distanceMeters
+        ? nearbyAlternatives(snapshot.listings, listing, radiusKm, distanceMeters).map(({r, km}) => ({
+            listing: r,
+            distanceKm: Number(km.toFixed(3)),
+            walkMeters: walkMetersByTarget.get(r.id) ?? null,
+          }))
+        : [];
+      return {
+        ok: true,
+        listing,
+        radiusKm,
+        openStreetMapUrl: listing.coords && openStreetMapPointLink ? openStreetMapPointLink(listing.coords) : null,
+        alternatives,
+        walks: outboundWalks.map(w => ({toSlug: w.toId, toName: byId.get(w.toId)?.name ?? w.toId, meters: w.meters})),
+        walkAttribution: outboundWalks.length ? 'Walking paths © OpenStreetMap contributors, ODbL 1.0' : null,
+      };
+    },
+    '#planning-areas': (input = {}) => queryPlanningAreas(planningAreas ?? {}, input),
+    '/launch': () => ({ok: false, reason: 'concierge-only'}),
+  };
+
+  const bindings = Object.fromEntries(routes.map(route => [route, {revision, schemaDigest, costUsd: 0, offline: true, invoke: handlers[route]}]));
+  const resolver = createResolver([{manifest, bindings}]);
+  const invoke = (route, input) => resolver.invoke({...manifest, route, required: [], acceptedLosses: []}, input);
+
+  return {
+    manifest,
+    discover: () => resolver.discover(),
+    invoke,
+    async callTool(name, args = {}) {
+      if (!args || typeof args !== 'object' || Array.isArray(args)) return {ok: false, reason: 'invalid-arguments'};
+      if (name === directoryTool.name) {
+        const {route = args.day ? '@today' : '#directory', ...rest} = args;
+        return invoke(route, rest);
+      }
+      if (name === listingTool.name) return invoke('#listing', args);
+      if (name === planningAreasTool.name) return invoke('#planning-areas', args);
+      return {ok: false, reason: 'unknown-tool'};
+    },
+    readResource(uri) {
+      if (uri === 'msme://edition/info') {
+        return {
+          name: 'msme-launch',
+          version: SERVER_VERSION,
+          edition: snapshot.sample ? 'sample' : 'live',
+          day: snapshot.day,
+          timezone: 'Asia/Singapore',
+          categories: [...new Set(snapshot.listings.map(r => r.category))].sort(),
+          areas: [...new Set(snapshot.listings.map(r => r.area))].sort(),
+          routes: [...routes],
+          intake: 'concierge-only',
+          invariants: {boardOrder: 'name-asc, submitted-asc, slug-asc', publicCounts: false, offlineFirst: true},
+        };
+      }
+      if (uri === 'msme://planning-areas') return planningAreasResourcePayload(planningAreas ?? {});
+      return null;
+    },
+    getPrompt(name, args = {}) {
+      if (name !== 'discover_openings') return null;
+      const scope = [
+        args?.day ? `board date ${args.day}` : 'the current edition',
+        args?.category ? `category "${args.category}"` : null,
+        args?.area ? `neighbourhood "${args.area}"` : null,
+      ].filter(Boolean).join(', ');
+      return {
+        description: 'Discover approved Singapore MSME openings using read-only snapshot and planning-area tools.',
+        messages: [{
+          role: 'user',
+          content: {
+            type: 'text',
+            text: [
+              `Explore Singapore MSME openings for ${scope}:`,
+              '1. Read msme://edition/info or call list_planning_areas to check published labels and URA 2019 planning-area regions.',
+              '2. Call query_launch_directory (@today for alphabetical daily board launches, or #directory with area, category, since, phrase, and sort).',
+              '3. Call get_launch_listing on matching slugs to inspect founder notes, opening offers, review links, nearby alternatives, and saved walking paths.',
+              '4. Report only approved snapshot fields with zero popularity rankings or fabricated counts, and include Singapore Open Data Licence attribution when citing planning areas.',
+            ].join('\n'),
+          },
+        }],
+      };
+    },
+  };
 }
