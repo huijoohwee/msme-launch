@@ -30,6 +30,34 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - name: Enforce authored file, chunk, and pin budgets
+        run: |
+          node --input-type=module -e '
+            import {execFileSync} from "node:child_process";
+            import {existsSync, readdirSync, readFileSync, statSync} from "node:fs";
+            import {join, relative} from "node:path";
+            const tracked = execFileSync("git", ["ls-files", "-z"], {encoding: "utf8"}).split("\0").filter(Boolean);
+            const bad = [];
+            for (const rel of tracked) {
+              if (!existsSync(rel) || !statSync(rel).isFile()) continue;
+              const size = statSync(rel).size;
+              if (size >= 500_000) bad.push(`${rel}: ${size}B >= 500000B`);
+              if (rel === "package-lock.json") continue;
+              const text = readFileSync(rel, "utf8");
+              const lines = text.length === 0 ? 0 : text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
+              if (lines > 600) bad.push(`${rel}: ${lines}L > 600L`);
+            }
+            const walk = dir => existsSync(dir) ? readdirSync(dir, {withFileTypes: true}).flatMap(e => e.isDirectory() ? walk(join(dir, e.name)) : e.isFile() ? [join(dir, e.name)] : []) : [];
+            for (const f of walk("dist")) {
+              const size = statSync(f).size;
+              if (size >= 500_000) bad.push(`${relative(".", f)}: ${size}B >= 500000B`);
+            }
+            const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+            const owners = JSON.parse(readFileSync("owners.json", "utf8"));
+            const pkgAos = pkg.devDependencies?.["agentic-os"]?.match(/([0-9a-f]{40})$/u)?.[1];
+            if (!pkgAos || owners["agentic-os"] !== pkgAos) bad.push(`owners.json agentic-os (${owners["agentic-os"]}) !== package.json (${pkgAos})`);
+            if (bad.length) { console.error(bad.join("\n")); process.exit(1); }
+          '
 
   browser:
     name: Checks / Browser tests
