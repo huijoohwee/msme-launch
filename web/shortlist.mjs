@@ -1,5 +1,10 @@
 // Device-only shortlist (ML-F13, ML-A8). Listing ids live in this browser's localStorage and are never sent anywhere.
 const key = 'msme-launch.shortlist';
+let cardActionFactory = null;
+
+export function registerCardActions(factory) {
+  cardActionFactory = factory;
+}
 
 export function createShortlist(validIds, storage = globalThis.localStorage) {
   const listeners = new Set();
@@ -25,8 +30,8 @@ export function createShortlist(validIds, storage = globalThis.localStorage) {
   };
 }
 
-// A Save/Saved toggle. It names the business so every button is distinct, and shows no count.
-export function saveButton(store, row) {
+// Single Save/Saved toggle button for full listing and preview drawer surfaces.
+export function saveButtonElement(store, row) {
   const node = document.createElement('button');
   node.type = 'button';
   node.className = 'agentic-toolbar-item save-button';
@@ -41,6 +46,15 @@ export function saveButton(store, row) {
   // Cards are rebuilt on every render, so a button that left the page stops listening.
   const stop = store.subscribe(() => node.isConnected ? sync() : stop());
   return node;
+}
+
+// Browse-card and map-selection action set: Save plus any registered companion actions (Compare, Preview details).
+export function saveButton(store, row) {
+  const save = saveButtonElement(store, row);
+  if (!cardActionFactory) return save;
+  const group = document.createDocumentFragment();
+  group.append(save, ...cardActionFactory(row));
+  return group;
 }
 
 // The shortlist panel: a plain device-only notice (ML-Q10 default) and one link plus remove button per saved business.

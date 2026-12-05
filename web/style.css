@@ -124,10 +124,33 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
 .phone-bar > button[data-active]::after { content:"\2022"; margin-inline-start:4px }
 /* ML-F27: standalone controls reach the touch size on phones. Inline links inside a sentence keep their line height. */
 @media (pointer:coarse), (max-width:768px) {
-  .row-title, .text-button, #shortlist li a, .pack-link a, footer a, #listing > a, .profile-links a, #brief-form button { display:inline-flex; align-items:center; min-block-size:var(--agentic-control-height-touch); min-inline-size:var(--agentic-control-height-touch) }
+  .row-title, .comparison-link, .text-button, #shortlist li a, .pack-link a, footer a, #listing > a, .profile-links a, #brief-form button { display:inline-flex; align-items:center; min-block-size:var(--agentic-control-height-touch); min-inline-size:var(--agentic-control-height-touch) }
+  #board-brief-input, .search-field input, .comparison-pill, .save-button, .compare-button, .preview-button { min-block-size:var(--agentic-control-height-touch); min-inline-size:var(--agentic-control-height-touch) }
   summary { padding-block:12px }
 }
 /* ML-F26: the online map control sits above the panel. Its notes are small print. */
 #online-map { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; padding:4px 8px; border-bottom:var(--kg-surface-border); background:var(--kg-surface-bg) }
 #online-map > p { flex:1 1 12rem; margin:0; font-size:var(--kg-text-xs); color:var(--kg-text-secondary) }
 #online-map > p:empty, #online-map > [hidden] { display:none }
+#map { position:relative }
+.walk-callout { position:absolute; inset-block-end:8px; inset-inline-start:8px; z-index:2; pointer-events:none; padding:4px 10px; border:var(--kg-surface-border); border-radius:var(--agentic-control-radius); background:var(--kg-surface-bg); color:var(--kg-text-primary); font-size:var(--kg-text-xs); font-weight:600 }
+.row .save-button, .row .compare-button, .row .preview-button { margin:0 6px 6px 0 }
+.board-discovery { display:grid; gap:8px; min-width:0; max-width:100%; padding:14px 18px; background:var(--kg-surface-bg); border:var(--kg-surface-border); border-radius:var(--agentic-panel-radius) }
+.board-discovery > label { display:grid; gap:5px; min-width:0; font-size:var(--kg-text-xs); font-weight:600; color:var(--kg-text-secondary) }
+#board-brief-input { width:100%; max-width:100%; min-width:0; font:inherit; color:var(--kg-text-primary); background:var(--kg-app-bg); border:var(--agentic-control-border); border-radius:var(--agentic-control-radius); padding:.45em .65em }
+.board-discovery-prompts, .board-discovery-actions { display:flex; flex-wrap:wrap; gap:6px; min-width:0 }
+.board-discovery button { max-inline-size:100%; white-space:normal; text-align:left }
+#board-brief-preview { margin:0; font-size:var(--kg-text-xs); color:var(--kg-text-secondary) }
+.comparison-tray { position:sticky; bottom:0; z-index:10; display:grid; gap:10px; padding:12px 18px; background:var(--kg-surface-bg); border:var(--kg-surface-border); border-radius:var(--agentic-panel-radius); box-shadow:var(--agentic-toolbar-shadow) }
+.comparison-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; min-width:0 }
+.comparison-note, .comparison-status { margin:0; font-size:var(--kg-text-xs); color:var(--kg-text-secondary) }
+.comparison-items { display:flex; flex-wrap:wrap; gap:6px; min-width:0; flex:1 1 auto }
+.comparison-table-wrap { overflow-x:auto; max-width:100% }
+.comparison-table { width:100%; border-collapse:collapse; font-size:var(--kg-text-xs); text-align:left }
+.comparison-table caption { padding-bottom:6px; font-weight:600; text-align:left; color:var(--kg-text-secondary) }
+.comparison-table th, .comparison-table td { padding:8px 10px; border-top:var(--kg-surface-border); vertical-align:top; min-width:8rem }
+.comparison-table th[scope="row"] { min-width:6.5rem; color:var(--kg-text-secondary); font-weight:600 }
+@media (max-width:768px) {
+  .board-discovery, .comparison-tray { padding-inline:10px }
+  #workspace.map-workspace ~ .comparison-tray { position:fixed; inset:auto 0 0 0; max-block-size:calc(100dvh - var(--app-bar-height,6.5rem) - 8px); overflow:auto; border-radius:var(--agentic-panel-radius) var(--agentic-panel-radius) 0 0 }
+}
