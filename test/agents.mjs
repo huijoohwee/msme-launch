@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 import {prepareOwners} from '../scripts/owners.mjs';
@@ -7,6 +8,14 @@ import {board} from '../src/launches.mjs';
 
 prepareOwners();
 const snapshot=await snapshotFor(true);
+for (const requested of ['2026-07-28','2025-11-25','2024-11-05']) {
+  const init=spawnSync(process.execPath,['scripts/mcp.mjs','--sample'],{
+    encoding:'utf8',
+    input:JSON.stringify({jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:requested,capabilities:{},clientInfo:{name:'launch-check',version:'1.0'}}})+'\n',
+  });
+  assert.equal(init.status,0);
+  assert.equal(JSON.parse(init.stdout.trim()).result.protocolVersion,requested);
+}
 const client=new Client({name:'launch-check',version:'1.0'});
 try {
   await client.connect(new StdioClientTransport({command:process.execPath,args:['scripts/mcp.mjs','--sample']}));
