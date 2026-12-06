@@ -155,7 +155,7 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
 }
 /* ML-F27: standalone controls reach the touch size on phones and narrow viewports regardless of pointer type. */
 @media (pointer:coarse), (max-width:768px) {
-  .row-title, .comparison-link, .text-button, #shortlist li a, .pack-link a, footer a, #listing > a, .profile-links a, #brief-form button { display:inline-flex; align-items:center; min-block-size:var(--agentic-control-height-touch); min-inline-size:var(--agentic-control-height-touch) }
-  #board-brief-input, .search-field input, .radius-field button, .touch-action, .comparison-pill, .save-button, .compare-button, .preview-button, #selection button, .filters > button, .filter-chip { min-block-size:var(--agentic-control-height-touch); min-inline-size:var(--agentic-control-height-touch) }
+  #nav-board, #nav-directory, #browse-map, .row-title, .comparison-link, .text-button, #shortlist li a, .pack-link a, footer a, #listing > a, .profile-links a, #brief-form button { display:inline-flex; align-items:center; min-block-size:var(--agentic-control-height-touch); min-inline-size:var(--agentic-control-height-touch) }
+  #board-brief-input, .search-field input, .radius-field button, .touch-action, .comparison-pill, .save-button, .compare-button, .preview-button, #selection button, .filters button, #theme, #clear-filters, #online-map-toggle, .filter-chip { min-block-size:var(--agentic-control-height-touch); min-inline-size:var(--agentic-control-height-touch) }
   summary { padding-block:12px }
 }

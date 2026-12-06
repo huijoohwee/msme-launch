@@ -238,6 +238,7 @@ async function checkPointerFineMobile(browser, url) {
   await page.goto(url + '/#board');
   await page.locator('.row').first().waitFor();
   assert.equal(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), false);
+  assert.deepEqual(await checkMinSizes('.app-bar nav a'), []);
   assert.deepEqual(await checkMinSizes('#board-discovery input, #board-discovery button'), []);
 
   await page.goto(url + '/#directory');
