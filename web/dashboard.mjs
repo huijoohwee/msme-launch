@@ -92,7 +92,7 @@ function createDiscoveryBrief(rows) {
   for (const phrase of examplePhrases(rows)) {
     const chip = document.createElement('button');
     chip.type = 'button';
-    chip.className = 'agentic-toolbar-item';
+    chip.className = 'agentic-toolbar-item touch-action';
     chip.textContent = phrase;
     chip.addEventListener('click', () => { input.value = phrase; updatePreview(); input.focus(); });
     prompts.append(chip);
@@ -107,12 +107,12 @@ function createDiscoveryBrief(rows) {
   actions.className = 'board-discovery-actions';
   const mapBtn = document.createElement('button');
   mapBtn.type = 'submit';
-  mapBtn.className = 'agentic-toolbar-item';
+  mapBtn.className = 'agentic-toolbar-item touch-action';
   mapBtn.append(createDesignIcon('Map'), 'Explore on map');
   const dirBtn = document.createElement('button');
   dirBtn.type = 'button';
   dirBtn.id = 'board-brief-directory';
-  dirBtn.className = 'agentic-toolbar-item';
+  dirBtn.className = 'agentic-toolbar-item touch-action';
   dirBtn.append(createDesignIcon('List'), 'Browse directory');
   dirBtn.addEventListener('click', () => go('directory'));
   actions.append(mapBtn, dirBtn);

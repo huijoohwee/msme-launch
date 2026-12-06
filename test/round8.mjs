@@ -195,9 +195,63 @@ async function checkComparisonTray(browser, url, width) {
   await ctx.close();
 }
 
+// 4. Linux headless parity: 360px with hasTouch:false (pointer:fine + max-width:768px) guarantees 44x44 min sizes and wrapped toolbars.
+async function checkPointerFineMobile(browser, url) {
+  const ctx = await browser.newContext({viewport: {width: 360, height: 850}, hasTouch: false, colorScheme: 'light'});
+  const page = await ctx.newPage(), errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const checkMinSizes = selector => page.locator(selector).evaluateAll(nodes => nodes
+    .filter(n => !n.closest('[hidden],[inert]') && n.getBoundingClientRect().width > 0)
+    .map(n => {
+      const cs = getComputedStyle(n), box = n.getBoundingClientRect();
+      return {
+        label: (n.getAttribute('aria-label') || n.textContent || n.id).trim(),
+        minW: parseFloat(cs.minInlineSize) || 0,
+        minH: parseFloat(cs.minBlockSize) || 0,
+        left: Math.round(box.left),
+        right: Math.round(box.right),
+      };
+    })
+    .filter(x => x.minW < 44 || x.minH < 44 || x.left < 0 || x.right > 360));
+
+  await page.goto(url + '/#board');
+  await page.locator('.row').first().waitFor();
+  assert.equal(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), false);
+  assert.deepEqual(await checkMinSizes('#board-discovery input, #board-discovery button'), []);
+
+  await page.goto(url + '/#directory');
+  await page.locator('.row').first().waitFor();
+  await page.locator('#results').getByRole('button', {name: 'Add to comparison: Common Loaf', exact: true}).click();
+  await page.locator('#comparison-tray').getByRole('button', {name: 'Compare side by side', exact: true}).click();
+  assert.deepEqual(await scanTouchTargets(page), []);
+  assert.deepEqual(await checkMinSizes('#comparison-tray button, #comparison-tray a'), []);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
+  await page.locator('#comparison-tray').getByRole('button', {name: 'Compare side by side', exact: true}).click();
+  await page.locator('#card-common-loaf').getByRole('button', {name: 'Preview details: Common Loaf', exact: true}).click();
+  const radiusTrigger = page.locator('#detail-drawer').getByRole('button', {name: 'Nearby search radius', exact: true});
+  await radiusTrigger.click();
+  await page.getByRole('menu', {name: 'Nearby search radius', exact: true}).getByRole('menuitemradio', {name: '10 km', exact: true}).click();
+  assert.deepEqual(await scanTouchTargets(page), []);
+  assert.deepEqual(await checkMinSizes('#detail-drawer button, #detail-drawer a'), []);
+
+  await page.goto(url + '/#map');
+  await mapReady(page);
+  await page.getByRole('button', {name: 'List', exact: true}).click();
+  await page.getByRole('button', {name: 'Select Second Stitch', exact: true}).click();
+  await selected(page).getByRole('button', {name: 'Walk to Paper Harbour · 3.1 km · ~38 min', exact: true}).click();
+  const mapTouchIssues = (await scanTouchTargets(page)).filter(item => !item.includes('agentic-map-marker'));
+  assert.deepEqual(mapTouchIssues, []);
+  assert.deepEqual(await checkMinSizes('#selection button, #selection a'), []);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.deepEqual(errors, []);
+  await ctx.close();
+}
+
 export async function checkRound8(browser, url, width) {
   await checkDiscoveryBrief(browser, url, width);
   await checkDrawerAndWalkCallout(browser, url, width);
   await checkComparisonTray(browser, url, width);
+  if (width === 360) await checkPointerFineMobile(browser, url);
   console.log(width + 'px discovery brief, in-context preview drawer, walk callout and comparison tray: passed');
 }

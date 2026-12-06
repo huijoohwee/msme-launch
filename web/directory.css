@@ -41,7 +41,7 @@
 .detail-drawer-body h3, .detail-drawer-body p { margin:0; line-height:1.5 }
 .detail-drawer-body h3 { margin-top:8px; font:600 var(--kg-text-base)/1.3 var(--agentic-font-sans) }
 .detail-drawer-dates { font-size:var(--kg-text-xs); color:var(--kg-text-secondary) }
-.detail-drawer-body > .agentic-toolbar, .drawer-alt-item > .agentic-toolbar { flex-wrap:wrap }
+.drawer-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px }
 .drawer-alt-list { list-style:none; margin:0; padding:0; display:grid; gap:10px }
 .drawer-alt-item { display:grid; gap:6px; padding-top:8px; border-top:var(--kg-surface-border) }
 @media (max-width:768px) {

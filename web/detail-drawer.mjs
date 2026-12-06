@@ -52,7 +52,7 @@ export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profil
     const title = el('h2', row.name);
     title.id = 'drawer-title';
     title.tabIndex = -1;
-    const closeBtn = button('Close preview', 'agentic-toolbar-item', () => close(true));
+    const closeBtn = button('Close preview', 'agentic-toolbar-item touch-action', () => close(true));
     closeBtn.setAttribute('aria-label', 'Close listing preview');
     header.append(title, closeBtn);
 
@@ -62,19 +62,19 @@ export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profil
 
     const shareStatus = el('p', undefined, 'share-status');
     shareStatus.setAttribute('role', 'status');
-    const actions = el('div', undefined, 'agentic-toolbar');
-    const full = profileLink(row, 'agentic-toolbar-item');
+    const actions = el('div', undefined, 'drawer-actions');
+    const full = profileLink(row, 'agentic-toolbar-item touch-action');
     full.textContent = 'Full listing';
     full.setAttribute('aria-label', 'Full listing: ' + row.name);
     full.addEventListener('click', () => close(false));
-    const share = button('Share', 'agentic-toolbar-item', async () => {
+    const share = button('Share', 'agentic-toolbar-item touch-action', async () => {
       shareStatus.textContent = await shareLink(row.name, new URL('#listing/' + encodeURIComponent(row.id), location.href).href);
     });
     actions.append(full, saveButtonElement(shortlist, row), compareButton(comparison, row), share);
     const alreadySelectedOnMap = (location.hash === '#map' || location.hash.startsWith('#map?')) &&
       document.getElementById('selection')?.dataset.id === row.id && !document.getElementById('selection')?.hidden;
     if (row.coords && !alreadySelectedOnMap) {
-      const viewMap = button('View on map', 'agentic-toolbar-item', () => { close(false); showOnMap(row); });
+      const viewMap = button('View on map', 'agentic-toolbar-item touch-action', () => { close(false); showOnMap(row); });
       viewMap.setAttribute('aria-label', 'View on map: ' + row.name);
       actions.append(viewMap);
     }
@@ -101,12 +101,12 @@ export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profil
         const line = el('p', undefined, 'drawer-alt-line');
         const walk = el('span');
         line.append(el('strong', r.name), document.createTextNode(' · ' + km.toFixed(1) + ' km direct'), walk);
-        const itemActions = el('div', undefined, 'agentic-toolbar');
-        const previewAlt = button('Preview', 'agentic-toolbar-item', () => open(r, opener));
+        const itemActions = el('div', undefined, 'drawer-actions');
+        const previewAlt = button('Preview', 'agentic-toolbar-item touch-action', () => open(r, opener));
         previewAlt.setAttribute('aria-label', 'Preview ' + r.name);
         itemActions.append(previewAlt);
         if (r.coords) {
-          const locateAlt = button('View on map', 'agentic-toolbar-item', () => { close(false); showOnMap(r); });
+          const locateAlt = button('View on map', 'agentic-toolbar-item touch-action', () => { close(false); showOnMap(r); });
           locateAlt.setAttribute('aria-label', 'View on map: ' + r.name);
           itemActions.append(locateAlt);
         }

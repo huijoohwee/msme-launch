@@ -102,7 +102,8 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
   #workspace.map-workspace:has(.feed[data-agentic-sheet-position="half"]) { --sheet-offset:45dvh }
   #workspace.map-workspace:has(.feed[data-agentic-sheet-position="full"]) { --sheet-offset:100dvh }
   #workspace.map-workspace #map-dock .agentic-map-selection { position:fixed; z-index:1; inset-inline:0; inset-block-end:var(--sheet-offset); max-block-size:40dvh; overflow:auto; margin:0; border-radius:0; background:var(--kg-surface-bg) }
-  #workspace.map-workspace:has(.feed[data-agentic-sheet-position="half"]) #map-dock .agentic-map-selection { max-block-size:18dvh }
+  #workspace.map-workspace:has(.feed[data-agentic-sheet-position="half"]) #map-dock .agentic-map-selection { max-block-size:24dvh }
+  #selection > div:nth-child(2) { flex-wrap:wrap; padding-block:4px }
   #workspace.map-workspace #online-map { gap:2px 8px; padding:2px 8px }
   #workspace.map-workspace #online-map > p { flex:1 1 11rem; font-size:.6875rem; line-height:1.25 }
 }
@@ -122,12 +123,6 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
 #link-notice { margin:0; padding:0 18px 12px }
 .share-status:empty { display:none }
 .phone-bar > button[data-active]::after { content:"\2022"; margin-inline-start:4px }
-/* ML-F27: standalone controls reach the touch size on phones. Inline links inside a sentence keep their line height. */
-@media (pointer:coarse), (max-width:768px) {
-  .row-title, .comparison-link, .text-button, #shortlist li a, .pack-link a, footer a, #listing > a, .profile-links a, #brief-form button { display:inline-flex; align-items:center; min-block-size:var(--agentic-control-height-touch); min-inline-size:var(--agentic-control-height-touch) }
-  #board-brief-input, .search-field input, .comparison-pill, .save-button, .compare-button, .preview-button { min-block-size:var(--agentic-control-height-touch); min-inline-size:var(--agentic-control-height-touch) }
-  summary { padding-block:12px }
-}
 /* ML-F26: the online map control sits above the panel. Its notes are small print. */
 #online-map { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; padding:4px 8px; border-bottom:var(--kg-surface-border); background:var(--kg-surface-bg) }
 #online-map > p { flex:1 1 12rem; margin:0; font-size:var(--kg-text-xs); color:var(--kg-text-secondary) }
@@ -144,13 +139,21 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
 .comparison-tray { position:sticky; bottom:0; z-index:10; display:grid; gap:10px; padding:12px 18px; background:var(--kg-surface-bg); border:var(--kg-surface-border); border-radius:var(--agentic-panel-radius); box-shadow:var(--agentic-toolbar-shadow) }
 .comparison-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; min-width:0 }
 .comparison-note, .comparison-status { margin:0; font-size:var(--kg-text-xs); color:var(--kg-text-secondary) }
-.comparison-items { display:flex; flex-wrap:wrap; gap:6px; min-width:0; flex:1 1 auto }
-.comparison-table-wrap { overflow-x:auto; max-width:100% }
+.comparison-items, .comparison-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0 }
+.comparison-items { flex:1 1 auto }
+.comparison-table-wrap { overflow:auto; max-width:100%; max-block-size:42dvh }
 .comparison-table { width:100%; border-collapse:collapse; font-size:var(--kg-text-xs); text-align:left }
 .comparison-table caption { padding-bottom:6px; font-weight:600; text-align:left; color:var(--kg-text-secondary) }
 .comparison-table th, .comparison-table td { padding:8px 10px; border-top:var(--kg-surface-border); vertical-align:top; min-width:8rem }
 .comparison-table th[scope="row"] { min-width:6.5rem; color:var(--kg-text-secondary); font-weight:600 }
 @media (max-width:768px) {
   .board-discovery, .comparison-tray { padding-inline:10px }
-  #workspace.map-workspace ~ .comparison-tray { position:fixed; inset:auto 0 0 0; max-block-size:calc(100dvh - var(--app-bar-height,6.5rem) - 8px); overflow:auto; border-radius:var(--agentic-panel-radius) var(--agentic-panel-radius) 0 0 }
+  #workspace.map-workspace:has(.feed:not([data-agentic-sheet-position="full"])) ~ .comparison-tray { display:none }
+  #workspace.map-workspace:has(.feed[data-agentic-sheet-position="full"]) ~ .comparison-tray { position:fixed; inset:auto 0 0 0; max-block-size:50dvh; overflow:auto; border-radius:var(--agentic-panel-radius) var(--agentic-panel-radius) 0 0 }
+}
+/* ML-F27: standalone controls reach the touch size on phones and narrow viewports regardless of pointer type. */
+@media (pointer:coarse), (max-width:768px) {
+  .row-title, .comparison-link, .text-button, #shortlist li a, .pack-link a, footer a, #listing > a, .profile-links a, #brief-form button { display:inline-flex; align-items:center; min-block-size:var(--agentic-control-height-touch); min-inline-size:var(--agentic-control-height-touch) }
+  #board-brief-input, .search-field input, .radius-field button, .touch-action, .comparison-pill, .save-button, .compare-button, .preview-button, #selection button, .filters > button, .filter-chip { min-block-size:var(--agentic-control-height-touch); min-inline-size:var(--agentic-control-height-touch) }
+  summary { padding-block:12px }
 }

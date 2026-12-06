@@ -85,10 +85,10 @@ export function mountComparisonTray(host, {store, rows, profileLink, showOnMap})
   const status = el('p', '', 'comparison-status');
   status.setAttribute('role', 'status');
   const items = el('div', undefined, 'comparison-items');
-  const actions = el('div', undefined, 'agentic-toolbar');
-  const expandBtn = el('button', 'Compare side by side', 'agentic-toolbar-item');
+  const actions = el('div', undefined, 'comparison-actions');
+  const expandBtn = el('button', 'Compare side by side', 'agentic-toolbar-item touch-action');
   expandBtn.type = 'button';
-  const clearBtn = el('button', 'Clear comparison', 'agentic-toolbar-item');
+  const clearBtn = el('button', 'Clear comparison', 'agentic-toolbar-item touch-action');
   clearBtn.type = 'button';
   const tableWrap = el('div', undefined, 'comparison-table-wrap');
   expandBtn.addEventListener('click', () => { expanded = !expanded; draw(); });
@@ -119,7 +119,7 @@ export function mountComparisonTray(host, {store, rows, profileLink, showOnMap})
       ['Founder note', row => row.founderNote ?? '—'],
       ['Location', row => {
         if (!row.coords) return 'List only';
-        const btn = el('button', 'Locate', 'agentic-toolbar-item');
+        const btn = el('button', 'Locate', 'agentic-toolbar-item touch-action');
         btn.type = 'button';
         btn.setAttribute('aria-label', 'Locate ' + row.name);
         btn.addEventListener('click', () => showOnMap(row));
@@ -149,7 +149,7 @@ export function mountComparisonTray(host, {store, rows, profileLink, showOnMap})
     status.hidden = !status.textContent;
     expandBtn.setAttribute('aria-expanded', String(expanded));
     items.replaceChildren(...selectedRows.map(row => {
-      const pill = el('button', row.name, 'agentic-toolbar-item comparison-pill');
+      const pill = el('button', row.name, 'agentic-toolbar-item comparison-pill touch-action');
       pill.type = 'button';
       pill.setAttribute('aria-label', 'Remove from comparison: ' + row.name);
       const mark = el('span', ' ×');

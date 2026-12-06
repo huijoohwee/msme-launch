@@ -33,7 +33,7 @@ export function walkingActions({row, rows, mapView, getActiveWalk, onToggleWalk}
   if (!routes.length) return el('small', 'No saved walking path from this business.');
   const note = el('p', undefined, 'agentic-map-status');
   note.setAttribute('role', 'status');
-  const fit = button('Fit walk', 'agentic-toolbar-item', () => mapView.setWalk(getActiveWalk()));
+  const fit = button('Fit walk', 'agentic-toolbar-item touch-action', () => mapView.setWalk(getActiveWalk()));
   function showWalkDetails() {
     const activeWalk = getActiveWalk();
     note.hidden = !activeWalk;
@@ -48,7 +48,7 @@ export function walkingActions({row, rows, mapView, getActiveWalk, onToggleWalk}
   for (const walk of routes) {
     const name = rows.find(r => r.id === walk.toId).name;
     const label = 'Walk to ' + name + ' · ' + formatDistance(walk.meters) + ' · ~' + estimateWalkMinutes(walk.meters) + ' min';
-    const toggle = button(label, 'agentic-toolbar-item', () => {
+    const toggle = button(label, 'agentic-toolbar-item touch-action', () => {
       const next = onToggleWalk(walk);
       for (const other of group.querySelectorAll('[aria-pressed]')) other.setAttribute('aria-pressed', String(other === toggle && Boolean(next)));
       showWalkDetails();
