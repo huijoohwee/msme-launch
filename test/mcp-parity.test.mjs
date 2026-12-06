@@ -6,9 +6,9 @@ import {join} from 'node:path';
 import {prepareOwners, root} from '../scripts/owners.mjs';
 import {snapshotFor} from '../scripts/snapshot.mjs';
 import {bindDirectory} from '../scripts/gateway.mjs';
+import {createMcpRuntime, parseMcpArgs} from '../scripts/mcp.mjs';
 import {MODERN_PROTOCOL_VERSION, createMsmeMcpDispatcher} from '../src/mcp-protocol.mjs';
 import {READ_ONLY_ANNOTATIONS, SERVER_VERSION, mcpTools} from '../src/routes.mjs';
-import {queryPlanningAreas} from '../src/planning-areas.mjs';
 import {board, filterListings, sortListings} from '../src/launches.mjs';
 import {phraseFilters} from '../src/phrase.mjs';
 
@@ -116,17 +116,12 @@ test('list_planning_areas, resources, prompts, and CLI query preserve URA attrib
   assert.equal(badCoords.native.ok, false);
   assert.equal(badCoords.native.reason, 'invalid-coordinates');
 
-  const indexedPoint = queryPlanningAreas({
-    boundaryIndex: {
-      groups: ['Central Region'],
-      metadata: allAreas.native.metadata,
-      lookupPoint: () => ({id: 'sg-planning-area:bukit-merah', name: 'Bukit Merah', group: 'Central Region', centroid: [103.823, 1.275], bounds: [[103.799, 1.254], [103.852, 1.294]]}),
-      nearest: () => [{id: 'sg-planning-area:bukit-merah', name: 'Bukit Merah', group: 'Central Region', centroid: [103.823, 1.275], bounds: [[103.799, 1.254], [103.852, 1.294]], distanceMeters: 1365.91, contains: true}],
-    },
-  }, {point: [103.832, 1.284], nearestLimit: 1});
-  assert.equal(indexedPoint.ok, true);
-  assert.equal(indexedPoint.containingArea.name, 'Bukit Merah');
-  assert.equal(indexedPoint.nearestAreas[0].contains, true);
+  const livePoint = await api.callTool('list_planning_areas', {point: [103.832, 1.284], nearestLimit: 5});
+  assert.equal(livePoint.native.ok, true);
+  assert.equal(livePoint.native.containingArea.id, 'sg-planning-area:bukit-merah');
+  assert.equal(livePoint.native.containingArea.name, 'Bukit Merah');
+  assert.equal(livePoint.native.containingArea.region, 'Central Region');
+  assert.ok(livePoint.native.nearestAreas.some(a => a.id === 'sg-planning-area:bukit-merah' && a.contains === true));
 
   const editionRes = await dispatcher.handleMessage({
     jsonrpc: '2.0',
@@ -182,6 +177,8 @@ test('portable skill and plugin/registry manifests satisfy line, byte, and schem
   const serverManifest = JSON.parse(readFileSync(join(root, 'server.json'), 'utf8'));
   assert.equal(serverManifest.version, SERVER_VERSION);
   assert.equal(serverManifest.packages[0].transport.type, 'stdio');
+  const editionVar = serverManifest.packages[0].environmentVariables.find(v => v.name === 'MSME_EDITION');
+  assert.deepEqual(editionVar?.choices, ['live', 'sample']);
   assert.equal(serverManifest.remotes[0].type, 'streamable-http');
   assert.match(serverManifest.remotes[0].url, /\/mcp$/);
 
@@ -197,4 +194,45 @@ test('portable skill and plugin/registry manifests satisfy line, byte, and schem
     const parsed = JSON.parse(readFileSync(full, 'utf8'));
     assert.equal(typeof parsed, 'object');
   }
+});
+
+test('default live runtime stamps emptyLiveEdition hint and lazily switches to sample edition per call', async () => {
+  assert.deepEqual(JSON.parse(readFileSync(join(root, 'data/launches.json'), 'utf8')), []);
+  assert.equal(parseMcpArgs([], {}).edition, 'live');
+  assert.equal(parseMcpArgs([], {MSME_EDITION: 'sample'}).edition, 'sample');
+  assert.equal(parseMcpArgs(['--live'], {MSME_EDITION: 'sample'}).edition, 'live');
+  assert.equal(parseMcpArgs(['--edition=sample'], {}).edition, 'sample');
+  assert.throws(() => parseMcpArgs([], {MSME_EDITION: 'staging'}), /Unsupported MSME edition/);
+
+  const liveRuntime = await createMcpRuntime();
+  assert.equal(liveRuntime.snapshot.sample, false);
+
+  const defaultLive = await liveRuntime.api.callTool('query_launch_directory', {});
+  assert.equal(defaultLive.edition, 'live');
+  assert.equal(defaultLive.emptyLiveEdition, true);
+  assert.match(defaultLive.hint, /edition: "sample"/);
+  assert.match(defaultLive.hint, /MSME_EDITION=sample/);
+  assert.deepEqual(defaultLive.native, []);
+
+  const lazySampleDir = await liveRuntime.api.callTool('query_launch_directory', {
+    edition: 'sample',
+    phrase: 'food & drink in tiong bahru',
+  });
+  assert.equal(lazySampleDir.edition, 'sample');
+  assert.equal(lazySampleDir.fictionalSample, true);
+  assert.deepEqual(lazySampleDir.native.map(r => r.id), ['common-loaf']);
+
+  const lazySampleListing = await liveRuntime.api.callTool('get_launch_listing', {
+    edition: 'sample',
+    slug: 'common-loaf',
+    radiusKm: 20,
+  });
+  assert.equal(lazySampleListing.edition, 'sample');
+  assert.equal(lazySampleListing.fictionalSample, true);
+  assert.equal(lazySampleListing.native.listing.id, 'common-loaf');
+  assert.equal(lazySampleListing.native.walks[0].toSlug, 'paper-harbour');
+
+  const badEdition = await liveRuntime.api.callTool('query_launch_directory', {edition: 'invalid'});
+  assert.equal(badEdition.ok, false);
+  assert.equal(badEdition.reason, 'invalid-edition');
 });

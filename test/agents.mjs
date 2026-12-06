@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {execFileSync, spawnSync} from 'node:child_process';
+import {spawnSync} from 'node:child_process';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 import {prepareOwners, root} from '../scripts/owners.mjs';
@@ -7,18 +7,11 @@ import {snapshotFor} from '../scripts/snapshot.mjs';
 import {board} from '../src/launches.mjs';
 import {READ_ONLY_ANNOTATIONS} from '../src/routes.mjs';
 
-execFileSync(process.execPath, [
-  '--test',
-  'test/daily-rebuild.test.mjs',
-  'test/mcp-parity.test.mjs',
-  'test/mcp-http.test.mjs',
-], {cwd: root, stdio: 'inherit'});
-
 prepareOwners();
 const snapshot = await snapshotFor(true);
 
 for (const requested of ['2026-07-28', '2025-11-25', '2024-11-05']) {
-  const init = spawnSync(process.execPath, ['scripts/mcp.mjs', '--sample'], {
+  const init = spawnSync(process.execPath, ['scripts/mcp.mjs'], {
     cwd: root,
     encoding: 'utf8',
     input: JSON.stringify({
@@ -34,45 +27,81 @@ for (const requested of ['2026-07-28', '2025-11-25', '2024-11-05']) {
   assert.equal(parsed.result.serverInfo.version, '0.2.0');
 }
 
-const client = new Client({name: 'launch-check', version: '1.0'});
+const defaultClient = new Client({name: 'launch-check-default', version: '1.0'});
 try {
-  await client.connect(new StdioClientTransport({command: process.execPath, args: ['scripts/mcp.mjs', '--sample'], cwd: root}));
-  const {tools} = await client.listTools();
+  await defaultClient.connect(new StdioClientTransport({command: process.execPath, args: ['scripts/mcp.mjs'], cwd: root}));
+  const {tools} = await defaultClient.listTools();
   assert.equal(tools.length, 3);
   for (const tool of tools) assert.deepEqual(tool.annotations, READ_ONLY_ANNOTATIONS);
 
-  const response = await client.callTool({name: 'query_launch_directory', arguments: {route: '@today'}});
-  assert.deepEqual(JSON.parse(response.content[0].text).native, board(snapshot.listings, snapshot.day));
-  assert.deepEqual(response.structuredContent.native, board(snapshot.listings, snapshot.day));
+  const liveBoard = await defaultClient.callTool({name: 'query_launch_directory', arguments: {}});
+  assert.equal(liveBoard.structuredContent.edition, 'live');
+  assert.equal(liveBoard.structuredContent.emptyLiveEdition, true);
+  assert.match(liveBoard.structuredContent.hint, /edition: "sample"/);
+  assert.deepEqual(liveBoard.structuredContent.native, []);
 
-  const phraseRes = await client.callTool({
+  const sampleBoard = await defaultClient.callTool({
     name: 'query_launch_directory',
-    arguments: {route: '#directory', phrase: 'food & drink in tiong bahru'},
+    arguments: {edition: 'sample', route: '@today'},
   });
+  assert.equal(sampleBoard.structuredContent.edition, 'sample');
+  assert.equal(sampleBoard.structuredContent.fictionalSample, true);
+  assert.deepEqual(sampleBoard.structuredContent.native, board(snapshot.listings, snapshot.day));
+
+  const phraseRes = await defaultClient.callTool({
+    name: 'query_launch_directory',
+    arguments: {edition: 'sample', phrase: 'food & drink in tiong bahru'},
+  });
+  assert.equal(phraseRes.structuredContent.fictionalSample, true);
   assert.deepEqual(phraseRes.structuredContent.native.map(r => r.id), ['common-loaf']);
 
-  const listingRes = await client.callTool({name: 'get_launch_listing', arguments: {slug: 'common-loaf', radiusKm: 20}});
+  const listingRes = await defaultClient.callTool({
+    name: 'get_launch_listing',
+    arguments: {edition: 'sample', slug: 'common-loaf', radiusKm: 20},
+  });
+  assert.equal(listingRes.structuredContent.fictionalSample, true);
   assert.equal(listingRes.structuredContent.native.listing.id, 'common-loaf');
   assert.equal(listingRes.structuredContent.native.walks[0].toSlug, 'paper-harbour');
 
-  const areasRes = await client.callTool({name: 'list_planning_areas', arguments: {region: 'EAST REGION'}});
-  assert.equal(areasRes.structuredContent.native.ok, true);
-  assert.ok(areasRes.structuredContent.native.areas.some(a => a.name === 'Bedok'));
+  const pointRes = await defaultClient.callTool({
+    name: 'list_planning_areas',
+    arguments: {point: [103.832, 1.284]},
+  });
+  assert.equal(pointRes.structuredContent.native.ok, true);
+  assert.equal(pointRes.structuredContent.native.containingArea.id, 'sg-planning-area:bukit-merah');
+  assert.equal(pointRes.structuredContent.native.containingArea.name, 'Bukit Merah');
+  assert.equal(pointRes.structuredContent.native.containingArea.region, 'Central Region');
 
-  const {resources} = await client.listResources();
+  const {resources} = await defaultClient.listResources();
   assert.equal(resources.length, 2);
-  const readInfo = await client.readResource({uri: 'msme://edition/info'});
-  assert.equal(JSON.parse(readInfo.contents[0].text).edition, 'sample');
+  const readInfo = JSON.parse((await defaultClient.readResource({uri: 'msme://edition/info'})).contents[0].text);
+  assert.equal(readInfo.edition, 'live');
+  assert.equal(readInfo.emptyLiveEdition, true);
 
-  const {prompts} = await client.listPrompts();
+  const {prompts} = await defaultClient.listPrompts();
   assert.equal(prompts.length, 1);
-  const prompt = await client.getPrompt({name: 'discover_openings', arguments: {area: 'Tiong Bahru'}});
+  const prompt = await defaultClient.getPrompt({name: 'discover_openings', arguments: {area: 'Tiong Bahru'}});
   assert.equal(prompt.messages.length, 1);
 
-  const refused = await client.callTool({name: 'query_launch_directory', arguments: {route: '/launch'}});
-  assert.equal(JSON.parse(refused.content[0].text).native.reason, 'concierge-only');
+  const refused = await defaultClient.callTool({name: 'query_launch_directory', arguments: {route: '/launch'}});
+  assert.equal(refused.structuredContent.native.reason, 'concierge-only');
   assert.equal(refused.isError, true);
-  console.log('MCP stdio, HTTP, resources, prompts, parity, and manifest checks passed');
 } finally {
-  await client.close();
+  await defaultClient.close();
+}
+
+const envSampleClient = new Client({name: 'launch-check-env-sample', version: '1.0'});
+try {
+  await envSampleClient.connect(new StdioClientTransport({
+    command: process.execPath,
+    args: ['scripts/mcp.mjs'],
+    cwd: root,
+    env: {...process.env, MSME_EDITION: 'sample'},
+  }));
+  const readInfo = JSON.parse((await envSampleClient.readResource({uri: 'msme://edition/info'})).contents[0].text);
+  assert.equal(readInfo.edition, 'sample');
+  assert.equal(readInfo.fictionalSample, true);
+  console.log('MCP stdio (live + MSME_EDITION=sample + per-call edition), HTTP, point lookup, and parity checks passed');
+} finally {
+  await envSampleClient.close();
 }

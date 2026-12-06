@@ -22,7 +22,13 @@
         {
           "type": "named",
           "name": "--sample",
-          "description": "Serve the six-business fictional Singapore sample edition instead of the live snapshot",
+          "description": "Serve the fictional Singapore sample edition by default instead of the live snapshot",
+          "isRequired": false
+        },
+        {
+          "type": "named",
+          "name": "--live",
+          "description": "Serve the live Singapore snapshot by default (overrides MSME_EDITION=sample)",
           "isRequired": false
         },
         {
@@ -34,6 +40,13 @@
         }
       ],
       "environmentVariables": [
+        {
+          "name": "MSME_EDITION",
+          "description": "Default edition when --sample or --live is omitted (live or sample)",
+          "isRequired": false,
+          "isSecret": false,
+          "choices": ["live", "sample"]
+        },
         {
           "name": "MSME_MCP_PROFILE",
           "description": "Default read-only tool profile when --profile is omitted (all, directory, spatial)",

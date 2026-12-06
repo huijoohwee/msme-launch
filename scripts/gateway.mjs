@@ -1,8 +1,9 @@
 import {createHash} from 'node:crypto';
-import {existsSync, readFileSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {ownerFile, ownerImport, root} from './owners.mjs';
+import {snapshotFor} from './snapshot.mjs';
 import {bindRoutes} from '../src/routes.mjs';
 import {editionWalks} from '../web/walks.mjs';
 
@@ -12,23 +13,46 @@ export function routeIdentity() {
   return {revision, schemaDigest};
 }
 
-export async function bindDirectory(snapshot) {
-  const {createResolver} = await ownerImport('agentic-gateway', 'resolver.mjs');
-  const {openStreetMapPointLink, sphericalDistanceMeters} = await ownerImport('agentic-geo', 'src/core.mjs');
-  const {decodePolyline6ToLngLatPairs} = await ownerImport('agentic-geo', 'src/routes.mjs');
-  const rawWalks = JSON.parse(readFileSync(join(root, 'data', snapshot.sample ? 'sample-walks.json' : 'walks.json'), 'utf8')).walks;
-  const walks = editionWalks(rawWalks, snapshot.listings, decodePolyline6ToLngLatPairs, sphericalDistanceMeters);
-  const featureCollection = JSON.parse(readFileSync(ownerFile('agentic-geo', 'data/sg/planning-areas/planning-areas.geojson'), 'utf8'));
-  const manifest = JSON.parse(readFileSync(ownerFile('agentic-geo', 'data/sg/planning-areas/manifest.json'), 'utf8'));
-  let boundaryIndex = null;
-  if (existsSync(ownerFile('agentic-geo', 'src/boundaries.mjs'))) {
+export async function bindDirectory(snapshot, {editionCache, shared} = {}) {
+  const deps = shared ?? await (async () => {
+    const {createResolver} = await ownerImport('agentic-gateway', 'resolver.mjs');
+    const {openStreetMapPointLink, sphericalDistanceMeters} = await ownerImport('agentic-geo', 'src/core.mjs');
+    const {decodePolyline6ToLngLatPairs} = await ownerImport('agentic-geo', 'src/routes.mjs');
     const {createSgPlanningAreaIndex} = await ownerImport('agentic-geo', 'src/boundaries.mjs');
-    boundaryIndex = createSgPlanningAreaIndex(featureCollection);
-  }
-  return bindRoutes(snapshot, createResolver, routeIdentity(), {
+    const featureCollection = JSON.parse(readFileSync(ownerFile('agentic-geo', 'data/sg/planning-areas/planning-areas.geojson'), 'utf8'));
+    const manifest = JSON.parse(readFileSync(ownerFile('agentic-geo', 'data/sg/planning-areas/manifest.json'), 'utf8'));
+    const boundaryIndex = createSgPlanningAreaIndex(featureCollection);
+    return {
+      createResolver,
+      openStreetMapPointLink,
+      sphericalDistanceMeters,
+      decodePolyline6ToLngLatPairs,
+      identity: routeIdentity(),
+      planningAreas: {boundaryIndex, featureCollection, manifest},
+    };
+  })();
+
+  const rawWalks = JSON.parse(readFileSync(join(root, 'data', snapshot.sample ? 'sample-walks.json' : 'walks.json'), 'utf8')).walks;
+  const walks = editionWalks(rawWalks, snapshot.listings, deps.decodePolyline6ToLngLatPairs, deps.sphericalDistanceMeters);
+  const cache = editionCache ?? new Map();
+  const currentEdition = snapshot.sample ? 'sample' : 'live';
+
+  const api = bindRoutes(snapshot, deps.createResolver, deps.identity, {
     walks,
-    distanceMeters: (a, b) => sphericalDistanceMeters(a, b, 6371008.8),
-    openStreetMapPointLink,
-    planningAreas: {boundaryIndex, featureCollection, manifest},
+    distanceMeters: (a, b) => deps.sphericalDistanceMeters(a, b, 6371008.8),
+    openStreetMapPointLink: deps.openStreetMapPointLink,
+    planningAreas: deps.planningAreas,
+    async resolveEdition(targetEdition) {
+      if (targetEdition === currentEdition) return api;
+      if (!cache.has(targetEdition)) {
+        cache.set(targetEdition, (async () => {
+          const otherSnapshot = await snapshotFor(targetEdition === 'sample');
+          return bindDirectory(otherSnapshot, {editionCache: cache, shared: deps});
+        })());
+      }
+      return cache.get(targetEdition);
+    },
   });
+  cache.set(currentEdition, Promise.resolve(api));
+  return api;
 }

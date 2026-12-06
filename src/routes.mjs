@@ -11,7 +11,28 @@ export const READ_ONLY_ANNOTATIONS = Object.freeze({
 });
 
 const SORTS = new Set(['launch', 'opened', 'name']);
+const EDITIONS = new Set(['live', 'sample']);
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const EMPTY_LIVE_HINT =
+  'The live edition currently has no approved public listings. Pass edition: "sample" or set MSME_EDITION=sample (or --sample) to query the fictional Singapore sample edition.';
+
+export function normalizeEdition(value, fallback = 'live') {
+  if (value === undefined || value === null || value === '') return fallback;
+  const normalized = String(value).trim().toLowerCase();
+  if (!EDITIONS.has(normalized)) {
+    throw new RangeError(`Unsupported MSME edition: ${value} (expected "live" or "sample")`);
+  }
+  return normalized;
+}
+
+export function decorateEditionEnvelope(envelope, snapshot) {
+  if (!envelope || typeof envelope !== 'object') return envelope;
+  if (snapshot.sample) return {...envelope, edition: 'sample', fictionalSample: true};
+  if (snapshot.listings.length === 0) {
+    return {...envelope, edition: 'live', emptyLiveEdition: true, hint: EMPTY_LIVE_HINT};
+  }
+  return {...envelope, edition: 'live'};
+}
 
 export const directoryTool = {
   name: 'query_launch_directory',
@@ -22,6 +43,7 @@ export const directoryTool = {
     type: 'object',
     additionalProperties: false,
     properties: {
+      edition: {type: 'string', enum: ['live', 'sample']},
       route: {type: 'string', enum: ['@today', '#directory', '#category', '/launch']},
       day: {type: 'string', format: 'date'},
       area: {type: 'string', maxLength: 100},
@@ -44,6 +66,7 @@ export const listingTool = {
     additionalProperties: false,
     required: ['slug'],
     properties: {
+      edition: {type: 'string', enum: ['live', 'sample']},
       slug: {type: 'string', minLength: 1, maxLength: 96},
       radiusKm: {type: 'number', exclusiveMinimum: 0, maximum: 50},
     },
@@ -122,7 +145,8 @@ function resolveSearchFilters(rows, {area = '', category = '', query = '', phras
 }
 
 export function bindRoutes(snapshot, createResolver, {revision, schemaDigest}, helpers = {}) {
-  const {walks = [], distanceMeters = null, openStreetMapPointLink = null, planningAreas = null} = helpers;
+  const {walks = [], distanceMeters = null, openStreetMapPointLink = null, planningAreas = null, resolveEdition = null} = helpers;
+  const currentEdition = snapshot.sample ? 'sample' : 'live';
   const routes = ['@today', '#directory', '#category', '#listing', '#planning-areas', '/launch'];
   const manifest = {
     id: 'msme-launch/directory', owner: 'msme-launch', major: 1, revision, schemaDigest, routes,
@@ -192,20 +216,34 @@ export function bindRoutes(snapshot, createResolver, {revision, schemaDigest}, h
     invoke,
     async callTool(name, args = {}) {
       if (!args || typeof args !== 'object' || Array.isArray(args)) return {ok: false, reason: 'invalid-arguments'};
-      if (name === directoryTool.name) {
-        const {route = args.day ? '@today' : '#directory', ...rest} = args;
-        return invoke(route, rest);
+      if (name === directoryTool.name || name === listingTool.name) {
+        const {edition: rawEdition, ...toolArgs} = args;
+        if (rawEdition !== undefined && !EDITIONS.has(rawEdition)) {
+          return {ok: false, reason: 'invalid-edition', allowed: ['live', 'sample']};
+        }
+        const targetEdition = rawEdition ?? currentEdition;
+        if (targetEdition !== currentEdition) {
+          if (typeof resolveEdition !== 'function') {
+            return {ok: false, edition: currentEdition, requestedEdition: targetEdition, reason: 'edition-not-bundled'};
+          }
+          const delegate = await resolveEdition(targetEdition);
+          return delegate.callTool(name, {...toolArgs, edition: targetEdition});
+        }
+        if (name === directoryTool.name) {
+          const {route = toolArgs.day ? '@today' : '#directory', ...rest} = toolArgs;
+          return decorateEditionEnvelope(await invoke(route, rest), snapshot);
+        }
+        return decorateEditionEnvelope(await invoke('#listing', toolArgs), snapshot);
       }
-      if (name === listingTool.name) return invoke('#listing', args);
       if (name === planningAreasTool.name) return invoke('#planning-areas', args);
       return {ok: false, reason: 'unknown-tool'};
     },
     readResource(uri) {
       if (uri === 'msme://edition/info') {
-        return {
+        return decorateEditionEnvelope({
           name: 'msme-launch',
           version: SERVER_VERSION,
-          edition: snapshot.sample ? 'sample' : 'live',
+          edition: currentEdition,
           day: snapshot.day,
           timezone: 'Asia/Singapore',
           categories: [...new Set(snapshot.listings.map(r => r.category))].sort(),
@@ -213,7 +251,7 @@ export function bindRoutes(snapshot, createResolver, {revision, schemaDigest}, h
           routes: [...routes],
           intake: 'concierge-only',
           invariants: {boardOrder: 'name-asc, submitted-asc, slug-asc', publicCounts: false, offlineFirst: true},
-        };
+        }, snapshot);
       }
       if (uri === 'msme://planning-areas') return planningAreasResourcePayload(planningAreas ?? {});
       return null;

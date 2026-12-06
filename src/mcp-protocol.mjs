@@ -61,7 +61,7 @@ export function createMsmeMcpDispatcher(api, {profile = 'all', name = 'msme-laun
   const serverInfo = Object.freeze({name, version});
   const serverMeta = Object.freeze({[SERVER_INFO_KEY]: serverInfo});
   const capabilities = Object.freeze({tools: {}, resources: {}, prompts: {}});
-  const instructions = 'Read-only Singapore MSME Launch directory, listing alternatives, and URA 2019 planning-area MCP server ($0, offline snapshot).';
+  const instructions = 'Read-only Singapore MSME Launch directory, listing alternatives, and URA 2019 planning-area MCP server ($0, offline snapshot; pass edition: "sample" or MSME_EDITION=sample to explore the fictional sample edition).';
 
   const wrapModern = (body, modern, cacheable = false) =>
     modern ? {resultType: 'complete', ...body, ...(cacheable ? {ttlMs: 300_000, cacheScope: 'public'} : {}), _meta: serverMeta} : body;
