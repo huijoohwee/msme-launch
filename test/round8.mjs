@@ -116,7 +116,7 @@ async function checkDrawerAndWalkCallout(browser, url, width) {
     assert.equal(await page.locator('.feed').getAttribute('data-agentic-sheet-position'), 'half');
     const clearance = await page.evaluate(async () => {
       const online = document.getElementById('online-map');
-      online.style.minHeight = '54px';
+      online.style.minHeight = '68px';
       await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
       const zoomOut = document.querySelector('button[aria-label="Zoom out"]').getBoundingClientRect();
       const sel = document.getElementById('selection').getBoundingClientRect();

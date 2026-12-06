@@ -102,7 +102,7 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
   #workspace.map-workspace:has(.feed[data-agentic-sheet-position="half"]) { --sheet-offset:45dvh }
   #workspace.map-workspace:has(.feed[data-agentic-sheet-position="full"]) { --sheet-offset:100dvh }
   #workspace.map-workspace #map-dock .agentic-map-selection { position:fixed; z-index:1; inset-inline:0; inset-block-end:var(--sheet-offset); max-block-size:40dvh; overflow:auto; margin:0; border-radius:0; background:var(--kg-surface-bg) }
-  #workspace.map-workspace:has(.feed[data-agentic-sheet-position="half"]) #map-dock .agentic-map-selection { max-block-size:17dvh }
+  #workspace.map-workspace:has(.feed[data-agentic-sheet-position="half"]) #map-dock .agentic-map-selection { max-block-size:15dvh }
   #selection > div:nth-child(2) { flex-wrap:wrap; padding-block:4px }
   #workspace.map-workspace #online-map { gap:2px 8px; padding:2px 8px }
   #workspace.map-workspace #online-map > p { flex:1 1 11rem; font-size:.6875rem; line-height:1.25 }
