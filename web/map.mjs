@@ -1,9 +1,13 @@
 import {Map as CityMap, Marker, NavigationControl, setWorkerUrl} from 'map-engine';
 import {geographicBounds, groupScreenPoints} from 'geo-owner';
+import {polylineMidpoint} from 'geo-routes';
 import {geoView, openMapLibreView, tryOpenOfflineDirectory, isPointInMapViewport} from 'geo-views';
 import {renderSvgView} from 'svg-view';
 import {directoryStyle, applyDirectoryPalette, directorySvgLayers} from 'directory-style';
-import {createMapGroupMarker, createMapMarker, readMapPalette, setMapMarkerPreview} from 'map-panel-owner';
+import {
+  createMapGroupMarker, createMapMarker, createMapRouteCallout,
+  readMapPalette, setMapMarkerBadge, setMapMarkerPreview,
+} from 'map-panel-owner';
 import directory from 'singapore-directory';
 import walks from 'edition-walks';
 import {formatWalkSummary} from './compare.mjs';
@@ -16,18 +20,21 @@ const GROUP_RADIUS_PX = 32;
 
 const emptyRoutes = {type: 'FeatureCollection', features: []};
 const pack = {...directory, route: emptyRoutes};
-function createWalkCallout(doc) {
-  const node = doc.createElement('div');
-  node.className = 'walk-callout';
-  node.setAttribute('role', 'status');
-  node.hidden = true;
-  return {
-    node,
-    sync(walk) {
-      node.hidden = !walk;
-      node.textContent = walk ? formatWalkSummary(walk.meters) : '';
-    },
-  };
+
+function sheetOverlap(container) {
+  const dock = container.ownerDocument.querySelector('.agentic-panel-bottom-dock');
+  if (!dock) return 0;
+  const cRect = container.getBoundingClientRect(), dRect = dock.getBoundingClientRect();
+  return dRect.height > 0 ? Math.max(0, Math.round(cRect.bottom - dRect.top)) : 0;
+}
+
+function safePadding(container, {top = 36, right = 36, bottom = 36, left = 36}) {
+  const maxX = Math.max(0, (container.clientWidth || 0) - 32);
+  const maxY = Math.max(0, (container.clientHeight || 0) - 32);
+  let l = left, r = right, t = top, b = bottom;
+  if (l + r > maxX) { const s = maxX / (l + r || 1); l = Math.floor(l * s); r = Math.floor(r * s); }
+  if (t + b > maxY) { const s = maxY / (t + b || 1); t = Math.floor(t * s); b = Math.floor(b * s); }
+  return {top: t, right: r, bottom: b, left: l};
 }
 
 // The opt-in online view (ML-F26) is Geo's 2d-modern. It skips the offline-only palette and walking-path layers.
@@ -46,19 +53,50 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
   let map = open(false, home), online = false;
   if (!map) return svgDirectory(container, onPick, palette, onPreview);
   container.dataset.view = 'offline-directory';
-  const markers = new Map();
-  const callout = createWalkCallout(container.ownerDocument);
-  let located = [], selectedId = null, previewId = null, groups = [], groupOf = new Map(), loaded = false, activeWalk = null, onFail;
+  const markers = new Map(), rowsById = new Map();
+  const callout = createMapRouteCallout(container.ownerDocument);
+  let located = [], selectedId = null, previewId = null, groups = [], groupOf = new Map(), loaded = false;
+  let activeWalk = null, activeOverlay = null, showBadges = false, onFail;
   // Pixel distances change only with zoom, so groups are rebuilt on zoom and not on every pan frame.
   let viewportFrame = 0;
+
+  function syncCallout() {
+    if (online || (!activeWalk && !activeOverlay)) {
+      callout.clear();
+      callout.element.style.insetInlineStart = '';
+      callout.element.style.insetBlockStart = '';
+      return;
+    }
+    const text = activeWalk ? formatWalkSummary(activeWalk.meters) : activeOverlay.calloutText;
+    const anchor = activeWalk ? polylineMidpoint(activeWalk.coordinates) : activeOverlay.anchorCoords;
+    callout.setText(text);
+    const w = container.clientWidth, h = container.clientHeight - sheetOverlap(container);
+    const cw = callout.element.offsetWidth || 140, ch = callout.element.offsetHeight || 28;
+    const pt = anchor ? map.project(anchor) : null;
+    if (pt && w >= cw + 24 && h >= ch + 24 && pt.x >= 0 && pt.x <= w && pt.y >= 0 && pt.y <= h) {
+      const left = Math.round(Math.max(8, Math.min(w - cw - 8, pt.x - cw / 2)));
+      let top = Math.round(Math.max(8, Math.min(h - ch - 8, pt.y - ch - 10)));
+      if (left + cw > w - 58 && top < 112) top = Math.min(h - ch - 8, 112);
+      callout.element.style.insetInlineStart = left + 'px';
+      callout.element.style.insetBlockStart = top + 'px';
+    } else {
+      callout.element.style.insetInlineStart = '';
+      callout.element.style.insetBlockStart = '';
+    }
+  }
+
   function queueViewport() {
     if (!viewportFrame) viewportFrame = requestAnimationFrame(() => {
       viewportFrame = 0;
+      syncCallout();
       onViewport();
     });
   }
   function attach(next) {
     map = next; loaded = false;
+    const {zoomIn, zoomOut} = next;
+    next.zoomIn = (opts, data) => zoomIn.call(next, {duration: 80, ...opts}, data);
+    next.zoomOut = (opts, data) => zoomOut.call(next, {duration: 80, ...opts}, data);
     map.addControl(new NavigationControl({showCompass: false}), 'top-right');
     map.on('error', event => {
       if (next !== map) return;
@@ -66,26 +104,34 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
       // The offline map still works, so a failed online view returns to it. Leaving waits a tick: this runs inside the map's own event.
       setTimeout(() => { if (online) { setOnline(false); onFail(); } });
     });
-    map.on('zoom', layoutGroups);
+    map.on('zoom', () => { layoutGroups(); syncCallout(); });
     map.on('move', queueViewport);
     map.on('resize', queueViewport);
     if (!online) map.once('style.load', () => { loaded = true; updateTheme(); drawWalk(); });
     for (const marker of markers.values()) marker.addTo(map);
-    container.append(callout.node);
-    callout.sync(online ? null : activeWalk);
+    container.append(callout.element);
+    syncCallout();
   }
   function updateTheme() {
     if (loaded) applyDirectoryPalette(map, pack, palette());
   }
   function drawWalk() {
-    if (loaded) map.getSource('directory-route').setData(activeWalk ? {type: 'LineString', coordinates: activeWalk.coordinates} : emptyRoutes).catch(onError);
+    if (!loaded) return;
+    const data = activeWalk
+      ? {type: 'LineString', coordinates: activeWalk.coordinates}
+      : activeOverlay?.features?.length
+        ? {type: 'FeatureCollection', features: activeOverlay.features.map(f => ({
+            type: 'Feature', geometry: {type: 'LineString', coordinates: f.coordinates}, properties: {},
+          }))}
+        : emptyRoutes;
+    map.getSource('directory-route').setData(data).catch(onError);
   }
   // Same markers, groups, selection and camera on the other map. Nothing is kept for the next visit.
   function setOnline(on, fail) {
     if (on === online) return;
     const camera = {center: map.getCenter().toArray(), zoom: map.getZoom()};
     map.remove();
-    online = on; if (on) onFail = fail; activeWalk = null;
+    online = on; if (on) onFail = fail; activeWalk = null; activeOverlay = null;
     try { attach(open(on, camera)); } catch (error) {
       if (!on) throw error;
       online = false; attach(open(false, camera)); setTimeout(fail);
@@ -95,12 +141,35 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
   }
   attach(map);
   new ResizeObserver(() => {
-    if (container.clientWidth && container.clientHeight) { map.resize(); layoutGroups(); }
+    if (container.clientWidth && container.clientHeight) { map.resize(); layoutGroups(); syncCallout(); }
   }).observe(container);
   function setWalk(walk, fitRoute = true) {
-    activeWalk = walk; drawWalk();
-    callout.sync(online ? null : activeWalk);
-    if (walk && fitRoute) map.fitBounds(geographicBounds(walk.coordinates), {padding: 36, maxZoom: 16, duration: 0});
+    activeWalk = walk;
+    if (walk) activeOverlay = null;
+    drawWalk();
+    if (walk && fitRoute) {
+      const pad = safePadding(container, {top: 36, right: 48, bottom: 36 + sheetOverlap(container), left: 36});
+      map.fitBounds(geographicBounds(walk.coordinates), {padding: pad, maxZoom: 16, duration: 0});
+    }
+    syncCallout();
+  }
+  function setOverlay(overlay, fitOverlay = true) {
+    activeOverlay = overlay;
+    if (overlay) activeWalk = null;
+    drawWalk();
+    if (overlay?.features?.length && fitOverlay) {
+      const pts = overlay.features.flatMap(f => f.coordinates);
+      const pad = safePadding(container, {top: 40, right: 56, bottom: 40 + sheetOverlap(container), left: 40});
+      map.fitBounds(geographicBounds(pts), {padding: pad, maxZoom: 15, duration: 0});
+    }
+    syncCallout();
+  }
+  function setBadges(on) {
+    showBadges = Boolean(on);
+    for (const [id, marker] of markers) {
+      const row = rowsById.get(id);
+      setMapMarkerBadge(marker.getElement(), showBadges && row ? row.category : '');
+    }
   }
   function syncPreview() {
     for (const marker of markers.values()) setMapMarkerPreview(marker.getElement(), false);
@@ -120,12 +189,14 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
     const points = [...markers.values()].map(marker => marker.getLngLat().toArray());
     if (!points.length) { map.jumpTo(home); return; }
     // On a phone the list sheet covers the lower map, so the fitted points stay above it.
-    const sheet = container.ownerDocument.querySelector('.agentic-panel-bottom-dock')?.offsetHeight ?? 0;
-    map.fitBounds(geographicBounds(points), {padding: {top: 38, right: 64, bottom: 38 + sheet, left: 38}, maxZoom: points.length === 1 ? 12 : 13, duration: 0});
+    const pad = safePadding(container, {top: 38, right: 64, bottom: 38 + sheetOverlap(container), left: 38});
+    map.fitBounds(geographicBounds(points), {padding: pad, maxZoom: points.length === 1 ? 12 : 13, duration: 0});
   }
   function update(rows, selected, autoFit = true) {
     map.resize();
     located = rows.filter(row => row.coords);
+    rowsById.clear();
+    for (const row of located) rowsById.set(row.id, row);
     selectedId = selected;
     const ids = new Set(located.map(row => row.id));
     let changed = false;
@@ -140,7 +211,9 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
       let marker = markers.get(row.id);
       if (!marker) {
         const pin = createMapMarker(container.ownerDocument, {
-          label: 'Select ' + row.name, glyph: [...row.name.trim()][0], onSelect: () => onPick(row.id, true),
+          label: 'Select ' + row.name, glyph: [...row.name.trim()][0],
+          badge: showBadges ? row.category : undefined,
+          onSelect: () => onPick(row.id, true),
         });
         pin.dataset.id = row.id;
         pin.addEventListener('pointerenter', () => onPreview?.(row.id));
@@ -154,6 +227,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
         changed = true;
       }
       const pin = marker.getElement();
+      setMapMarkerBadge(pin, showBadges ? row.category : '');
       pin.setAttribute('aria-pressed', String(row.id === selected));
       if (row.id === selected || !areas.has(row.area)) pin.dataset.caption = row.id === selected ? row.name : row.area;
       else delete pin.dataset.caption;
@@ -180,8 +254,8 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
         onSelect: id => onPick(id, true),
         onActivate() {
           if (!distinct || map.getZoom() >= 15.9) return false;
-          const sheet = container.ownerDocument.querySelector('.agentic-panel-bottom-dock')?.offsetHeight ?? 0;
-          map.fitBounds(bounds, {padding: {top: 48, right: 64, bottom: 48 + sheet, left: 48}, maxZoom: 16, duration: 0});
+          const pad = safePadding(container, {top: 48, right: 64, bottom: 48 + sheetOverlap(container), left: 48});
+          map.fitBounds(bounds, {padding: pad, maxZoom: 16, duration: 0});
           const firstId = group.ids[0];
           (groupOf.get(firstId)?.querySelector('button') ?? markers.get(firstId)?.getElement())?.focus({preventScroll: true});
           return true;
@@ -204,21 +278,27 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
     if (Array.isArray(camera?.center) && camera.center.length === 2 && camera.center.every(Number.isFinite) &&
       Math.abs(camera.center[1]) <= 85.1 && Number.isFinite(camera.zoom) && Number.isFinite(camera.bearing) && Number.isFinite(camera.pitch)) map.jumpTo(camera);
   }
-  return {renderer: 'maplibre', updateTheme, update, fit, focusPin, preview, walks, setWalk, restoreCamera, setOnline, get online() { return online; },
+  return {
+    renderer: 'maplibre', updateTheme, update, fit, focusPin, preview, walks,
+    setWalk, setOverlay, setBadges, restoreCamera, setOnline, get online() { return online; },
     inView: point => isPointInMapViewport(map, point),
-    camera: () => ({center: map.getCenter().toArray(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch()})};
+    camera: () => ({center: map.getCenter().toArray(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch()}),
+  };
 }
 
 function svgDirectory(container, onPick, palette, onPreview) {
-  let currentRows = [], ids = null, activeWalk = null, previewId = null;
-  const targets = new Map(), callout = createWalkCallout(container.ownerDocument);
+  let currentRows = [], ids = null, activeWalk = null, activeOverlay = null, previewId = null;
+  const targets = new Map(), callout = createMapRouteCallout(container.ownerDocument);
   function fit() {
     const places = currentRows.map(row => ({id: row.id, label: 'Select ' + row.name, point: row.coords}));
     const colors = palette();
     const layers = directorySvgLayers(pack, colors);
+    const lines = activeWalk
+      ? [activeWalk.coordinates]
+      : activeOverlay?.features?.length ? activeOverlay.features.map(f => f.coordinates) : [];
     const svg = renderSvgView(container.ownerDocument, {
       label: 'Singapore business locations · Offline directory · SVG fallback', places, layers, water: colors.water,
-      lines: activeWalk ? [activeWalk.coordinates] : [],
+      lines,
       width: Math.max(1, container.clientWidth), height: Math.max(1, container.clientHeight),
       onSelect: id => onPick(id, true),
     });
@@ -231,8 +311,9 @@ function svgDirectory(container, onPick, palette, onPreview) {
       target.addEventListener('focusout', () => onPreview?.(null));
       targets.set(id, target);
     }
-    callout.sync(activeWalk);
-    container.replaceChildren(svg, callout.node);
+    const text = activeWalk ? formatWalkSummary(activeWalk.meters) : (activeOverlay ? activeOverlay.calloutText : '');
+    if (text) callout.setText(text); else callout.clear();
+    container.replaceChildren(svg, callout.element);
   }
   let selectedId;
   function syncSelection() {
@@ -259,6 +340,11 @@ function svgDirectory(container, onPick, palette, onPreview) {
     previewId = id || null;
     syncSelection();
   }
-  return {renderer: 'svg', update, fit() { fit(); syncSelection(); }, updateTheme() { fit(); syncSelection(); }, focusPin: id => targets.get(id)?.focus(), preview, walks,
-    setWalk(walk) { activeWalk = walk; fit(); syncSelection(); }};
+  return {
+    renderer: 'svg', update, fit() { fit(); syncSelection(); }, updateTheme() { fit(); syncSelection(); },
+    focusPin: id => targets.get(id)?.focus(), preview, walks,
+    setWalk(walk) { activeWalk = walk; if (walk) activeOverlay = null; fit(); syncSelection(); },
+    setOverlay(overlay) { activeOverlay = overlay; if (overlay) activeWalk = null; fit(); syncSelection(); },
+    setBadges() {},
+  };
 }

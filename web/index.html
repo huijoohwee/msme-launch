@@ -31,16 +31,18 @@
         <button id="clear-filters" type="button" class="agentic-toolbar-item" hidden>Clear filters</button>
       </div>
       <div class="filters agentic-form-controls" id="filters">
-        <label class="search-field">Find an opening <input type="search" id="search" placeholder="Name or neighbourhood" autocomplete="off"></label>
+        <label class="search-field">Find an opening <input type="search" id="search" name="q" placeholder="Name or neighbourhood" autocomplete="off"></label>
         <div id="date-label" class="filter-field"><span aria-hidden="true">Board date</span></div>
-        <label>Category <select id="category"><option value="">All categories</option></select></label>
-        <label>Area <select id="area"><option value="">All areas</option></select></label>
+        <label>Category <select id="category" name="category"><option value="">All categories</option></select></label>
+        <label>Area <select id="area" name="area"><option value="">All areas</option></select></label>
         <div id="since-label" class="filter-field" hidden><span aria-hidden="true">Launched since</span></div>
-        <label id="sort-label" hidden>Sort <select id="sort"><option value="launch">Newest launch</option><option value="opened">Opening date</option><option value="name">Name (A–Z)</option></select></label>
+        <label id="sort-label" hidden>Sort <select id="sort" name="sort"><option value="launch">Newest launch</option><option value="opened">Opening date</option><option value="name">Name (A–Z)</option></select></label>
         <button id="saved-filter" type="button" class="agentic-toolbar-item" aria-pressed="false" hidden><i data-agentic-design-icon="ListChecks"></i>Saved</button>
         <button id="map-area-filter" type="button" class="agentic-toolbar-item" aria-pressed="false" hidden><i data-agentic-design-icon="Map"></i>Limit to map area</button>
+        <button id="map-badges-toggle" type="button" class="agentic-toolbar-item touch-action" aria-pressed="false" hidden><i data-agentic-design-icon="Pin"></i>Category badges</button>
       </div>
       <p id="phrase-examples" class="phrase-examples" hidden>Try:</p>
+      <form id="browse-discovery" class="board-discovery browse-discovery agentic-form-controls" aria-label="Filter by plain-language brief" hidden></form>
       <p id="link-notice" role="status" hidden></p>
       <div id="results"></div>
     </section>
@@ -72,8 +74,8 @@
       </div>
     </aside>
   </div>
-  <section id="comparison-tray" class="comparison-tray" aria-label="Business comparison" hidden></section>
-  <aside id="detail-drawer" class="detail-drawer" aria-label="Listing preview" hidden></aside>
+  <section id="comparison-tray" class="agentic-comparison-tray comparison-tray" aria-label="Business comparison" hidden></section>
+  <aside id="detail-drawer" class="agentic-inspector-drawer detail-drawer" aria-label="Listing preview" hidden></aside>
   <article id="listing" hidden></article>
   <section id="pack" hidden aria-label="Prepare a launch brief">
     <div class="pack-description">
@@ -84,9 +86,9 @@
     <form id="brief-form" class="agentic-form-controls">
       <h2>Your launch brief</h2>
       <label for="brief-service">Service</label><select id="brief-service" name="service"><option>Free launch</option><option>Opening Pack</option></select>
-      <label>Business name <input name="business" required maxlength="100" autocomplete="organization"></label>
-      <label>Neighbourhood <input name="area" required maxlength="100"></label>
-      <label>What are you opening? <textarea name="summary" required maxlength="600" rows="3"></textarea></label>
+      <label>Business name <input id="brief-business" name="business" required maxlength="100" autocomplete="organization"></label>
+      <label>Neighbourhood <input id="brief-area" name="area" required maxlength="100"></label>
+      <label>What are you opening? <textarea id="brief-summary" name="summary" required maxlength="600" rows="3"></textarea></label>
       <p>Download the brief and share it with the curator who invited you. These details stay on this device until you choose to share them.</p>
       <button type="submit">Download launch brief</button>
       <p id="brief-status" role="status"></p>

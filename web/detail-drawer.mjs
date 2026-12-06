@@ -1,5 +1,6 @@
 import {enhanceSelect} from 'dropdown-owner';
 import {sphericalDistanceMeters} from 'geo-owner';
+import {estimateWalkingMinutes} from 'geo-routes';
 import {nearbyAlternatives} from '../src/launches.mjs';
 import {shareLink} from './share.mjs';
 import {saveButtonElement} from './shortlist.mjs';
@@ -16,7 +17,7 @@ const button = (title, cls, action) => {
 };
 const time = day => Object.assign(el('time', day), {dateTime: day});
 
-export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profileLink, showOnMap, metadata, formatWalkSummary}) {
+export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profileLink, showOnMap, walkOnMap, metadata, formatWalkSummary}) {
   const rows = snapshot.listings;
   let currentId = null, opener = null, radiusMenu;
 
@@ -48,7 +49,7 @@ export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profil
     currentId = row.id;
     syncAppBarOffset();
 
-    const header = el('div', undefined, 'panel-heading detail-drawer-header');
+    const header = el('div', undefined, 'agentic-inspector-drawer-header panel-heading detail-drawer-header');
     const title = el('h2', row.name);
     title.id = 'drawer-title';
     title.tabIndex = -1;
@@ -83,7 +84,37 @@ export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profil
     if (row.founderNote) body.append(el('h3', 'From the founder'), el('p', row.founderNote));
     if (row.openingOffer) body.append(el('h3', 'Opening offer'), el('p', row.openingOffer));
 
+    const savedWalksHost = el('div', undefined, 'detail-drawer-walks');
+    savedWalksHost.hidden = true;
+    import('edition-walks').then(({default: saved}) => {
+      if (currentId !== row.id || !savedWalksHost.isConnected) return;
+      const fromHere = saved.filter(w => w.fromId === row.id);
+      if (!fromHere.length) return;
+      const list = el('ul', undefined, 'drawer-alt-list');
+      for (const path of fromHere) {
+        const dest = rows.find(r => r.id === path.toId);
+        if (!dest) continue;
+        const item = el('li', undefined, 'drawer-alt-item');
+        const line = el('p', undefined, 'drawer-alt-line');
+        line.append(el('strong', dest.name), document.createTextNode(' · saved walk: ' + formatWalkSummary(path.meters)));
+        const itemActions = el('div', undefined, 'drawer-actions');
+        const previewDest = button('Preview', 'agentic-toolbar-item touch-action', () => open(dest, opener));
+        previewDest.setAttribute('aria-label', 'Preview ' + dest.name);
+        const walkBtn = button('Walk on map', 'agentic-toolbar-item touch-action', () => { close(false); walkOnMap?.(row, dest.id); });
+        walkBtn.setAttribute('aria-label', 'Walk on map to ' + dest.name);
+        itemActions.append(previewDest, walkBtn);
+        item.append(line, itemActions);
+        list.append(item);
+      }
+      if (list.children.length) {
+        savedWalksHost.replaceChildren(el('h3', 'Saved walking paths'), list);
+        savedWalksHost.hidden = false;
+      }
+    }).catch(() => {});
+
     const radius = el('select');
+    radius.id = 'drawer-radius';
+    radius.name = 'drawer-radius';
     const radiusField = el('label', 'Nearby search radius', 'radius-field');
     radiusField.append(radius);
     for (const km of [1, 5, 10, 20]) radius.add(new Option(km + ' km', String(km)));
@@ -100,7 +131,12 @@ export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profil
         const item = el('li', undefined, 'drawer-alt-item');
         const line = el('p', undefined, 'drawer-alt-line');
         const walk = el('span');
-        line.append(el('strong', r.name), document.createTextNode(' · ' + km.toFixed(1) + ' km direct'), walk);
+        const directMeters = sphericalDistanceMeters(row.coords, r.coords, 6371008.8);
+        line.append(
+          el('strong', r.name),
+          document.createTextNode(' · ' + km.toFixed(1) + ' km direct · ~' + estimateWalkingMinutes(directMeters) + ' min est. walk'),
+          walk,
+        );
         const itemActions = el('div', undefined, 'drawer-actions');
         const previewAlt = button('Preview', 'agentic-toolbar-item touch-action', () => open(r, opener));
         previewAlt.setAttribute('aria-label', 'Preview ' + r.name);
@@ -114,13 +150,18 @@ export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profil
         list.append(item);
         import('edition-walks').then(({default: saved}) => {
           const path = saved.find(w => w.fromId === row.id && w.toId === r.id);
-          if (path && walk.isConnected) walk.textContent = ' · ' + formatWalkSummary(path.meters);
+          if (path && walk.isConnected) {
+            walk.textContent = ' · saved walk: ' + formatWalkSummary(path.meters);
+            const walkBtn = button('Walk on map', 'agentic-toolbar-item touch-action', () => { close(false); walkOnMap?.(row, r.id); });
+            walkBtn.setAttribute('aria-label', 'Walk on map to ' + r.name);
+            itemActions.append(walkBtn);
+          }
         }).catch(() => {});
       }
       alternatives.append(list);
     }
 
-    body.append(el('h3', 'Nearby in this category'), radiusField, alternatives);
+    body.append(savedWalksHost, el('h3', 'Nearby in this category'), radiusField, alternatives);
     host.replaceChildren(header, body);
     host.hidden = false;
     radiusMenu = enhanceSelect(radius);

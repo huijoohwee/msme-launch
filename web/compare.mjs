@@ -77,25 +77,27 @@ const el = (tag, text, cls) => {
 };
 const time = day => Object.assign(el('time', day), {dateTime: day});
 
-export function mountComparisonTray(host, {store, rows, profileLink, showOnMap}) {
+export function mountComparisonTray(host, {createComparisonTray, store, rows, profileLink, showOnMap}) {
+  const doc = host.ownerDocument;
   const byId = new Map(rows.map(row => [row.id, row]));
   let expanded = false;
-  const bar = el('div', undefined, 'comparison-bar');
-  const note = el('p', 'Comparison stays on this device only.', 'comparison-note');
-  const status = el('p', '', 'comparison-status');
-  status.setAttribute('role', 'status');
-  const items = el('div', undefined, 'comparison-items');
-  const actions = el('div', undefined, 'comparison-actions');
-  const expandBtn = el('button', 'Compare side by side', 'agentic-toolbar-item touch-action');
-  expandBtn.type = 'button';
-  const clearBtn = el('button', 'Clear comparison', 'agentic-toolbar-item touch-action');
-  clearBtn.type = 'button';
+  const tray = createComparisonTray(doc, {
+    label: 'Business comparison',
+    compareLabel: 'Compare side by side',
+    clearLabel: 'Clear comparison',
+    onCompare(next) { expanded = next; draw(); },
+    onClear() { expanded = false; store.clear(); doc.getElementById('search')?.focus(); },
+  });
+  tray.element.id = host.id;
+  tray.element.classList.add('comparison-tray');
+  tray.status.textContent = 'Comparison stays on this device only.';
+  tray.compareButton.classList.add('touch-action');
+  tray.clearButton.classList.add('touch-action');
+  const limitStatus = el('p', '', 'comparison-status');
+  limitStatus.setAttribute('role', 'status');
   const tableWrap = el('div', undefined, 'comparison-table-wrap');
-  expandBtn.addEventListener('click', () => { expanded = !expanded; draw(); });
-  clearBtn.addEventListener('click', () => { expanded = false; store.clear(); document.getElementById('search')?.focus(); });
-  actions.append(expandBtn, clearBtn);
-  bar.append(note, items, actions);
-  host.append(bar, status, tableWrap);
+  tray.element.append(limitStatus, tableWrap);
+  host.replaceWith(tray.element);
 
   function buildTable(selectedRows) {
     const table = el('table', undefined, 'comparison-table');
@@ -130,8 +132,8 @@ export function mountComparisonTray(host, {store, rows, profileLink, showOnMap})
       const tr = el('tr');
       tr.append(Object.assign(el('th', label), {scope: 'row'}));
       for (const row of selectedRows) {
-        const td = el('td'), value = renderCell(row);
-        td.append(value);
+        const td = el('td');
+        td.append(renderCell(row));
         tr.append(td);
       }
       tbody.append(tr);
@@ -144,11 +146,13 @@ export function mountComparisonTray(host, {store, rows, profileLink, showOnMap})
     const selectedRows = store.list().map(id => byId.get(id)).filter(Boolean);
     const onPack = location.hash === '#opening-pack';
     if (!selectedRows.length) expanded = false;
-    host.hidden = !selectedRows.length || onPack;
-    status.textContent = store.notice();
-    status.hidden = !status.textContent;
-    expandBtn.setAttribute('aria-expanded', String(expanded));
-    items.replaceChildren(...selectedRows.map(row => {
+    tray.setExpanded(expanded);
+    tray.element.hidden = !selectedRows.length || onPack;
+    limitStatus.textContent = store.notice();
+    limitStatus.hidden = !limitStatus.textContent;
+    tray.items.replaceChildren(...selectedRows.map(row => {
+      const wrap = el('span');
+      wrap.setAttribute('role', 'listitem');
       const pill = el('button', row.name, 'agentic-toolbar-item comparison-pill touch-action');
       pill.type = 'button';
       pill.setAttribute('aria-label', 'Remove from comparison: ' + row.name);
@@ -156,7 +160,8 @@ export function mountComparisonTray(host, {store, rows, profileLink, showOnMap})
       mark.setAttribute('aria-hidden', 'true');
       pill.append(mark);
       pill.addEventListener('click', () => store.toggle(row.id));
-      return pill;
+      wrap.append(pill);
+      return wrap;
     }));
     tableWrap.hidden = !expanded;
     if (expanded) tableWrap.replaceChildren(buildTable(selectedRows));

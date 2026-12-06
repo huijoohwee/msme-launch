@@ -1,5 +1,7 @@
+import {createComparisonTray} from 'collection-layout-owner';
 import {enhanceSelect} from 'dropdown-owner';
 import {openStreetMapPointLink, sphericalDistanceMeters} from 'geo-owner';
+import {estimateWalkingMinutes, polylineMidpoint} from 'geo-routes';
 import {nearbyAlternatives} from '../src/launches.mjs';
 import {shareLink} from './share.mjs';
 import {registerCardActions, saveButtonElement} from './shortlist.mjs';
@@ -27,37 +29,140 @@ export function metadata(row) {
   return meta;
 }
 
-export function walkingActions({row, rows, mapView, getActiveWalk, onToggleWalk}) {
+function nearestMappedPeers(rows, row, limit = 3) {
+  const dist = (a, b) => sphericalDistanceMeters(a, b, 6371008.8);
+  const picked = nearbyAlternatives(rows, row, 10, dist).map(x => x.r);
+  const seen = new Set([row.id, ...picked.map(r => r.id)]);
+  const rest = rows
+    .filter(r => r.coords && !seen.has(r.id))
+    .map(r => ({r, meters: dist(row.coords, r.coords)}))
+    .sort((a, b) => a.meters - b.meters || a.r.name.localeCompare(b.r.name));
+  for (const {r} of rest) {
+    if (picked.length >= limit) break;
+    picked.push(r);
+  }
+  return picked.slice(0, limit);
+}
+
+export function walkingActions({row, rows, mapView, getActiveWalk, onToggleWalk, getNearbyState, onChangeNearby}) {
   const group = el('div', undefined, 'walk-actions');
   const routes = mapView.walks.filter(walk => walk.fromId === row.id);
-  if (!routes.length) return el('small', 'No saved walking path from this business.');
+  const peers = row.coords ? nearestMappedPeers(rows, row, 3) : [];
+  if (!routes.length && !peers.length) return el('small', 'No saved walking path from this business.');
+  if (!routes.length) group.append(el('small', 'No saved walking path from this business.'));
+
   const note = el('p', undefined, 'agentic-map-status');
   note.setAttribute('role', 'status');
   const fit = button('Fit walk', 'agentic-toolbar-item touch-action', () => mapView.setWalk(getActiveWalk()));
-  function showWalkDetails() {
-    const activeWalk = getActiveWalk();
-    note.hidden = !activeWalk;
-    fit.hidden = !activeWalk || !mapView.inView;
-    if (!activeWalk) { note.textContent = ''; return; }
-    const destination = rows.find(r => r.id === activeWalk.toId);
-    const direct = sphericalDistanceMeters(row.coords, destination.coords, 6371008.8);
-    note.textContent = 'Saved walking path between the mapped street access points. Estimated walk: ~' +
-      estimateWalkMinutes(activeWalk.meters) + ' min (' + formatDistance(activeWalk.meters) + '). The business pins are ' +
-      formatDistance(direct) + ' apart in a straight line.';
+  const routeToggles = [];
+
+  function buildOverlay(mode) {
+    if (!peers.length) return null;
+    const features = peers.map(peer => {
+      const directMeters = sphericalDistanceMeters(row.coords, peer.coords, 6371008.8);
+      const saved = routes.find(w => w.toId === peer.id);
+      if (mode === 'walk') {
+        const meters = saved ? saved.meters : directMeters;
+        return {
+          peer,
+          coordinates: saved ? saved.coordinates : [row.coords, peer.coords],
+          summary: '~' + estimateWalkingMinutes(meters) + ' min walk · ' + formatDistance(meters) + (saved ? '' : ' (est.)'),
+        };
+      }
+      return {
+        peer,
+        coordinates: [row.coords, peer.coords],
+        summary: formatDistance(directMeters) + ' direct',
+      };
+    });
+    const first = features[0];
+    return {
+      mode,
+      features,
+      calloutText: 'Nearest: ' + first.peer.name + ' · ' + first.summary,
+      anchorCoords: polylineMidpoint(first.coordinates),
+      summaryText: 'Nearby (' + (mode === 'walk' ? 'walking path' : 'straight-line') + '): ' +
+        features.map(f => f.peer.name + ' (' + f.summary + ')').join(' · '),
+    };
   }
+
+  let nearbyState = getNearbyState ? getNearbyState() : {enabled: false, mode: 'walk'};
+  let nearbyToggle = null, modeGroup = null, walkModeBtn = null, directModeBtn = null;
+
+  function syncState() {
+    const activeWalk = getActiveWalk();
+    fit.hidden = !activeWalk || !mapView.inView;
+    if (nearbyToggle) {
+      nearbyToggle.setAttribute('aria-pressed', String(nearbyState.enabled));
+      modeGroup.hidden = !nearbyState.enabled;
+      walkModeBtn.setAttribute('aria-pressed', String(nearbyState.mode === 'walk'));
+      directModeBtn.setAttribute('aria-pressed', String(nearbyState.mode === 'direct'));
+    }
+    if (activeWalk) {
+      const destination = rows.find(r => r.id === activeWalk.toId);
+      const direct = sphericalDistanceMeters(row.coords, destination.coords, 6371008.8);
+      note.hidden = false;
+      note.textContent = 'Saved walking path between the mapped street access points. Estimated walk: ~' +
+        estimateWalkingMinutes(activeWalk.meters) + ' min (' + formatDistance(activeWalk.meters) + '). The business pins are ' +
+        formatDistance(direct) + ' apart in a straight line.';
+      return;
+    }
+    if (nearbyState.enabled && peers.length) {
+      const overlay = buildOverlay(nearbyState.mode);
+      note.hidden = false;
+      note.textContent = overlay.summaryText;
+      return;
+    }
+    note.hidden = true;
+    note.textContent = '';
+  }
+
   for (const walk of routes) {
     const name = rows.find(r => r.id === walk.toId).name;
-    const label = 'Walk to ' + name + ' · ' + formatDistance(walk.meters) + ' · ~' + estimateWalkMinutes(walk.meters) + ' min';
+    const label = 'Walk to ' + name + ' · ' + formatDistance(walk.meters) + ' · ~' + estimateWalkingMinutes(walk.meters) + ' min';
     const toggle = button(label, 'agentic-toolbar-item touch-action', () => {
+      if (nearbyState.enabled) {
+        nearbyState = {enabled: false, mode: nearbyState.mode};
+        onChangeNearby?.(nearbyState, null);
+      }
       const next = onToggleWalk(walk);
-      for (const other of group.querySelectorAll('[aria-pressed]')) other.setAttribute('aria-pressed', String(other === toggle && Boolean(next)));
-      showWalkDetails();
+      for (const other of routeToggles) other.setAttribute('aria-pressed', String(other === toggle && Boolean(next)));
+      syncState();
     });
     toggle.setAttribute('aria-pressed', String(getActiveWalk() === walk));
+    routeToggles.push(toggle);
     group.append(toggle);
   }
-  showWalkDetails();
-  group.append(fit, note);
+  if (routes.length) group.append(fit);
+
+  if (peers.length && onChangeNearby) {
+    nearbyToggle = button('Nearby distances', 'agentic-toolbar-item touch-action', () => {
+      const nextEnabled = !nearbyState.enabled;
+      if (nextEnabled && getActiveWalk()) {
+        onToggleWalk(getActiveWalk());
+        for (const other of routeToggles) other.setAttribute('aria-pressed', 'false');
+      }
+      nearbyState = {enabled: nextEnabled, mode: nearbyState.mode};
+      onChangeNearby(nearbyState, nextEnabled ? buildOverlay(nearbyState.mode) : null);
+      syncState();
+    });
+    modeGroup = el('div', undefined, 'drawer-actions');
+    modeGroup.setAttribute('role', 'group');
+    modeGroup.setAttribute('aria-label', 'Distance mode');
+    const setMode = mode => {
+      if (nearbyState.mode === mode) return;
+      nearbyState = {enabled: true, mode};
+      onChangeNearby(nearbyState, buildOverlay(mode));
+      syncState();
+    };
+    walkModeBtn = button('Walking path', 'agentic-toolbar-item touch-action', () => setMode('walk'));
+    directModeBtn = button('Straight-line', 'agentic-toolbar-item touch-action', () => setMode('direct'));
+    modeGroup.append(walkModeBtn, directModeBtn);
+    group.append(nearbyToggle, modeGroup);
+  }
+
+  syncState();
+  group.append(note);
   return group;
 }
 
@@ -114,15 +219,15 @@ function currentSurface() {
   return 'board';
 }
 
-export function createListingView({panel, heading, intro, snapshot, shortlist, profileLink, browseReturnLink, showOnMap}) {
+export function createListingView({panel, heading, intro, snapshot, shortlist, profileLink, browseReturnLink, showOnMap, walkOnMap}) {
   const rows = snapshot.listings;
   const comparison = createComparison(new Set(rows.map(row => row.id)));
   const drawerHost = document.getElementById('detail-drawer');
   const drawer = drawerHost ? mountDetailDrawer(drawerHost, {
-    snapshot, shortlist, comparison, profileLink, showOnMap, metadata, formatWalkSummary,
+    snapshot, shortlist, comparison, profileLink, showOnMap, walkOnMap, metadata, formatWalkSummary,
   }) : null;
   const trayHost = document.getElementById('comparison-tray');
-  if (trayHost) mountComparisonTray(trayHost, {store: comparison, rows, profileLink, showOnMap});
+  if (trayHost) mountComparisonTray(trayHost, {createComparisonTray, store: comparison, rows, profileLink, showOnMap});
   registerCardActions(row => {
     const previewBtn = el('button', 'Preview details', 'agentic-toolbar-item preview-button');
     previewBtn.type = 'button';
@@ -171,6 +276,8 @@ export function createListingView({panel, heading, intro, snapshot, shortlist, p
         panel.append(el('h2', 'Follow this business'), socials);
       }
       const radius = el('select');
+      radius.id = 'listing-radius';
+      radius.name = 'listing-radius';
       const radiusField = el('label', 'Alternative search radius', 'radius-field');
       radiusField.append(radius);
       for (const km of [1, 5, 10, 20]) radius.add(new Option(km + ' km', String(km)));
@@ -191,7 +298,7 @@ export function createListingView({panel, heading, intro, snapshot, shortlist, p
           import('edition-walks').then(({default: saved}) => {
             const path = saved.find(w => w.fromId === row.id && w.toId === r.id);
             if (path && walk.isConnected) {
-              walk.textContent = ' · saved walking path ' + formatDistance(path.meters) + ' (~' + estimateWalkMinutes(path.meters) + ' min)';
+              walk.textContent = ' · saved walking path ' + formatDistance(path.meters) + ' (~' + estimateWalkingMinutes(path.meters) + ' min)';
             }
           }).catch(() => {});
         }

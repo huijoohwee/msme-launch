@@ -2,10 +2,17 @@ export function createMapSession({
   $, el, button, rows, phone, shortlist, metadata, saveButton,
   walkingActions, profileLink, state, onDrawResults, onSyncBrowseUrl,
 }) {
-  const onlineToggle = $('online-map-toggle'), onlineState = $('online-map-state');
+  const onlineToggle = $('online-map-toggle'), onlineState = $('online-map-state'), badgesToggle = $('map-badges-toggle');
   let mapView = null, mapPanel, loading = null, mapIssue = '';
-  let pendingCamera = null, activeWalk = null, pendingWalkTo = null;
+  let pendingCamera = null, activeWalk = null, pendingWalkTo = null, showBadges = false;
+  let nearbyState = {enabled: false, mode: 'walk'};
   let hoveredCardId = null, focusedCardId = null, pinPreviewId = null, wasOffline = false;
+
+  badgesToggle?.addEventListener('click', () => {
+    showBadges = !showBadges;
+    badgesToggle.setAttribute('aria-pressed', String(showBadges));
+    mapView?.setBadges?.(showBadges);
+  });
 
   const syncCardPreview = () => mapView?.preview?.(state.mapMode ? (hoveredCardId ?? focusedCardId) : null);
 
@@ -48,6 +55,8 @@ export function createMapSession({
     const detail = mapPanel.selection;
     detail.hidden = !row || !state.mapMode;
     if (detail.dataset.id !== (state.selected ?? '')) {
+      nearbyState = {enabled: false, mode: nearbyState.mode};
+      mapView?.setOverlay?.(null, false);
       detail.replaceChildren();
       detail.dataset.id = state.selected ?? '';
       if (row) {
@@ -61,6 +70,13 @@ export function createMapSession({
         const walks = mapView.online ? [] : [walkingActions({
           row, rows, mapView, getActiveWalk: () => activeWalk,
           onToggleWalk(walk) { activeWalk = activeWalk === walk ? null : walk; mapView.setWalk(activeWalk); onDrawResults(); return activeWalk; },
+          getNearbyState: () => nearbyState,
+          onChangeNearby(next, overlay) {
+            nearbyState = next;
+            if (overlay) activeWalk = null;
+            mapView.setOverlay?.(overlay);
+            onDrawResults();
+          },
         })];
         detail.append(info, actions, ...walks);
       }
@@ -98,6 +114,7 @@ export function createMapSession({
     onlineToggle.setAttribute('aria-pressed', String(on));
     $('online-credit').hidden = !on;
     activeWalk = null;
+    nearbyState = {enabled: false, mode: nearbyState.mode};
     delete mapPanel.selection.dataset.id; pick(state.selected); onDrawResults();
   }
 
@@ -141,6 +158,7 @@ export function createMapSession({
       state.followMap = false; $('map-area-filter').hidden = true; onDrawResults();
       mapPanel.status.textContent = mapIssue;
     }, () => { if (state.mapMode && state.followMap && mapView && !pendingCamera) onDrawResults(); }, setPinPreview);
+    if (showBadges) view.setBadges?.(true);
     if (view.walks.length) mapPanel.element.querySelector('.agentic-map-attribution').append($('walk-credit').content.cloneNode(true));
     return view;
   }
@@ -155,7 +173,8 @@ export function createMapSession({
       mapPanel.fit.disabled = !state.visible.some(row => row.coords);
       if (pendingWalkTo) {
         activeWalk = mapView.walks.find(walk => walk.fromId === state.selected && walk.toId === pendingWalkTo) ?? null;
-        mapView.setWalk(activeWalk, false); pendingWalkTo = null;
+        nearbyState = {enabled: false, mode: nearbyState.mode};
+        mapView.setWalk(activeWalk, !pendingCamera && Boolean(activeWalk)); pendingWalkTo = null;
         delete mapPanel.selection.dataset.id;
       }
       pick(state.selected);
@@ -188,7 +207,12 @@ export function createMapSession({
     canFilterByView: () => Boolean(mapView?.inView),
     hasMapIssue: () => Boolean(mapIssue),
     inView: coords => Boolean(mapView?.inView?.(coords)),
-    hasActiveWalk: () => Boolean(activeWalk),
+    hasActiveWalk: () => Boolean(activeWalk || nearbyState.enabled),
+    resetBadges() {
+      showBadges = false;
+      badgesToggle?.setAttribute('aria-pressed', 'false');
+      mapView?.setBadges?.(false);
+    },
     hasPendingCamera: () => Boolean(pendingCamera),
     setPending(camera = null, walkTo = null) { pendingCamera = camera; pendingWalkTo = walkTo; },
     camera: () => (state.mapMode ? mapView?.camera?.() : null),

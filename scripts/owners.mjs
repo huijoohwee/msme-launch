@@ -15,7 +15,7 @@ const assets = {
   'agentic-design-system': [
     'site/native-select.js','site/bottom-sheet.js','site/floating-panel.js','site/dropdown-menu.js','site/dashboard.mjs','site/toolbar-icons.js','site/icons.json','site/toolbar.css',
     'site/map-panel.js','site/map-panel.css','site/annotation-targets.js','site/calendar.mjs','site/calendar.css','site/popover-surface.css',
-    'site/collection-layout.css','site/floating-panel.css','site/vendor/shared-ui-profile.css',
+    'site/collection-layout.js','site/collection-layout.css','site/floating-panel.css','site/vendor/shared-ui-profile.css',
     'site/vendor/typography.css','site/vendor/graph-profile.css','site/vendor/base-profile.css',
     'site/THIRD-PARTY-NOTICES.txt','LICENSE',
   ],

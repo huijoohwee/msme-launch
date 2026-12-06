@@ -57,10 +57,12 @@ export async function buildEdition(sample=false) {
         'gateway-owner':ownerFile('agentic-gateway','resolver.mjs'),
         'map-panel-owner':ownerFile('agentic-design-system','site/map-panel.js'),
         'map-panel-style':ownerFile('agentic-design-system','site/map-panel.css'),
+        'collection-layout-owner':ownerFile('agentic-design-system','site/collection-layout.js'),
         'geo-views':ownerFile('agentic-geo','src/views.mjs'),
         'svg-view':ownerFile('agentic-geo','src/svg-view.mjs'),
         'directory-style':ownerFile('agentic-geo','src/directory-view.mjs'),
         'geo-owner':ownerFile('agentic-geo','src/core.mjs'),
+        'geo-routes':ownerFile('agentic-geo','src/routes.mjs'),
         'boundaries-owner':ownerFile('agentic-geo','src/boundaries.mjs'),
         ...Object.fromEntries(Object.entries({'shared-profile':'vendor/shared-ui-profile','shared-type':'vendor/typography','graph-profile':'vendor/graph-profile','base-profile':'vendor/base-profile','shared-collection':'collection-layout','shared-panel':'floating-panel','shared-calendar':'calendar'})
           .map(([key,file])=>[key,ownerFile('agentic-design-system','site/'+file+'.css')]))},
