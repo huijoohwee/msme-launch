@@ -6,6 +6,7 @@ import {directoryStyle, applyDirectoryPalette, directorySvgLayers} from 'directo
 import {createMapGroupMarker, createMapMarker, readMapPalette, setMapMarkerPreview} from 'map-panel-owner';
 import directory from 'singapore-directory';
 import walks from 'edition-walks';
+import {formatWalkSummary} from './compare.mjs';
 import 'map-panel-style';
 import 'map-style';
 
@@ -15,6 +16,19 @@ const GROUP_RADIUS_PX = 32;
 
 const emptyRoutes = {type: 'FeatureCollection', features: []};
 const pack = {...directory, route: emptyRoutes};
+function createWalkCallout(doc) {
+  const node = doc.createElement('div');
+  node.className = 'walk-callout';
+  node.setAttribute('role', 'status');
+  node.hidden = true;
+  return {
+    node,
+    sync(walk) {
+      node.hidden = !walk;
+      node.textContent = walk ? formatWalkSummary(walk.meters) : '';
+    },
+  };
+}
 
 // The opt-in online view (ML-F26) is Geo's 2d-modern. It skips the offline-only palette and walking-path layers.
 // shortcut: any map error returns to the offline map, even one failed tile. Upgrade if OpenFreeMap proves flaky (ML-Q21).
@@ -33,6 +47,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
   if (!map) return svgDirectory(container, onPick, palette, onPreview);
   container.dataset.view = 'offline-directory';
   const markers = new Map();
+  const callout = createWalkCallout(container.ownerDocument);
   let located = [], selectedId = null, previewId = null, groups = [], groupOf = new Map(), loaded = false, activeWalk = null, onFail;
   // Pixel distances change only with zoom, so groups are rebuilt on zoom and not on every pan frame.
   let viewportFrame = 0;
@@ -56,6 +71,8 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
     map.on('resize', queueViewport);
     if (!online) map.once('style.load', () => { loaded = true; updateTheme(); drawWalk(); });
     for (const marker of markers.values()) marker.addTo(map);
+    container.append(callout.node);
+    callout.sync(online ? null : activeWalk);
   }
   function updateTheme() {
     if (loaded) applyDirectoryPalette(map, pack, palette());
@@ -77,8 +94,12 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
     layoutGroups(); queueViewport();
   }
   attach(map);
+  new ResizeObserver(() => {
+    if (container.clientWidth && container.clientHeight) { map.resize(); layoutGroups(); }
+  }).observe(container);
   function setWalk(walk, fitRoute = true) {
     activeWalk = walk; drawWalk();
+    callout.sync(online ? null : activeWalk);
     if (walk && fitRoute) map.fitBounds(geographicBounds(walk.coordinates), {padding: 36, maxZoom: 16, duration: 0});
   }
   function syncPreview() {
@@ -190,7 +211,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
 
 function svgDirectory(container, onPick, palette, onPreview) {
   let currentRows = [], ids = null, activeWalk = null, previewId = null;
-  const targets = new Map();
+  const targets = new Map(), callout = createWalkCallout(container.ownerDocument);
   function fit() {
     const places = currentRows.map(row => ({id: row.id, label: 'Select ' + row.name, point: row.coords}));
     const colors = palette();
@@ -210,7 +231,8 @@ function svgDirectory(container, onPick, palette, onPreview) {
       target.addEventListener('focusout', () => onPreview?.(null));
       targets.set(id, target);
     }
-    container.replaceChildren(svg);
+    callout.sync(activeWalk);
+    container.replaceChildren(svg, callout.node);
   }
   let selectedId;
   function syncSelection() {

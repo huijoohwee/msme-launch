@@ -2,7 +2,9 @@ import {enhanceSelect} from 'dropdown-owner';
 import {openStreetMapPointLink, sphericalDistanceMeters} from 'geo-owner';
 import {nearbyAlternatives} from '../src/launches.mjs';
 import {shareLink} from './share.mjs';
-import {saveButton} from './shortlist.mjs';
+import {registerCardActions, saveButtonElement} from './shortlist.mjs';
+import {compareButton, createComparison, estimateWalkMinutes, formatDistance, formatWalkSummary, mountComparisonTray} from './compare.mjs';
+import {mountDetailDrawer} from './detail-drawer.mjs';
 
 const el = (tag, text, cls) => {
   const node = document.createElement(tag);
@@ -17,7 +19,7 @@ const button = (title, cls, action) => {
 const time = day => Object.assign(el('time', day), {dateTime: day});
 const outbound = (label, url, cls) => Object.assign(link(label, url, cls), {target: '_blank', rel: 'noopener noreferrer'});
 
-export const formatDistance = meters => meters < 1000 ? Math.round(meters) + ' m' : (meters / 1000).toFixed(1) + ' km';
+export {estimateWalkMinutes, formatDistance, formatWalkSummary};
 
 export function metadata(row) {
   const meta = el('div', undefined, 'listing-meta');
@@ -26,12 +28,12 @@ export function metadata(row) {
 }
 
 export function walkingActions({row, rows, mapView, getActiveWalk, onToggleWalk}) {
-  const group = el('div');
+  const group = el('div', undefined, 'walk-actions');
   const routes = mapView.walks.filter(walk => walk.fromId === row.id);
   if (!routes.length) return el('small', 'No saved walking path from this business.');
   const note = el('p', undefined, 'agentic-map-status');
   note.setAttribute('role', 'status');
-  const fit = button('Fit walk', 'agentic-toolbar-item', () => mapView.setWalk(getActiveWalk()));
+  const fit = button('Fit walk', 'agentic-toolbar-item touch-action', () => mapView.setWalk(getActiveWalk()));
   function showWalkDetails() {
     const activeWalk = getActiveWalk();
     note.hidden = !activeWalk;
@@ -39,11 +41,14 @@ export function walkingActions({row, rows, mapView, getActiveWalk, onToggleWalk}
     if (!activeWalk) { note.textContent = ''; return; }
     const destination = rows.find(r => r.id === activeWalk.toId);
     const direct = sphericalDistanceMeters(row.coords, destination.coords, 6371008.8);
-    note.textContent = 'Saved walking path between the mapped street access points. The business pins are ' + formatDistance(direct) + ' apart in a straight line.';
+    note.textContent = 'Saved walking path between the mapped street access points. Estimated walk: ~' +
+      estimateWalkMinutes(activeWalk.meters) + ' min (' + formatDistance(activeWalk.meters) + '). The business pins are ' +
+      formatDistance(direct) + ' apart in a straight line.';
   }
   for (const walk of routes) {
     const name = rows.find(r => r.id === walk.toId).name;
-    const toggle = button('Walk to ' + name + ' · ' + formatDistance(walk.meters), 'agentic-toolbar-item', () => {
+    const label = 'Walk to ' + name + ' · ' + formatDistance(walk.meters) + ' · ~' + estimateWalkMinutes(walk.meters) + ' min';
+    const toggle = button(label, 'agentic-toolbar-item touch-action', () => {
       const next = onToggleWalk(walk);
       for (const other of group.querySelectorAll('[aria-pressed]')) other.setAttribute('aria-pressed', String(other === toggle && Boolean(next)));
       showWalkDetails();
@@ -100,11 +105,41 @@ export function mountBriefForm(form, status) {
   });
 }
 
+function currentSurface() {
+  const hash = location.hash.slice(1);
+  if (hash.startsWith('listing/')) return 'listing';
+  if (hash === 'opening-pack') return 'pack';
+  if (hash === 'map' || hash.startsWith('map?')) return 'map';
+  if (hash === 'directory' || hash.startsWith('directory?')) return 'directory';
+  return 'board';
+}
+
 export function createListingView({panel, heading, intro, snapshot, shortlist, profileLink, browseReturnLink, showOnMap}) {
   const rows = snapshot.listings;
-  let radiusMenu;
+  const comparison = createComparison(new Set(rows.map(row => row.id)));
+  const drawerHost = document.getElementById('detail-drawer');
+  const drawer = drawerHost ? mountDetailDrawer(drawerHost, {
+    snapshot, shortlist, comparison, profileLink, showOnMap, metadata, formatWalkSummary,
+  }) : null;
+  const trayHost = document.getElementById('comparison-tray');
+  if (trayHost) mountComparisonTray(trayHost, {store: comparison, rows, profileLink, showOnMap});
+  registerCardActions(row => {
+    const previewBtn = el('button', 'Preview details', 'agentic-toolbar-item preview-button');
+    previewBtn.type = 'button';
+    previewBtn.setAttribute('aria-label', 'Preview details: ' + row.name);
+    previewBtn.addEventListener('click', () => drawer?.open(row, previewBtn));
+    return [compareButton(comparison, row), previewBtn];
+  });
+
+  let radiusMenu, lastSurface = currentSurface();
   return {
-    clear() { radiusMenu?.destroy(); radiusMenu = undefined; },
+    clear() {
+      radiusMenu?.destroy();
+      radiusMenu = undefined;
+      const surface = currentSurface();
+      if (surface === 'listing' || surface === 'pack' || surface !== lastSurface) drawer?.close(false);
+      lastSurface = surface;
+    },
     show(id) {
       const row = rows.find(r => r.id === id);
       panel.replaceChildren(browseReturnLink());
@@ -119,7 +154,7 @@ export function createListingView({panel, heading, intro, snapshot, shortlist, p
       panel.append(metadata(row));
       // ML-F26: the on-map action leads. The OpenStreetMap link (one public point, no request until followed) comes after it, as plain text.
       if (row.coords) panel.append(button('Show on the map', 'text-button', () => showOnMap(row)), ' ', outbound('Open in OpenStreetMap', openStreetMapPointLink(row.coords), 'text-button'));
-      panel.append(saveButton(shortlist, row), share, shareStatus, el('h2', 'Launch details'));
+      panel.append(saveButtonElement(shortlist, row), ' ', compareButton(comparison, row), ' ', share, shareStatus, el('h2', 'Launch details'));
       const dates = el('p');
       dates.append('Opened ', time(row.opened), ' · Launched ', time(row.day));
       panel.append(dates);
@@ -155,7 +190,9 @@ export function createListingView({panel, heading, intro, snapshot, shortlist, p
           // Saved walking paths load with the map data, so this adds nothing to the first page load.
           import('edition-walks').then(({default: saved}) => {
             const path = saved.find(w => w.fromId === row.id && w.toId === r.id);
-            if (path && walk.isConnected) walk.textContent = ' · saved walking path ' + formatDistance(path.meters);
+            if (path && walk.isConnected) {
+              walk.textContent = ' · saved walking path ' + formatDistance(path.meters) + ' (~' + estimateWalkMinutes(path.meters) + ' min)';
+            }
           }).catch(() => {});
         }
         alternatives.append(list);

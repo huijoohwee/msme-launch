@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {scanTouchTargets} from './round5.mjs';
+import {checkRound8} from './round8.mjs';
 
 const selected = page => page.getByRole('region', {name: 'Selected business'});
 const mapReady = page => page.locator('.agentic-map-group, .agentic-map-marker[data-id]:not([hidden]), svg.agentic-geo-svg [aria-label^="Select"]').first().waitFor({timeout: 20000});
@@ -297,4 +298,5 @@ export async function checkRound7(browser, url, width) {
   await checkPreviewAndGroups(browser, url, width);
   await checkMultiFilterLinks(browser, url, width);
   console.log(width + 'px sheet drag, full-map toggle, shortlist filter, sort, pin preview, group zoom and multi-filter links: passed');
+  await checkRound8(browser, url, width);
 }

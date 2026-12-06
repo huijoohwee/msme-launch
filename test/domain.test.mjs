@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {ownerImport,prepareOwners} from '../scripts/owners.mjs';
 import {board,filterListings,nearbyAlternatives,publicListings,singaporeDay,sortListings,validateRecords} from '../src/launches.mjs';
+import {createComparison,estimateWalkMinutes,formatDistance,formatWalkSummary} from '../web/compare.mjs';
 const samples=JSON.parse(readFileSync(new URL('../data/sample.json',import.meta.url)));
 const day='2026-12-02';
 test('board-day ignores legacy votes and orders name, submission timestamp and slug',()=>{
@@ -111,4 +112,38 @@ test('alternatives never include a listing without coordinates',()=>{
   const origin={id:'o',coords:[0,0],category:'Retail'};
   const rows=[origin,{...origin,id:'near',coords:[0,0.001]},{...origin,id:'nowhere',coords:null}];
   assert.deepEqual(nearbyAlternatives(rows,origin,5,()=>100).map(x=>x.r.id),['near']);
+});
+test('device-local comparison keeps zero unopted storage footprint, caps at three items, and cleans up when emptied',()=>{
+  const calls=[], backing=new Map();
+  const storage={
+    getItem:k=>backing.get(k)??null,
+    setItem:(k,v)=>{calls.push(['set',k,v]); backing.set(k,v);},
+    removeItem:k=>{calls.push(['remove',k]); backing.delete(k);},
+  };
+  const valid=new Set(['a','b','c','d']);
+  const store=createComparison(valid,storage);
+  assert.deepEqual(calls,[]);
+  assert.deepEqual(store.list(),[]);
+  assert.deepEqual(store.toggle('gone'),{ok:false,reason:'invalid'});
+  for (const id of ['a','b','c']) assert.deepEqual(store.toggle(id),{ok:true,selected:true});
+  assert.deepEqual(store.list(),['a','b','c']);
+  assert.deepEqual(store.toggle('d'),{ok:false,reason:'limit'});
+  assert.match(store.notice(),/Compare up to three businesses at once/);
+  assert.equal(backing.get('msme-launch.compare'),'["a","b","c"]');
+  store.toggle('b');
+  assert.equal(store.notice(),'');
+  assert.deepEqual(store.list(),['a','c']);
+  store.clear();
+  assert.equal(backing.size,0);
+  backing.set('msme-launch.compare',JSON.stringify(['c','withdrawn','a','c','b','d']));
+  assert.deepEqual(createComparison(valid,storage).list(),['c','a','b']);
+});
+test('walk duration and distance formatters use an 80 m/min pace without zero-minute positive walks',()=>{
+  assert.equal(estimateWalkMinutes(0),0);
+  assert.equal(estimateWalkMinutes(15),1);
+  assert.equal(estimateWalkMinutes(815.2),10);
+  assert.equal(formatDistance(815.2),'815 m');
+  assert.equal(formatDistance(3063.8),'3.1 km');
+  assert.equal(formatWalkSummary(815.2),'~10 min walk · 815 m');
+  assert.equal(formatWalkSummary(3063.8),'~38 min walk · 3.1 km');
 });
