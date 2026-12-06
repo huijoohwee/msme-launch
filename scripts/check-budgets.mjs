@@ -56,7 +56,7 @@ function hasApprovedDynamicHost(authority) {
 
 export function scanTextUrlFindings(text, relPath) {
   const findings = [];
-  for (const match of text.matchAll(/https?:\/\/[^\s"'`)>]+/g)) {
+  for (const match of text.matchAll(/https?:\/\/[^\s"'`)>]*/g)) {
     const raw = match[0].replace(/[.,;:!?]+$/, '');
     const authority = raw.slice(raw.indexOf('//') + 2).split(/[/?#]/, 1)[0];
     if (hasApprovedDynamicHost(authority)) continue;
@@ -159,6 +159,11 @@ export function verifyUrlAllowlistSelfCheck() {
   );
   assert.deepEqual(
     scanTextUrlFindings('const destination = `' + scheme + 'unapproved.${suffix}/path`;', 'composed.mjs')
+      .map(item => `${item.kind}:${item.host}`),
+    ['unapproved-url-host:<dynamic-or-missing>'],
+  );
+  assert.deepEqual(
+    scanTextUrlFindings('const destination = "' + scheme + '" + host + "/path";', 'split.mjs')
       .map(item => `${item.kind}:${item.host}`),
     ['unapproved-url-host:<dynamic-or-missing>'],
   );

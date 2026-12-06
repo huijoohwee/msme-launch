@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import test from 'node:test';
-import {checkRepositoryBudgets, verifyUrlAllowlistSelfCheck} from '../scripts/check-budgets.mjs';
+import {checkRepositoryBudgets, scanTextUrlFindings, verifyUrlAllowlistSelfCheck} from '../scripts/check-budgets.mjs';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 
@@ -14,6 +14,15 @@ test('authored repository files contain only allowlisted URL hosts and approved 
   const report = checkRepositoryBudgets({root: repoRoot});
   const urlFindings = report.findings.filter(f => f.kind.startsWith('unapproved-'));
   assert.deepEqual(urlFindings, []);
+});
+
+test('the URL host guard rejects URL schemes separated from dynamic authorities', () => {
+  const scheme = 'https' + '://';
+  assert.deepEqual(
+    scanTextUrlFindings('const destination = "' + scheme + '" + host + "/path";', 'split.mjs')
+      .map(item => `${item.kind}:${item.host}`),
+    ['unapproved-url-host:<dynamic-or-missing>'],
+  );
 });
 
 test('checkRepositoryBudgets rejects unallowlisted domains and external GitHub owners in tracked files', t => {
