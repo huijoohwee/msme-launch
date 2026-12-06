@@ -95,7 +95,11 @@ async function checkDrawerAndWalkCallout(browser, url, width) {
   await page.getByRole('link', {name: 'Browse the map'}).click();
   await mapReady(page);
   if (width === 360) await page.getByRole('button', {name: 'List', exact: true}).click();
-  await page.getByRole('button', {name: 'Select Second Stitch', exact: true}).click();
+  const stitchPin = page.getByRole('button', {name: 'Select Second Stitch', exact: true});
+  for (let zoom = 0; zoom < 4 && !await stitchPin.isVisible(); zoom++) {
+    await page.getByRole('button', {name: 'Zoom in', exact: true}).click();
+  }
+  await stitchPin.click();
   assert.equal(await selected(page).isVisible(), true);
   const callout = page.locator('#map .walk-callout');
   assert.equal(await callout.isVisible(), false);
@@ -124,6 +128,7 @@ async function checkDrawerAndWalkCallout(browser, url, width) {
   assert.equal(await drawer.isVisible(), false);
   await page.getByRole('link', {name: '← Back to map'}).click();
   await mapReady(page);
+  if (width === 360) await page.getByRole('button', {name: 'List', exact: true}).click();
   await selected(page).getByRole('button', {name: 'Walk to Paper Harbour · 3.1 km · ~38 min', exact: true}).click();
   assert.equal(await callout.isVisible(), false);
   await assertNoPopularity(page);
@@ -238,7 +243,11 @@ async function checkPointerFineMobile(browser, url) {
   await page.goto(url + '/#map');
   await mapReady(page);
   await page.getByRole('button', {name: 'List', exact: true}).click();
-  await page.getByRole('button', {name: 'Select Second Stitch', exact: true}).click();
+  const stitchPin = page.getByRole('button', {name: 'Select Second Stitch', exact: true});
+  for (let zoom = 0; zoom < 4 && !await stitchPin.isVisible(); zoom++) {
+    await page.getByRole('button', {name: 'Zoom in', exact: true}).click();
+  }
+  await stitchPin.click();
   await selected(page).getByRole('button', {name: 'Walk to Paper Harbour · 3.1 km · ~38 min', exact: true}).click();
   const mapTouchIssues = (await scanTouchTargets(page)).filter(item => !item.includes('agentic-map-marker'));
   assert.deepEqual(mapTouchIssues, []);
