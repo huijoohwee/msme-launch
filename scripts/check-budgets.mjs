@@ -40,17 +40,36 @@ function isAllowedHost(host) {
   return ALLOWED_URL_HOSTS.has(host) || host.endsWith('.msme-launch.pages.dev');
 }
 
+function hasApprovedDynamicHost(authority) {
+  const marker = authority.search(/\$\{|\+/);
+  if (marker < 0) return false;
+  const open = authority.indexOf('${', marker);
+  if (open < 0) return false;
+  const close = authority.indexOf('}', open + 2);
+  if (close < 0) return false;
+  const prefix = authority.slice(0, open);
+  const suffix = authority.slice(close + 1);
+  const dynamicPort = /^:\$\{[^}]+\}$/.test(suffix);
+  return (!prefix && (!suffix || dynamicPort))
+    || ((!prefix || prefix === 'dev.') && suffix === '.pages.dev');
+}
+
 export function scanTextUrlFindings(text, relPath) {
   const findings = [];
-  for (const match of text.matchAll(/https?:\/\/[^\s"'`)>\]}<]+/g)) {
+  for (const match of text.matchAll(/https?:\/\/[^\s"'`)>]+/g)) {
     const raw = match[0].replace(/[.,;:!?]+$/, '');
-    if (raw.includes('${') || raw.includes('+')) {
-      const prefix = raw.split(/\$\{|\+/)[0];
-      if (prefix.endsWith('.')) continue;
+    const authority = raw.slice(raw.indexOf('//') + 2).split(/[/?#]/, 1)[0];
+    if (hasApprovedDynamicHost(authority)) continue;
+    if (!authority || authority.includes('${') || authority.includes('+')) {
+      findings.push({kind: 'unapproved-url-host', path: relPath, host: '<dynamic-or-missing>', url: raw});
+      continue;
     }
     const clean = raw.split(/\$\{|\+/)[0];
     let parsed;
-    try { parsed = new URL(clean); } catch { continue; }
+    try { parsed = new URL(clean); } catch {
+      findings.push({kind: 'unapproved-url-host', path: relPath, host: '<invalid>', url: raw});
+      continue;
+    }
     const host = parsed.hostname.toLowerCase();
     if (!isAllowedHost(host)) {
       findings.push({kind: 'unapproved-url-host', path: relPath, host, url: clean});
@@ -59,6 +78,17 @@ export function scanTextUrlFindings(text, relPath) {
     }
   }
   return findings;
+}
+
+function scanRepositoryUrlFindings(content, relPath) {
+  if (relPath !== 'package-lock.json') return scanTextUrlFindings(content, relPath);
+
+  // Lockfile funding metadata is not an application destination; validate dependency sources.
+  let lock;
+  try { lock = JSON.parse(content); } catch { return scanTextUrlFindings(content, relPath); }
+  return Object.values(lock.packages ?? {}).flatMap(entry =>
+    typeof entry.resolved === 'string' ? scanTextUrlFindings(entry.resolved, relPath) : [],
+  );
 }
 
 function collectRegularFiles(dir, out = []) {
@@ -98,12 +128,12 @@ export function checkRepositoryBudgets({
     if (!bytes.isFile()) continue;
     if (bytes.size > largestBytes.bytes) largestBytes = {path: rel, bytes: bytes.size};
     if (bytes.size >= maxBytes) findings.push({kind: 'byte-budget', path: rel, bytes: bytes.size, maxBytes});
-    if (LINE_EXEMPT.has(rel)) continue;
     const content = readFileSync(full, 'utf8');
+    findings.push(...scanRepositoryUrlFindings(content, rel));
+    if (LINE_EXEMPT.has(rel)) continue;
     const lines = countLines(content);
     if (lines > largestLines.lines) largestLines = {path: rel, lines};
     if (lines > maxLines) findings.push({kind: 'line-budget', path: rel, lines, maxLines});
-    findings.push(...scanTextUrlFindings(content, rel));
   }
 
   for (const full of collectRegularFiles(join(root, 'dist'))) {
@@ -126,6 +156,18 @@ export function verifyUrlAllowlistSelfCheck() {
     scanTextUrlFindings(`Ref ${scheme}unapproved-host.invalid/x and ${scheme}github.com/example-org/example-repo`, 'bad.mjs')
       .map(item => `${item.kind}:${item.host}`),
     ['unapproved-url-host:unapproved-host.invalid', 'unapproved-github-owner:github.com'],
+  );
+  assert.deepEqual(
+    scanTextUrlFindings('const destination = `' + scheme + 'unapproved.${suffix}/path`;', 'composed.mjs')
+      .map(item => `${item.kind}:${item.host}`),
+    ['unapproved-url-host:<dynamic-or-missing>'],
+  );
+  const httpScheme = 'http' + '://';
+  const dynamicHostText = 'const host = `' + httpScheme + '${boundHost}:${port}`; const page = `'
+    + scheme + 'dev.${project}.pages.dev`;';
+  assert.deepEqual(
+    scanTextUrlFindings(dynamicHostText, 'dynamic.mjs'),
+    [],
   );
 }
 

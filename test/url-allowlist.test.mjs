@@ -25,11 +25,20 @@ test('checkRepositoryBudgets rejects unallowlisted domains and external GitHub o
     join(fixture, 'sample.mjs'),
     `export const bad = ["${scheme}unapproved-host.invalid/path", "${scheme}github.com/example-org/example-repo"];\n`,
   );
-  execFileSync('git', ['add', 'sample.mjs'], {cwd: fixture});
+  writeFileSync(
+    join(fixture, 'package-lock.json'),
+    JSON.stringify({
+      name: 'fixture',
+      lockfileVersion: 3,
+      packages: {'': {}, 'node_modules/fixture': {resolved: `${scheme}unapproved-host.invalid/lockfile`}},
+    }) + '\n'.repeat(650),
+  );
+  execFileSync('git', ['add', 'sample.mjs', 'package-lock.json'], {cwd: fixture});
   const report = checkRepositoryBudgets({root: fixture});
   assert.equal(report.ok, false);
   assert.deepEqual(
     report.findings.map(item => `${item.kind}:${item.path}`),
-    ['unapproved-url-host:sample.mjs', 'unapproved-github-owner:sample.mjs'],
+    ['unapproved-url-host:package-lock.json', 'unapproved-url-host:sample.mjs', 'unapproved-github-owner:sample.mjs'],
   );
+  assert.equal(report.findings.some(item => item.kind === 'line-budget' && item.path === 'package-lock.json'), false);
 });

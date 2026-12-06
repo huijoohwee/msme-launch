@@ -12,7 +12,7 @@
     "lane": "agentic-os start",
     "land": "agentic-os land",
     "budgets:check": "node scripts/check-budgets.mjs",
-    "check": "node scripts/check-budgets.mjs && node --test test/budgets.test.mjs test/domain.test.mjs test/concierge.test.mjs test/phrase.test.mjs test/daily-rebuild.test.mjs test/mcp-parity.test.mjs test/mcp-http.test.mjs && node scripts/build.mjs && node test/agents.mjs",
+    "check": "node scripts/check-budgets.mjs && node --test test/budgets.test.mjs test/url-allowlist.test.mjs test/domain.test.mjs test/concierge.test.mjs test/phrase.test.mjs test/daily-rebuild.test.mjs test/mcp-parity.test.mjs test/mcp-http.test.mjs && node scripts/build.mjs && node test/agents.mjs",
     "build": "node scripts/build.mjs",
     "dev": "node scripts/serve.mjs --sample",
     "preview": "node scripts/serve.mjs",
