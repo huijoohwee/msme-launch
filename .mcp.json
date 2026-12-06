@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "msme-launch": {
+      "command": "node",
+      "args": [
+        "scripts/mcp.mjs",
+        "--profile",
+        "all"
+      ],
+      "env": {
+        "MSME_MCP_PROFILE": "all"
+      }
+    }
+  }
+}

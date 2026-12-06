@@ -145,7 +145,11 @@ try {
     await checkPhoneBar(browser,url,width);
     const ctx=await browser.newContext({viewport:{width,height:850},hasTouch:width===360,colorScheme:'light'});
     await ctx.addInitScript(()=>Object.defineProperty(document,'modelContext',{configurable:true,value:{
-      registerTool(tool){ window.directoryTestTool=tool; }
+      registerTool(tool){
+        window.directoryTestTools ??= {};
+        window.directoryTestTools[tool.name] = tool;
+        window.directoryTestTool = tool;
+      }
     }}));
     const errors=[], external=[];
     const page=await ctx.newPage();
@@ -169,6 +173,18 @@ try {
     await page.waitForFunction(()=>window.directoryTestTool?.name==='query_launch_directory');
     const reply=await page.evaluate(()=>window.directoryTestTool.execute({route:'@today'}));
     assert.deepEqual(reply.native,agentRows);
+    const webMcpSummary=await page.evaluate(async()=>({
+      names:Object.keys(window.directoryTestTools).sort(),
+      annotations:window.directoryTestTools.query_launch_directory.annotations,
+      phrase:(await window.directoryTestTools.query_launch_directory.execute({route:'#directory',phrase:'food & drink in tiong bahru'})).native.map(r=>r.id),
+      listing:(await window.directoryTestTools.get_launch_listing.execute({slug:'common-loaf',radiusKm:20})).native,
+      areas:(await window.directoryTestTools.list_planning_areas.execute({region:'CENTRAL REGION'})).native,
+    }));
+    assert.deepEqual(webMcpSummary.names,['get_launch_listing','list_planning_areas','query_launch_directory']);
+    assert.deepEqual(webMcpSummary.annotations,{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false});
+    assert.deepEqual(webMcpSummary.phrase,['common-loaf']);
+    assert.equal(webMcpSummary.listing.walks[0].toSlug,'paper-harbour');
+    assert.equal(webMcpSummary.areas.metadata.license,'Singapore Open Data Licence');
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.ok(!await page.locator('.maplibregl-map').count());
     await page.evaluate(async()=>{await navigator.serviceWorker.ready; if(!navigator.serviceWorker.controller) await new Promise(done=>navigator.serviceWorker.addEventListener('controllerchange',done,{once:true}));});

@@ -1,4 +1,4 @@
-import {execFileSync} from 'node:child_process';
+import {execFileSync, spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, readFileSync, renameSync, writeFileSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
@@ -24,18 +24,33 @@ const assets = {
   'agentic-commerce-os': ['public/local-first/launch.js','public/local-first/drafts.js','public/local-first/record-links.js','LICENSE'],
   'agentic-gateway': ['resolver.mjs','vendor/agentic-base/record-links.mjs','LICENSE'],
 };
+const optionalAssets = {
+  'agentic-geo': ['src/boundaries.mjs'],
+};
 export function ownerFile(owner,path) {
   return resolve(root,'.cache','owners',owner,pins[owner],path);
 }
+function extractAsset(owner, path, required = true) {
+  const repo = join(workspace, owner);
+  if (!required) {
+    const probe = spawnSync('git', ['-C', repo, 'cat-file', '-e', pins[owner] + ':' + path]);
+    if (probe.status !== 0) return false;
+  }
+  const target = ownerFile(owner, path);
+  const bytes = execFileSync('git', ['-C', repo, 'show', pins[owner] + ':' + path], {maxBuffer: 1_000_000});
+  mkdirSync(dirname(target), {recursive: true});
+  if (existsSync(target) && readFileSync(target).equals(bytes)) return true;
+  const stage = target + '.' + process.pid + '.tmp';
+  writeFileSync(stage, bytes);
+  renameSync(stage, target);
+  return true;
+}
 export function prepareOwners() {
-  for (const [owner,paths] of Object.entries(assets)) {
-    for (const path of paths) {
-      const target = ownerFile(owner,path);
-      const bytes = execFileSync('git',['-C',join(workspace,owner),'show',pins[owner] + ':' + path],{maxBuffer:1_000_000});
-      mkdirSync(dirname(target),{recursive:true});
-      if (existsSync(target) && readFileSync(target).equals(bytes)) continue;
-      const stage=target+'.'+process.pid+'.tmp'; writeFileSync(stage,bytes); renameSync(stage,target);
-    }
+  for (const [owner, paths] of Object.entries(assets)) {
+    for (const path of paths) extractAsset(owner, path, true);
+  }
+  for (const [owner, paths] of Object.entries(optionalAssets)) {
+    for (const path of paths) extractAsset(owner, path, false);
   }
 }
 export const ownerImport = (owner,path) => import(pathToFileURL(ownerFile(owner,path)));

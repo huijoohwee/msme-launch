@@ -1,0 +1,65 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
+  "name": "io.github.huijoohwee/msme-launch",
+  "title": "MSME Launch",
+  "description": "Read-only Singapore MSME launch board, directory, walking alternatives, and URA 2019 planning-area MCP server",
+  "version": "0.2.0",
+  "repository": {
+    "url": "https://github.com/huijoohwee/msme-launch",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "msme-launch",
+      "version": "0.2.0",
+      "runtimeHint": "node",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "named",
+          "name": "--sample",
+          "description": "Serve the six-business fictional Singapore sample edition instead of the live snapshot",
+          "isRequired": false
+        },
+        {
+          "type": "named",
+          "name": "--profile",
+          "description": "Select exposed read-only tool subset: all, directory, or spatial",
+          "isRequired": false,
+          "choices": ["all", "directory", "spatial"]
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "MSME_MCP_PROFILE",
+          "description": "Default read-only tool profile when --profile is omitted (all, directory, spatial)",
+          "isRequired": false,
+          "isSecret": false,
+          "choices": ["all", "directory", "spatial"]
+        },
+        {
+          "name": "MSME_APPROVED_SOCIAL_HOSTS",
+          "description": "Comma-separated allowlist of exact HTTPS social hostnames projected into live listings",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "MSME_OWNER_ROOT",
+          "description": "Optional parent directory containing pinned owner Git repositories",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "http://127.0.0.1:4180/mcp"
+    }
+  ]
+}
