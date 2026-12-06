@@ -94,6 +94,9 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
     layoutGroups(); queueViewport();
   }
   attach(map);
+  new ResizeObserver(() => {
+    if (container.clientWidth && container.clientHeight) { map.resize(); layoutGroups(); }
+  }).observe(container);
   function setWalk(walk, fitRoute = true) {
     activeWalk = walk; drawWalk();
     callout.sync(online ? null : activeWalk);
