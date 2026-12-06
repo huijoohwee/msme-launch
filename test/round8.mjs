@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {scanTouchTargets} from './round5.mjs';
+import {checkRound9} from './round9.mjs';
 
 const selected = page => page.getByRole('region', {name: 'Selected business'});
 const mapReady = page => page.locator('.agentic-map-group, .agentic-map-marker[data-id]:not([hidden]), svg.agentic-geo-svg [aria-label^="Select"]').first().waitFor({timeout: 20000});
@@ -101,7 +102,7 @@ async function checkDrawerAndWalkCallout(browser, url, width) {
   }
   await stitchPin.click();
   assert.equal(await selected(page).isVisible(), true);
-  const callout = page.locator('#map .walk-callout');
+  const callout = page.locator('#map .agentic-map-route-callout');
   assert.equal(await callout.isVisible(), false);
 
   const walkBtn = selected(page).getByRole('button', {name: 'Walk to Paper Harbour · 3.1 km · ~38 min', exact: true});
@@ -158,9 +159,9 @@ async function checkDrawerAndWalkCallout(browser, url, width) {
   if (width === 360) await svgRun.page.getByRole('button', {name: 'List', exact: true}).click();
   await svgRun.page.locator('svg.agentic-geo-svg').getByRole('button', {name: 'Select Second Stitch', exact: true}).click();
   await selected(svgRun.page).getByRole('button', {name: 'Walk to Paper Harbour · 3.1 km · ~38 min', exact: true}).click();
-  assert.equal(await svgRun.page.locator('#map .walk-callout').textContent(), '~38 min walk · 3.1 km');
+  assert.equal(await svgRun.page.locator('#map .agentic-map-route-callout').textContent(), '~38 min walk · 3.1 km');
   await selected(svgRun.page).getByRole('button', {name: 'Walk to Paper Harbour · 3.1 km · ~38 min', exact: true}).click();
-  assert.equal(await svgRun.page.locator('#map .walk-callout').isVisible(), false);
+  assert.equal(await svgRun.page.locator('#map .agentic-map-route-callout').isVisible(), false);
   assert.deepEqual(svgRun.errors, []);
   await svgRun.ctx.close();
 }
@@ -280,4 +281,5 @@ export async function checkRound8(browser, url, width) {
   await checkComparisonTray(browser, url, width);
   if (width === 360) await checkPointerFineMobile(browser, url);
   console.log(width + 'px discovery brief, in-context preview drawer, walk callout and comparison tray: passed');
+  await checkRound9(browser, url, width);
 }

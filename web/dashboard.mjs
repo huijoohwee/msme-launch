@@ -66,6 +66,7 @@ function createDiscoveryBrief(rows) {
   const input = document.createElement('input');
   input.type = 'text';
   input.id = 'board-brief-input';
+  input.name = 'brief';
   input.placeholder = 'Describe an opening, category, or neighbourhood…';
   input.autocomplete = 'off';
   field.append(input);

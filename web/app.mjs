@@ -11,6 +11,7 @@ import {mountFilterChips} from './filter-chips.mjs';
 import {mountPhoneSheet} from './phone-sheet.mjs';
 import {createShortlist, mountShortlistPanel, saveButton} from './shortlist.mjs';
 import {createListingView, metadata, mountBriefForm, mountTheme, walkingActions} from './listing-view.mjs';
+import {mountBrowseBrief} from './browse-brief.mjs';
 import {createMapSession} from './map-session.mjs';
 
 const $ = id => document.getElementById(id);
@@ -36,6 +37,10 @@ const sinceCalendar = createCalendarNavigator(document, {
 });
 $('date-label').append(boardCalendar.element);
 $('since-label').append(sinceCalendar.element);
+for (const [cal, id] of [[boardCalendar, 'board-month'], [sinceCalendar, 'since-month']]) {
+  const field = cal.element.querySelector('input');
+  if (field) { field.id = id; field.name = id; }
+}
 function selectBoardDay(day) {
   const hash = day === snapshot.day ? '#board' : '#board/' + day;
   if (location.hash !== hash) history.pushState(null, '', hash);
@@ -70,6 +75,14 @@ const phraseLabels = {categories: labelsFor('category'), areas: labelsFor('area'
 const examples = $('phrase-examples');
 for (const phrase of examplePhrases(rows)) examples.append(button(phrase, 'text-button', () => { $('search').value = phrase; applyPhrase(); $('search').focus(); }));
 examples.hidden = !examples.children.length;
+const browseBrief = mountBrowseBrief($('browse-discovery'), {
+  rows, phraseLabels,
+  onApply(parsed) {
+    state.linkArea = false;
+    setFilters({query: parsed.query, category: parsed.category, area: parsed.area, since: sinceDay});
+    render(); syncBrowseUrl(true);
+  },
+});
 const chips = mountFilterChips($('filters'), key => {
   if (key === 'saved') { state.savedOnly = false; syncSavedToggle(); }
   else { if (key === 'area') state.linkArea = false; $(key).value = ''; }
@@ -158,9 +171,21 @@ function showOnMap(row) {
   state.linkArea = true; setFilters({area: row.area});
   location.hash = links.href({listing: row.id, area: row.area});
 }
+function walkOnMap(row, toId) {
+  state.linkArea = true; setFilters({area: row.area});
+  state.selected = row.id; state.followMap = false;
+  const target = links.href({listing: row.id, area: row.area});
+  if (location.hash === target) {
+    mapSession.setPending(null, toId);
+    void render();
+  } else {
+    state.pendingDrawerWalk = {fromId: row.id, toId};
+    location.hash = target;
+  }
+}
 const listingView = createListingView({
   panel: $('listing'), heading: $('heading'), intro: $('intro'),
-  snapshot, shortlist, profileLink, browseReturnLink, showOnMap,
+  snapshot, shortlist, profileLink, browseReturnLink, showOnMap, walkOnMap,
 });
 const mapSession = createMapSession({
   $, el, button, rows, phone, shortlist, metadata, saveButton,
@@ -231,6 +256,8 @@ function render() {
   phoneSheet.setFilters([$('category').value, $('area').value, useSaved ? 'Saved' : ''].filter(Boolean));
   $('planning-areas').hidden = !state.mapMode;
   $('map-area-filter').hidden = !state.mapMode || !mapSession.canFilterByView() || mapSession.hasMapIssue();
+  $('map-badges-toggle').hidden = !state.mapMode || mapSession.hasMapIssue();
+  browseBrief.setVisible((state.mapMode || state.dirMode) && !isListing && !isPack);
   $('workspace').classList.toggle('map-workspace', state.mapMode);
   mapSession.syncFullMap();
   const activeNav = isPack ? null : state.mapMode ? 'browse-map' : 'nav-' + state.route;
@@ -291,7 +318,9 @@ function applySelectionLink(oldHash = '') {
   state.linkArea = Boolean(found.row && !found.category && !found.since && !found.query);
   setFilters({area: found.area, category: found.category, since: found.since, query: found.query});
   state.selected = found.row?.id ?? null; state.followMap = false;
-  mapSession.setPending(found.row?.coords ? {center: found.row.coords, zoom: 14, bearing: 0, pitch: 0} : null, null);
+  const walkTo = found.row && state.pendingDrawerWalk?.fromId === found.row.id ? state.pendingDrawerWalk.toId : null;
+  state.pendingDrawerWalk = null;
+  mapSession.setPending(walkTo ? null : (found.row?.coords ? {center: found.row.coords, zoom: 14, bearing: 0, pitch: 0} : null), walkTo);
 }
 async function enterRoute(returning = false, browse = history.state?.browse, oldHash = '') {
   const restore = browse && browse.hash === browseHash();
@@ -317,6 +346,7 @@ $('map-area-filter').addEventListener('click', () => { state.followMap = !state.
 $('clear-filters').addEventListener('click', () => {
   if (state.mapMode) state.followMap = false;
   state.savedOnly = false; state.linkArea = false; syncSavedToggle();
+  browseBrief.reset(); mapSession.resetBadges();
   $('sort').value = 'launch';
   setFilters({since: state.route === 'board' ? sinceDay : ''});
   render(); syncBrowseUrl(); $('search').focus();
