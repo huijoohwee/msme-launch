@@ -102,7 +102,7 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
   #workspace.map-workspace:has(.feed[data-agentic-sheet-position="half"]) { --sheet-offset:45dvh }
   #workspace.map-workspace:has(.feed[data-agentic-sheet-position="full"]) { --sheet-offset:100dvh }
   #workspace.map-workspace #map-dock .agentic-map-selection { position:fixed; z-index:1; inset-inline:0; inset-block-end:var(--sheet-offset); max-block-size:40dvh; overflow:auto; margin:0; border-radius:0; background:var(--kg-surface-bg) }
-  #workspace.map-workspace:has(.feed[data-agentic-sheet-position="half"]) #map-dock .agentic-map-selection { max-block-size:24dvh }
+  #workspace.map-workspace:has(.feed[data-agentic-sheet-position="half"]) #map-dock .agentic-map-selection { max-block-size:17dvh }
   #selection > div:nth-child(2) { flex-wrap:wrap; padding-block:4px }
   #workspace.map-workspace #online-map { gap:2px 8px; padding:2px 8px }
   #workspace.map-workspace #online-map > p { flex:1 1 11rem; font-size:.6875rem; line-height:1.25 }
@@ -129,6 +129,8 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
 #online-map > p:empty, #online-map > [hidden] { display:none }
 #map { position:relative }
 .walk-callout { position:absolute; inset-block-end:8px; inset-inline-start:8px; z-index:2; pointer-events:none; padding:4px 10px; border:var(--kg-surface-border); border-radius:var(--agentic-control-radius); background:var(--kg-surface-bg); color:var(--kg-text-primary); font-size:var(--kg-text-xs); font-weight:600 }
+.walk-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:6px }
+.walk-actions > p { flex:1 0 100%; margin:0 }
 .row .save-button, .row .compare-button, .row .preview-button { margin:0 6px 6px 0 }
 .board-discovery { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; min-width:0; max-width:100%; padding:14px 18px; background:var(--kg-surface-bg); border:var(--kg-surface-border); border-radius:var(--agentic-panel-radius) }
 .board-discovery > label { display:grid; grid-template-columns:minmax(0,1fr); gap:5px; min-width:0; font-size:var(--kg-text-xs); font-weight:600; color:var(--kg-text-secondary) }

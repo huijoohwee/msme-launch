@@ -101,6 +101,12 @@ function createDiscoveryBrief(rows) {
 
   function go(view) {
     const parsed = phraseFilters(input.value, labels);
+    const search = document.getElementById('search');
+    const category = document.getElementById('category');
+    const area = document.getElementById('area');
+    if (search) search.value = parsed.query ?? '';
+    if (category) category.value = parsed.category ?? '';
+    if (area) area.value = parsed.area ?? '';
     location.hash = links.href({view, area: parsed.area, category: parsed.category, q: parsed.query});
   }
   const actions = document.createElement('div');

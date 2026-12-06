@@ -28,7 +28,7 @@ export function metadata(row) {
 }
 
 export function walkingActions({row, rows, mapView, getActiveWalk, onToggleWalk}) {
-  const group = el('div');
+  const group = el('div', undefined, 'walk-actions');
   const routes = mapView.walks.filter(walk => walk.fromId === row.id);
   if (!routes.length) return el('small', 'No saved walking path from this business.');
   const note = el('p', undefined, 'agentic-map-status');

@@ -110,6 +110,22 @@ async function checkDrawerAndWalkCallout(browser, url, width) {
   assert.equal(await callout.textContent(), '~38 min walk · 3.1 km');
   assert.equal(await callout.evaluate(node => getComputedStyle(node).pointerEvents), 'none');
   assert.match(await selected(page).innerText(), /Estimated walk: ~38 min \(3\.1 km\)/);
+  if (width === 360) {
+    // Verify half-sheet #selection stays clear below Zoom out even when #online-map wraps to 4+ lines on Linux.
+    await page.getByRole('button', {name: 'List', exact: true}).click();
+    assert.equal(await page.locator('.feed').getAttribute('data-agentic-sheet-position'), 'half');
+    const clearance = await page.evaluate(async () => {
+      const online = document.getElementById('online-map');
+      online.style.minHeight = '54px';
+      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const zoomOut = document.querySelector('button[aria-label="Zoom out"]').getBoundingClientRect();
+      const sel = document.getElementById('selection').getBoundingClientRect();
+      online.style.minHeight = '';
+      return {zoomOutBottom: zoomOut.bottom, selectionTop: sel.top};
+    });
+    assert.ok(clearance.selectionTop > clearance.zoomOutBottom, JSON.stringify(clearance));
+    await page.getByRole('button', {name: 'List', exact: true}).click();
+  }
 
   const mapHashBefore = await page.evaluate(() => location.hash);
   const mapPreviewBtn = selected(page).getByRole('button', {name: 'Preview details: Second Stitch', exact: true});
