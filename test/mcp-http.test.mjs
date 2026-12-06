@@ -169,3 +169,52 @@ test('scripts/mcp.mjs --http CLI serves /healthz, filters --profile, and shuts d
     await once(child, 'exit');
   }
 });
+
+test('default scripts/mcp.mjs --http (without --sample) supports per-call edition: "sample" and point lookup', async () => {
+  const child = spawn(process.execPath, [
+    'scripts/mcp.mjs', '--http', '--host', '127.0.0.1', '--port', '0',
+  ], {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
+
+  try {
+    const rl = createInterface({input: child.stdout});
+    const [firstLine] = await once(rl, 'line');
+    const info = JSON.parse(firstLine);
+    assert.equal(info.edition, 'live');
+
+    const rpc = async (id, name, args) => {
+      const res = await fetch(info.endpoint, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({jsonrpc: '2.0', id, method: 'tools/call', params: {name, arguments: args}}),
+      });
+      assert.equal(res.status, 200);
+      return (await res.json()).result;
+    };
+
+    const liveRes = await rpc(1, 'query_launch_directory', {});
+    assert.equal(liveRes.structuredContent.edition, 'live');
+    assert.equal(liveRes.structuredContent.emptyLiveEdition, true);
+    assert.match(liveRes.structuredContent.hint, /edition: "sample"/);
+
+    const sampleRes = await rpc(2, 'query_launch_directory', {
+      edition: 'sample',
+      phrase: 'food & drink in tiong bahru',
+    });
+    assert.equal(sampleRes.structuredContent.edition, 'sample');
+    assert.equal(sampleRes.structuredContent.fictionalSample, true);
+    assert.deepEqual(sampleRes.structuredContent.native.map(r => r.id), ['common-loaf']);
+
+    const listingRes = await rpc(3, 'get_launch_listing', {slug: 'common-loaf', edition: 'sample'});
+    assert.equal(listingRes.structuredContent.edition, 'sample');
+    assert.equal(listingRes.structuredContent.fictionalSample, true);
+    assert.equal(listingRes.structuredContent.native.listing.id, 'common-loaf');
+
+    const pointRes = await rpc(4, 'list_planning_areas', {point: [103.832, 1.284]});
+    assert.equal(pointRes.structuredContent.native.containingArea.id, 'sg-planning-area:bukit-merah');
+    assert.equal(pointRes.structuredContent.native.containingArea.name, 'Bukit Merah');
+    assert.equal(pointRes.structuredContent.native.containingArea.region, 'Central Region');
+  } finally {
+    child.kill('SIGTERM');
+    await once(child, 'exit');
+  }
+});

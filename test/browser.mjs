@@ -172,18 +172,20 @@ try {
     assert.equal(await page.locator('#edition').textContent(),'Sample edition');
     await page.waitForFunction(()=>window.directoryTestTool?.name==='query_launch_directory');
     const reply=await page.evaluate(()=>window.directoryTestTool.execute({route:'@today'}));
+    assert.equal(reply.edition,'sample'); assert.equal(reply.fictionalSample,true);
     assert.deepEqual(reply.native,agentRows);
     const webMcpSummary=await page.evaluate(async()=>({
       names:Object.keys(window.directoryTestTools).sort(),
       annotations:window.directoryTestTools.query_launch_directory.annotations,
       phrase:(await window.directoryTestTools.query_launch_directory.execute({route:'#directory',phrase:'food & drink in tiong bahru'})).native.map(r=>r.id),
       listing:(await window.directoryTestTools.get_launch_listing.execute({slug:'common-loaf',radiusKm:20})).native,
-      areas:(await window.directoryTestTools.list_planning_areas.execute({region:'CENTRAL REGION'})).native,
+      areas:(await window.directoryTestTools.list_planning_areas.execute({point:[103.832,1.284]})).native,
     }));
     assert.deepEqual(webMcpSummary.names,['get_launch_listing','list_planning_areas','query_launch_directory']);
     assert.deepEqual(webMcpSummary.annotations,{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false});
     assert.deepEqual(webMcpSummary.phrase,['common-loaf']);
     assert.equal(webMcpSummary.listing.walks[0].toSlug,'paper-harbour');
+    assert.equal(webMcpSummary.areas.containingArea.id,'sg-planning-area:bukit-merah');
     assert.equal(webMcpSummary.areas.metadata.license,'Singapore Open Data Licence');
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.ok(!await page.locator('.maplibregl-map').count());

@@ -4,7 +4,7 @@ Discover independent Singapore openings on a dated board, in a searchable direct
 
 ## Run locally
 
-Use Node 22.22 or later and npm. Place the six owner repositories named in `owners.json` alongside the primary product checkout, or set `MSME_OWNER_ROOT` to their parent. Each clone must contain its pinned Git object. The build extracts the selected bytes with `git show` and leaves owner checkouts untouched. The lifecycle harness and all third-party tools are pinned in the npm lock.
+Use Node 22.22 or later and npm. Place the seven owner repositories named in `owners.json` alongside the primary product checkout, or set `MSME_OWNER_ROOT` to their parent. Each clone must contain its pinned Git object. The build extracts the selected bytes with `git show` and leaves owner checkouts untouched. The lifecycle harness and all third-party tools are pinned in the npm lock.
 
 ```sh
 npm ci
@@ -47,12 +47,12 @@ Inspect a pack with `npm run concierge -- status PACK`. Use `feedback SLUG` to p
 
 `msme-launch` exposes the same read-only snapshot projection and bundled Singapore planning-area index across four local interfaces, negotiating MCP `2026-07-28` (`_meta` / `server/discover` and `initialize`), `2025-11-25`, and `2024-11-05` at `$0` cost with zero runtime npm dependencies:
 
-- **MCP `stdio` (default):** `node scripts/mcp.mjs [--sample] [--profile all|directory|spatial]` (or `npm run mcp`).
-- **Loopback stateless Streamable HTTP:** `node scripts/mcp.mjs --http --host 127.0.0.1 --port 4180 [--sample] [--profile all|directory|spatial]`. Serves `POST /mcp` (JSON-RPC 2.0 requests and `1..16` batches, `202` on notifications, `<= 256 KiB` wire cap returning `413` above limit), `OPTIONS /mcp` (`204`), `405` (`Allow: POST, OPTIONS`) on `GET` and `DELETE /mcp`, and `GET /healthz` (`200` JSON metadata), guarded by loopback `Origin`/`Host` DNS-rebinding checks (`403`) and strict security headers (`Cache-Control: no-store`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`). Hosted Cloudflare Pages remains pure static files with zero server endpoints.
+- **MCP `stdio` (default):** `node scripts/mcp.mjs [--live|--sample|--edition=live|sample] [--profile all|directory|spatial]` (or `npm run mcp`), honouring `MSME_EDITION=live|sample` when CLI edition flags are omitted.
+- **Loopback stateless Streamable HTTP:** `node scripts/mcp.mjs --http --host 127.0.0.1 --port 4180 [--live|--sample|--edition=live|sample] [--profile all|directory|spatial]`. Serves `POST /mcp` (JSON-RPC 2.0 requests and `1..16` batches, `202` on notifications, `<= 256 KiB` wire cap returning `413` above limit), `OPTIONS /mcp` (`204`), `405` (`Allow: POST, OPTIONS`) on `GET` and `DELETE /mcp`, and `GET /healthz` (`200` JSON metadata), guarded by loopback `Origin`/`Host` DNS-rebinding checks (`403`) and strict security headers (`Cache-Control: no-store`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`). Hosted Cloudflare Pages remains pure static files with zero server endpoints.
 - **Browser WebMCP (`web/tools.mjs`):** Lazy-loaded only when `document.modelContext` or `navigator.modelContext` exposes `registerTool`, adding zero initial-load bytes to `dist/`.
-- **CLI (`scripts/query.mjs`):** `npm run query` discovers routes; pass `@today`, `#directory`, `#category`, `#listing`, `#planning-areas`, or `/launch` with `--sample`, `--area`, `--category`, `--since`, `--query`, `--phrase`, `--sort`, `--slug`, `--radius`, `--region`, or `--point=lng,lat`.
+- **CLI (`scripts/query.mjs`):** `npm run query` discovers routes; pass `@today`, `#directory`, `#category`, `#listing`, `#planning-areas`, or `/launch` with `--live`, `--sample`, `--edition=live|sample`, `--area`, `--category`, `--since`, `--query`, `--phrase`, `--sort`, `--slug`, `--radius`, `--region`, or `--point=lng,lat`.
 
-Omitting `--sample` reads the live snapshot (`data/launches.json`, initially empty until approved founder launches publish); `--sample` serves the six fictional Singapore businesses (`data/sample.json` and `data/sample-walks.json`).
+By default (`MSME_EDITION=live`), `scripts/mcp.mjs` serves the live snapshot (`data/launches.json`, kept `[]` until approved founder launches publish) and stamps `edition: "live", emptyLiveEdition: true` plus an actionable `hint` when empty. Callers can pass `edition: "sample"` on any `query_launch_directory` or `get_launch_listing` call (or start with `MSME_EDITION=sample` / `--sample`) to lazily query the fictional Singapore sample edition (`data/sample.json` and `data/sample-walks.json`, stamped `edition: "sample", fictionalSample: true`) without modifying live data.
 
 #### Read-only tools
 
@@ -60,9 +60,9 @@ Every tool declares `annotations: {readOnlyHint: true, destructiveHint: false, i
 
 | Tool | Profiles | Inputs and invariants |
 |---|---|---|
-| `query_launch_directory` | `all`, `directory` | `route` (`@today`, `#directory`, `#category`, `/launch`), optional `day`, `area`, `category`, `since`, `query`, `phrase`, and `sort` (`launch`, `opened`, `name`). `@today` preserves strict alphabetical board order (`name`, `submitted`, `slug`) and rejects `sort`; `#directory` resolves exact published category/area phrases deterministically (`src/phrase.mjs`) with zero model calls and zero public counts or ranks. `/launch` returns `{ok: false, reason: "concierge-only"}`. |
-| `get_launch_listing` | `all`, `directory` | Required `slug` and optional `radiusKm` (`0 < radiusKm <= 50`, default `5`). Returns approved public fields, consented `founderNote`/`openingOffer`/`reviewUrl`/`socialUrls`, `openStreetMapUrl`, up to five nearest same-category `alternatives` (`agentic-geo` `sphericalDistanceMeters`), and validated OSRM pedestrian `walks` with ODbL attribution. |
-| `list_planning_areas` | `all`, `spatial` | Optional `region`, `query`, `area`, `point` (`[lng, lat]` WGS84), and `nearestLimit` (`1..10`, default `3`). Queries the 55 URA Master Plan 2019 planning areas, delegating polygon containment and nearest-area math to `agentic-geo` `./boundaries` (`createSgPlanningAreaIndex`) while preserving Singapore Open Data Licence attribution and the indicative-boundary caveat. |
+| `query_launch_directory` | `all`, `directory` | Optional `edition` (`live` or `sample`), `route` (`@today`, `#directory`, `#category`, `/launch`), `day`, `area`, `category`, `since`, `query`, `phrase`, and `sort` (`launch`, `opened`, `name`). `@today` preserves strict alphabetical board order (`name`, `submitted`, `slug`) and rejects `sort`; `#directory` resolves exact published category/area phrases deterministically (`src/phrase.mjs`) with zero model calls and zero public counts or ranks. `/launch` returns `{ok: false, reason: "concierge-only"}`. |
+| `get_launch_listing` | `all`, `directory` | Required `slug` and optional `edition` (`live` or `sample`) and `radiusKm` (`0 < radiusKm <= 50`, default `5`). Returns approved public fields, consented `founderNote`/`openingOffer`/`reviewUrl`/`socialUrls`, `openStreetMapUrl`, up to five nearest same-category `alternatives` (`agentic-geo` `sphericalDistanceMeters`), and validated OSRM pedestrian `walks` with ODbL attribution. |
+| `list_planning_areas` | `all`, `spatial` | Optional `region`, `query`, `area`, `point` (`[lng, lat]` WGS84), and `nearestLimit` (`1..10`, default `3`). Queries the 55 URA Master Plan 2019 planning areas with active polygon containment and nearest-area lookup via `agentic-geo` `./boundaries` (`createSgPlanningAreaIndex`, e.g. `[103.832, 1.284] -> Bukit Merah`), preserving Singapore Open Data Licence attribution and the indicative-boundary caveat. |
 
 #### Resources, prompt, skill, and manifests
 

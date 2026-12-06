@@ -5,12 +5,13 @@ import {prepareOwners} from './owners.mjs';
 import {snapshotFor} from './snapshot.mjs';
 import {bindDirectory} from './gateway.mjs';
 import {MODERN_PROTOCOL_VERSION, createMsmeMcpDispatcher} from '../src/mcp-protocol.mjs';
+import {normalizeEdition} from '../src/routes.mjs';
 import {startMcpHttpServer} from './mcp-http.mjs';
 
 export {MODERN_PROTOCOL_VERSION};
 
 export function parseMcpArgs(argv = process.argv.slice(2), env = process.env) {
-  let sample = false;
+  let edition = normalizeEdition(env.MSME_EDITION, 'live');
   let http = false;
   let host = env.MSME_MCP_HOST || '127.0.0.1';
   let port = Number(env.PORT ?? 4180);
@@ -18,7 +19,10 @@ export function parseMcpArgs(argv = process.argv.slice(2), env = process.env) {
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg === '--sample') sample = true;
+    if (arg === '--sample') edition = 'sample';
+    else if (arg === '--live') edition = 'live';
+    else if (arg === '--edition') edition = normalizeEdition(argv[++i], '');
+    else if (arg.startsWith('--edition=')) edition = normalizeEdition(arg.slice(10), '');
     else if (arg === '--http' || arg === '--transport=http') http = true;
     else if (arg === '--stdio' || arg === '--transport=stdio') http = false;
     else if (arg === '--transport') {
@@ -34,12 +38,13 @@ export function parseMcpArgs(argv = process.argv.slice(2), env = process.env) {
     else if (arg.startsWith('--profile=')) profile = arg.slice(10);
     else throw new Error(`Unknown MCP flag: ${arg}`);
   }
-  return {sample, http, host, port, profile};
+  return {edition, sample: edition === 'sample', http, host, port, profile};
 }
 
-export async function createMcpRuntime({sample = false, profile = 'all'} = {}) {
+export async function createMcpRuntime({sample, edition, profile = 'all'} = {}) {
   prepareOwners();
-  const snapshot = await snapshotFor(sample);
+  const resolvedEdition = edition !== undefined ? normalizeEdition(edition, 'live') : (sample ? 'sample' : 'live');
+  const snapshot = await snapshotFor(resolvedEdition === 'sample');
   const api = await bindDirectory(snapshot);
   const dispatcher = createMsmeMcpDispatcher(api, {profile});
   return {snapshot, api, dispatcher};

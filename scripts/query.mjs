@@ -1,32 +1,37 @@
 import {prepareOwners} from './owners.mjs';
 import {snapshotFor} from './snapshot.mjs';
 import {bindDirectory} from './gateway.mjs';
+import {decorateEditionEnvelope, normalizeEdition} from '../src/routes.mjs';
 
-function parseCli(argv) {
+function parseCli(argv, env = process.env) {
   const flags = {};
   const positionals = [];
+  let edition = normalizeEdition(env.MSME_EDITION, 'live');
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg === '--sample') { flags.sample = true; continue; }
+    if (arg === '--sample') { edition = 'sample'; continue; }
+    if (arg === '--live') { edition = 'live'; continue; }
     if (arg.startsWith('--')) {
       const eq = arg.indexOf('=');
       const key = eq > 0 ? arg.slice(2, eq) : arg.slice(2);
       const val = eq > 0 ? arg.slice(eq + 1) : argv[++i];
-      flags[key] = val;
+      if (key === 'edition') edition = normalizeEdition(val, '');
+      else flags[key] = val;
       continue;
     }
     positionals.push(arg);
   }
-  return {flags, positionals};
+  return {edition, flags, positionals};
 }
 
 prepareOwners();
-const {flags, positionals} = parseCli(process.argv.slice(2));
-const api = await bindDirectory(await snapshotFor(Boolean(flags.sample)));
+const {edition, flags, positionals} = parseCli(process.argv.slice(2));
+const snapshot = await snapshotFor(edition === 'sample');
+const api = await bindDirectory(snapshot);
 const [route, value] = positionals;
 
 let result;
-if (!route && !Object.keys(flags).some(k => k !== 'sample')) {
+if (!route && Object.keys(flags).length === 0) {
   result = api.discover();
 } else {
   const chosenRoute = route || (flags.slug ? '#listing' : flags.region || flags.point ? '#planning-areas' : flags.day ? '@today' : '#directory');
@@ -48,7 +53,8 @@ if (!route && !Object.keys(flags).some(k => k !== 'sample')) {
   for (const key of ['area', 'category', 'since', 'query', 'phrase', 'sort']) {
     if (flags[key] !== undefined && input[key] === undefined) input[key] = flags[key];
   }
-  result = await api.invoke(chosenRoute, input);
+  const raw = await api.invoke(chosenRoute, input);
+  result = chosenRoute === '#planning-areas' ? raw : decorateEditionEnvelope(raw, snapshot);
 }
 
 console.log(JSON.stringify(result, null, 2));

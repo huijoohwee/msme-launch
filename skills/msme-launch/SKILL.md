@@ -16,12 +16,17 @@ approval, network, or deployment authority.
 
 Start every discovery or neighbourhood request from the local snapshot and bundled boundaries:
 
-1. Read `msme://edition/info` to confirm the active edition (`live` or `sample`), Singapore
-   date (`Asia/Singapore`), published categories, and published neighbourhood labels.
-2. Call `list_planning_areas` (or read `msme://planning-areas`) when filtering by region,
+1. Read `msme://edition/info` to confirm the active edition (`live` or `sample`, controlled by
+   `MSME_EDITION=live|sample`, `--live`, or `--sample`), Singapore date (`Asia/Singapore`),
+   published categories, and published neighbourhood labels.
+2. When the default `live` edition has `emptyLiveEdition: true`, pass `edition: "sample"` on
+   `query_launch_directory` or `get_launch_listing` (or start with `MSME_EDITION=sample`) to
+   explore the fictional Singapore sample edition (`fictionalSample: true`) without modifying
+   `data/launches.json`.
+3. Call `list_planning_areas` (or read `msme://planning-areas`) when filtering by region,
    matching area names, or resolving `[longitude, latitude]` coordinates across the 55 URA
    Master Plan 2019 planning areas.
-3. Preserve the Singapore Open Data Licence attribution and state that simplified planning-area
+4. Preserve the Singapore Open Data Licence attribution and state that simplified planning-area
    rings are indicative boundaries, never cadastral or legal survey lines.
 
 ## Query the launch board and directory with browser parity
