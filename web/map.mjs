@@ -324,7 +324,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
 }
 
 function svgDirectory(container, onPick, palette, onPreview) {
-  let currentRows = [], ids = null, activeWalk = null, activeOverlay = null, previewId = null;
+  let currentRows = [], ids = null, activeWalk = null, activeOverlay = null, previewId = null, selectedEdgeId = null;
   const targets = new Map(), callout = createMapRouteCallout(container.ownerDocument, {label: 'Active walking route'});
   let renderedSvg = null;
   function fit() {
@@ -340,12 +340,13 @@ function svgDirectory(container, onPick, palette, onPreview) {
     const lineLabels = activeWalk
       ? ['Walking route to ' + (currentRows.find(row => row.id === activeWalk.toId)?.name ?? activeWalk.toId)]
       : activeOverlay?.features?.map((_feature,index) => 'Route ' + (index + 1)) ?? [];
+    const selectedLineIds = selectedEdgeId && lineIds.includes(selectedEdgeId) ? [selectedEdgeId] : [];
     const svg = renderSvgView(container.ownerDocument, {
       label: 'Singapore business locations · Offline directory · SVG fallback', places, layers, water: colors.water,
-      lines, lineIds, lineLabels,
+      lines, lineIds, lineLabels, selectedLineIds,
       width: Math.max(1, container.clientWidth), height: Math.max(1, container.clientHeight),
       onSelect: id => onPick(id, true),
-      onSelectEdge: () => fit(),
+      onSelectEdge: id => { selectedEdgeId = id; fit(); },
     });
     targets.clear();
     for (const target of svg.querySelectorAll('[data-place-id]')) {
@@ -391,8 +392,8 @@ function svgDirectory(container, onPick, palette, onPreview) {
   return {
     renderer: 'svg', update, fit() { fit(); syncSelection(); }, updateTheme() { fit(); syncSelection(); },
     focusPin: id => targets.get(id)?.focus(), preview, walks,
-    setWalk(walk) { activeWalk = walk; if (walk) activeOverlay = null; fit(); syncSelection(); },
-    setOverlay(overlay) { activeOverlay = overlay; if (overlay) activeWalk = null; fit(); syncSelection(); },
+    setWalk(walk) { selectedEdgeId = null; activeWalk = walk; if (walk) activeOverlay = null; fit(); syncSelection(); },
+    setOverlay(overlay) { selectedEdgeId = null; activeOverlay = overlay; if (overlay) activeWalk = null; fit(); syncSelection(); },
     setBadges() {},
   };
 }
