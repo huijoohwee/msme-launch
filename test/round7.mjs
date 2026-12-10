@@ -280,8 +280,10 @@ async function checkMultiFilterLinks(browser, url, width) {
   await page.waitForFunction(() => document.querySelector('.agentic-map-marker[data-id="moss-and-mortar"]')?.getAttribute('aria-pressed') === 'true');
   assert.equal(await page.locator('#area').inputValue(), 'Joo Chiat');
   assert.equal(await page.locator('#category').inputValue(), 'Retail');
-  assert.equal(await page.getByRole('searchbox').inputValue(), 'moss');
   assert.ok((await selected(page).textContent()).includes('Moss & Mortar'));
+  if (width === 360) await selected(page).getByRole('button', {name: 'Show in list', exact: true}).click();
+  await page.getByRole('searchbox').waitFor({state: 'visible'});
+  assert.equal(await page.getByRole('searchbox').inputValue(), 'moss');
   await page.goBack();
   assert.equal(await page.evaluate(() => location.hash), '#map');
   assert.equal(await page.locator('#category').inputValue(), '');

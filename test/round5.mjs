@@ -118,7 +118,9 @@ async function checkEscape(browser,url,width,noWebgl) {
   assert.equal(await selected(page).isVisible(),false);
   // A selection: Escape from inside the panel.
   await page.goto(url+'/'+hash); await mapReady(page);
-  await page.locator('#card-common-loaf[data-selected]').waitFor();
+  const selectedCard=page.locator('#card-common-loaf[data-selected]');
+  await selectedCard.waitFor({state:width===360?'attached':'visible'});
+  if (width===360) await selected(page).waitFor({state:'visible'});
   const profile=selected(page).locator('a.row-title');
   await profile.waitFor();
   await profile.focus();

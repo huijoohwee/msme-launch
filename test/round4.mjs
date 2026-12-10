@@ -21,8 +21,12 @@ export async function checkSelectionLink(browser,url,width) {
   assert.ok((await selected(page).textContent()).includes('Common Loaf'));
   assert.equal(await page.evaluate(()=>location.hash),'#map?area=Tiong+Bahru&listing=common-loaf');
   // The link never picks up the shortlist, phrase, camera or category.
-  await page.locator('#results').getByRole('button',{name:'Save to shortlist: Common Loaf',exact:true}).click();
+  const save=width===360
+    ? selected(page).getByRole('button',{name:'Save to shortlist: Common Loaf',exact:true})
+    : page.locator('#results').getByRole('button',{name:'Save to shortlist: Common Loaf',exact:true});
+  await save.click();
   await page.getByRole('button',{name:'Zoom in',exact:true}).click();
+  if (width===360) await selected(page).getByRole('button',{name:'Show in list'}).click();
   await page.locator('#card-paper-harbour').getByText('Locate on map').click();
   const hash=()=>page.evaluate(()=>location.hash);
   assert.equal(await hash(),'#map?area=Tiong+Bahru&listing=paper-harbour');

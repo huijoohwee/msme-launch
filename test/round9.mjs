@@ -115,6 +115,7 @@ async function checkNearbyConnectorsAndBadges(browser, url, width) {
   await page.locator('#clear-filters').click();
   assert.equal(await badgesBtn.getAttribute('aria-pressed'), 'false', 'Clear filters resets Category badges');
   assert.equal(await page.locator('.agentic-map-marker-badge').count(), 0);
+  if (width === 360) await page.locator('.phone-bar > button', {hasText: 'Filters'}).click();
   await badgesBtn.click();
   const badges = await page.locator('.agentic-map-marker[data-id] .agentic-map-marker-badge').allTextContents();
   assert.deepEqual([...new Set(badges)].sort(), ['Food & drink', 'Retail', 'Services']);
