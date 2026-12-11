@@ -132,11 +132,17 @@ export async function checkMapArea(browser,url,width) {
       }:undefined);
       await screenMatches(page);
     }
-    await page.getByText(/^No businesses in this map area/).waitFor({timeout:6000});
+    if (width===360) {
+      const list=page.getByRole('button',{name:'List',exact:true});
+      if (await page.locator('.feed').getAttribute('data-agentic-sheet-position')!=='collapsed') await list.click();
+      await page.waitForFunction(()=>document.querySelector('.feed')?.dataset.agenticSheetPosition==='collapsed');
+    }
+    const emptyAreaStatus=page.locator('#map-state').filter({hasText:/^0 of \d+ mapped businesses in view\./});
+    await emptyAreaStatus.waitFor({state:'visible',timeout:6000});
     assert.equal(await cards.count(),0);
     assert.equal(await walk.getAttribute('aria-pressed'),'true');
     await page.reload();
-    await page.getByText(/^No businesses in this map area/).waitFor();
+    await emptyAreaStatus.waitFor({state:'visible'});
     assert.equal(await walk.getAttribute('aria-pressed'),'true');
     await page.waitForFunction(()=>window.testWalkingGeometry?.length>2);
     assert.deepEqual(await page.evaluate(()=>window.testWalkingGeometry),expected);
@@ -146,14 +152,19 @@ export async function checkMapArea(browser,url,width) {
     assert.equal(await cards.count(),2);
     await pan(page,width===360);
     await page.waitForFunction(()=>!document.getElementById('card-common-loaf'));
+    assert.equal(await walk.getAttribute('aria-pressed'),'true');
     await page.getByRole('button',{name:'Show in list'}).click();
     await page.waitForFunction(()=>document.activeElement?.closest('#card-common-loaf'));
-    assert.equal(await walk.getAttribute('aria-pressed'),'true');
     await page.getByRole('button',{name:'Fit locations'}).click();
     await screenMatches(page);
     assert.equal(await cards.count(),5);
     await control.click();
     assert.equal(await cards.count(),6);
+    if (width===360) {
+      const list=page.getByRole('button',{name:'List',exact:true});
+      if (await list.getAttribute('aria-expanded')==='false') await list.click();
+      await page.getByRole('searchbox').waitFor({state:'visible'});
+    }
     await page.getByRole('searchbox').fill('Roving');
     assert.equal(await page.getByRole('region',{name:'Selected business'}).isVisible(),false);
     await control.click();

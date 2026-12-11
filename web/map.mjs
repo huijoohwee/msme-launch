@@ -18,6 +18,10 @@ const home = {center: [103.846, 1.33], zoom: 10};
 // PRD ML-V11 fixes 32 px. shortcut: phone markers are 44 px, so pins 32-44 px apart still overlap. Upgrade if ML-V11 changes.
 const GROUP_RADIUS_PX = 32;
 
+function mapTargetToken(value) {
+  return Array.from(String(value ?? ''), character => character.codePointAt(0).toString(36)).join('-') || '0';
+}
+
 const emptyRoutes = {type: 'FeatureCollection', features: []};
 const pack = {...directory, route: emptyRoutes};
 
@@ -54,7 +58,8 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
   if (!map) return svgDirectory(container, onPick, palette, onPreview);
   container.dataset.view = 'offline-directory';
   const markers = new Map(), rowsById = new Map();
-  const callout = createMapRouteCallout(container.ownerDocument);
+  const callout = createMapRouteCallout(container.ownerDocument, {label: 'Active walking route'});
+  let edgeMarker = null;
   let located = [], selectedId = null, previewId = null, groups = [], groupOf = new Map(), loaded = false;
   let activeWalk = null, activeOverlay = null, showBadges = false, onFail;
   // Pixel distances change only with zoom, so groups are rebuilt on zoom and not on every pan frame.
@@ -126,11 +131,31 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
         : emptyRoutes;
     map.getSource('directory-route').setData(data).catch(onError);
   }
+  function syncEdgeMarker() {
+    edgeMarker?.remove();
+    edgeMarker = null;
+    if (!activeWalk || online) return;
+    const from = rowsById.get(activeWalk.fromId)?.name ?? activeWalk.fromId;
+    const to = rowsById.get(activeWalk.toId)?.name ?? activeWalk.toId;
+    const selectionTarget = 'directory.edge.' + mapTargetToken(activeWalk.fromId) + '.' + mapTargetToken(activeWalk.toId);
+    const target = createMapMarker(container.ownerDocument, {
+      label: `Select walking route from ${from} to ${to}`,
+      glyph: '↔',
+      selectionTarget,
+      onSelect: () => {
+        const pad = safePadding(container, {top: 36, right: 48, bottom: 36 + sheetOverlap(container), left: 36});
+        map.fitBounds(geographicBounds(activeWalk.coordinates), {padding: pad, maxZoom: 16, duration: 0});
+      },
+    });
+    target.setAttribute('data-selection-target', selectionTarget);
+    edgeMarker = new Marker({element: target}).setLngLat(polylineMidpoint(activeWalk.coordinates)).addTo(map);
+  }
   // Same markers, groups, selection and camera on the other map. Nothing is kept for the next visit.
   function setOnline(on, fail) {
     if (on === online) return;
     const camera = {center: map.getCenter().toArray(), zoom: map.getZoom()};
     map.remove();
+    edgeMarker = null;
     online = on; if (on) onFail = fail; activeWalk = null; activeOverlay = null;
     try { attach(open(on, camera)); } catch (error) {
       if (!on) throw error;
@@ -147,6 +172,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
     activeWalk = walk;
     if (walk) activeOverlay = null;
     drawWalk();
+    syncEdgeMarker();
     if (walk && fitRoute) {
       const pad = safePadding(container, {top: 36, right: 48, bottom: 36 + sheetOverlap(container), left: 36});
       map.fitBounds(geographicBounds(walk.coordinates), {padding: pad, maxZoom: 16, duration: 0});
@@ -157,6 +183,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
     activeOverlay = overlay;
     if (overlay) activeWalk = null;
     drawWalk();
+    syncEdgeMarker();
     if (overlay?.features?.length && fitOverlay) {
       const pts = overlay.features.flatMap(f => f.coordinates);
       const pad = safePadding(container, {top: 40, right: 56, bottom: 40 + sheetOverlap(container), left: 40});
@@ -184,6 +211,10 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
     previewId = id || null;
     syncPreview();
   }
+  function previewTarget(id) {
+    preview(id);
+    onPreview?.(id);
+  }
   function fit() {
     map.resize();
     const points = [...markers.values()].map(marker => marker.getLngLat().toArray());
@@ -210,16 +241,19 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
     for (const row of located) {
       let marker = markers.get(row.id);
       if (!marker) {
+        const selectionTarget = 'directory.poi.' + mapTargetToken(row.id);
         const pin = createMapMarker(container.ownerDocument, {
           label: 'Select ' + row.name, glyph: [...row.name.trim()][0],
           badge: showBadges ? row.category : undefined,
+          selectionTarget,
           onSelect: () => onPick(row.id, true),
         });
+        pin.setAttribute('data-selection-target', selectionTarget);
         pin.dataset.id = row.id;
-        pin.addEventListener('pointerenter', () => onPreview?.(row.id));
-        pin.addEventListener('pointerleave', () => onPreview?.(null));
-        pin.addEventListener('focusin', () => onPreview?.(row.id));
-        pin.addEventListener('focusout', () => onPreview?.(null));
+        pin.addEventListener('pointerenter', () => previewTarget(row.id));
+        pin.addEventListener('pointerleave', () => previewTarget(null));
+        pin.addEventListener('focusin', () => previewTarget(row.id));
+        pin.addEventListener('focusout', () => previewTarget(null));
         marker = new Marker({element: pin}).setLngLat(row.coords).addTo(map);
         // The native button owns the interaction role; MapLibre defaults custom markers to images.
         pin.setAttribute('role', 'button');
@@ -249,8 +283,10 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
       const members = memberRows.map(row => ({id: row.id, label: row.name}));
       const bounds = geographicBounds(memberRows.map(row => row.coords));
       const distinct = bounds[0][0] < bounds[1][0] || bounds[0][1] < bounds[1][1];
+      const selectionTarget = 'directory.poi-group.' + group.ids.map(mapTargetToken).sort().join('.');
       const wrap = createMapGroupMarker(container.ownerDocument, {
         label: members.length + ' businesses here', countLabel: String(members.length), members,
+        selectionTarget,
         onSelect: id => onPick(id, true),
         onActivate() {
           if (!distinct || map.getZoom() >= 15.9) return false;
@@ -261,6 +297,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
           return true;
         },
       });
+      wrap.querySelector('button')?.setAttribute('data-selection-target', selectionTarget);
       wrap.dataset.memberIds = group.ids.join(' ');
       for (const id of group.ids) { markers.get(id).getElement().hidden = true; groupOf.set(id, wrap); }
       groups.push(new Marker({element: wrap}).setLngLat(map.unproject([group.x, group.y])).addTo(map));
@@ -287,8 +324,9 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
 }
 
 function svgDirectory(container, onPick, palette, onPreview) {
-  let currentRows = [], ids = null, activeWalk = null, activeOverlay = null, previewId = null;
-  const targets = new Map(), callout = createMapRouteCallout(container.ownerDocument);
+  let currentRows = [], ids = null, activeWalk = null, activeOverlay = null, previewId = null, selectedEdgeId = null;
+  const targets = new Map(), callout = createMapRouteCallout(container.ownerDocument, {label: 'Active walking route'});
+  let renderedSvg = null;
   function fit() {
     const places = currentRows.map(row => ({id: row.id, label: 'Select ' + row.name, point: row.coords}));
     const colors = palette();
@@ -296,11 +334,19 @@ function svgDirectory(container, onPick, palette, onPreview) {
     const lines = activeWalk
       ? [activeWalk.coordinates]
       : activeOverlay?.features?.length ? activeOverlay.features.map(f => f.coordinates) : [];
+    const lineIds = activeWalk
+      ? [activeWalk.fromId + '-' + activeWalk.toId]
+      : activeOverlay?.features?.map((feature,index) => feature.id ?? 'overlay-' + (index + 1)) ?? [];
+    const lineLabels = activeWalk
+      ? ['Walking route to ' + (currentRows.find(row => row.id === activeWalk.toId)?.name ?? activeWalk.toId)]
+      : activeOverlay?.features?.map((_feature,index) => 'Route ' + (index + 1)) ?? [];
+    const selectedLineIds = selectedEdgeId && lineIds.includes(selectedEdgeId) ? [selectedEdgeId] : [];
     const svg = renderSvgView(container.ownerDocument, {
       label: 'Singapore business locations · Offline directory · SVG fallback', places, layers, water: colors.water,
-      lines,
+      lines, lineIds, lineLabels, selectedLineIds,
       width: Math.max(1, container.clientWidth), height: Math.max(1, container.clientHeight),
       onSelect: id => onPick(id, true),
+      onSelectEdge: id => { selectedEdgeId = id; fit(); },
     });
     targets.clear();
     for (const target of svg.querySelectorAll('[data-place-id]')) {
@@ -313,7 +359,10 @@ function svgDirectory(container, onPick, palette, onPreview) {
     }
     const text = activeWalk ? formatWalkSummary(activeWalk.meters) : (activeOverlay ? activeOverlay.calloutText : '');
     if (text) callout.setText(text); else callout.clear();
-    container.replaceChildren(svg, callout.element);
+    if (renderedSvg?.parentElement === container) renderedSvg.replaceWith(svg);
+    else container.prepend(svg);
+    renderedSvg = svg;
+    if (callout.element.parentElement !== container) container.append(callout.element);
   }
   let selectedId;
   function syncSelection() {
@@ -343,8 +392,8 @@ function svgDirectory(container, onPick, palette, onPreview) {
   return {
     renderer: 'svg', update, fit() { fit(); syncSelection(); }, updateTheme() { fit(); syncSelection(); },
     focusPin: id => targets.get(id)?.focus(), preview, walks,
-    setWalk(walk) { activeWalk = walk; if (walk) activeOverlay = null; fit(); syncSelection(); },
-    setOverlay(overlay) { activeOverlay = overlay; if (overlay) activeWalk = null; fit(); syncSelection(); },
+    setWalk(walk) { selectedEdgeId = null; activeWalk = walk; if (walk) activeOverlay = null; fit(); syncSelection(); },
+    setOverlay(overlay) { selectedEdgeId = null; activeOverlay = overlay; if (overlay) activeWalk = null; fit(); syncSelection(); },
     setBadges() {},
   };
 }

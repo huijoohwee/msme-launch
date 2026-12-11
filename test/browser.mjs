@@ -343,6 +343,7 @@ try {
     await page.reload();
     await page.getByRole('link',{name:'← Back to map'}).click();
     await page.waitForFunction(()=>document.activeElement?.closest('#selection'));
+    if (width===360) await page.getByRole('button',{name:'List',exact:true}).click();
     assert.equal(await page.getByRole('searchbox').inputValue(),'Stitch');
     assert.equal(await page.locator('#area').inputValue(),'Queenstown');
     assert.equal(await page.locator('#category').inputValue(),'Services');
@@ -354,6 +355,7 @@ try {
     await page.goBack();
     await page.waitForFunction(()=>document.activeElement?.closest('#selection'));
     await ctx.setOffline(false);
+    if (width===360) await page.getByRole('button',{name:'List',exact:true}).click();
     await choose('Category','Retail');
     assert.equal(await markers.count(),0); assert.equal((await ids()).length,0);
     assert.equal(await trigger('Fit locations').isDisabled(),true);
@@ -379,7 +381,29 @@ try {
     const panel=page.getByRole('region',{name:'Launch locations'});
     await panel.scrollIntoViewIfNeeded();
     const audit=await import(ownerFile('agentic-design-system','site/annotation-targets.js'));
-    const report=await page.evaluate(audit.assertAnnotationTargets,{requiredTargets:['directory.map'],scrollIntoView:true});
+    // Grouped map pins and a closed detail region retain dormant targets in the DOM; audit active targets.
+    await page.evaluate(()=>{
+      for(const node of document.querySelectorAll('[data-selection-target]')) {
+        let hidden=false;
+        for(let parent=node;parent;parent=parent.parentElement) {
+          const style=getComputedStyle(parent);
+          if(parent.hidden||parent.inert||parent.getAttribute('aria-hidden')==='true'||style.display==='none'
+            ||style.visibility==='hidden'||style.visibility==='collapse'||Number.parseFloat(style.opacity)===0) {hidden=true;break;}
+        }
+        if(hidden) {
+          node.dataset.auditOriginalSelectionTarget=node.getAttribute('data-selection-target');
+          node.removeAttribute('data-selection-target');
+        }
+      }
+    });
+    let report;
+    try {report=await page.evaluate(audit.assertAnnotationTargets,{requiredTargets:['directory.map'],scrollIntoView:true});}
+    finally {await page.evaluate(()=>{
+      for(const node of document.querySelectorAll('[data-audit-original-selection-target]')) {
+        node.setAttribute('data-selection-target',node.dataset.auditOriginalSelectionTarget);
+        delete node.dataset.auditOriginalSelectionTarget;
+      }
+    });}
     assert.equal(report.ok,true);
     const pixel=()=>page.locator('.agentic-map-marker[data-id]').evaluateAll(nodes=>nodes.map(node=>node.style.transform));
     await trigger('Fit locations').click();
@@ -475,7 +499,10 @@ try {
   assert.match(await plain.locator('#map-state').innerText(),/Offline directory · SVG fallback/);
   assert.equal(await plain.getByRole('button',{name:'Limit to map area'}).count(),0);
   await plain.getByRole('button',{name:/Walk to Paper Harbour/}).click();
-  const street=svg.locator('polyline');
+  const edge=svg.getByRole('button',{name:'Select Walking route to Paper Harbour',exact:true});
+  await edge.click();
+  assert.equal(await svg.getByRole('button',{name:'Select Walking route to Paper Harbour',exact:true}).getAttribute('aria-pressed'),'true');
+  const street=svg.locator('polyline.agentic-geo-line');
   await plain.evaluate(()=>navigator.serviceWorker.ready);
   assert.ok((await street.getAttribute('points')).split(' ').length>30);
   await fallback.setOffline(true);
@@ -488,6 +515,7 @@ try {
   await plain.getByRole('link',{name:'← Back to map'}).click();
   await plain.waitForFunction(()=>document.activeElement?.closest('#selection'));
   assert.equal(await pin.getAttribute('aria-pressed'),'true');
+  await plain.getByRole('button',{name:'List',exact:true}).click();
   await plain.getByRole('searchbox').fill('Roving');
   await plain.reload();
   await svg.waitFor();

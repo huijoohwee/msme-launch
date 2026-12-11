@@ -97,14 +97,6 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
   .feed[data-agentic-sheet-position] > .agentic-sheet-handle { flex:0 0 var(--agentic-control-height-touch); inline-size:var(--agentic-control-height-touch) }
   .feed[data-agentic-sheet-position="collapsed"] > :not(.agentic-sheet-handle):not(.phone-bar) { display:none }
   .feed:not([data-agentic-sheet-position]) > .agentic-sheet-handle { display:none }
-  /* The selected business card floats just above the list sheet, so its actions stay reachable at every sheet position. */
-  #workspace.map-workspace { --sheet-offset:0px }
-  #workspace.map-workspace:has(.feed[data-agentic-sheet-position="collapsed"]) { --sheet-offset:var(--agentic-toolbar-height) }
-  #workspace.map-workspace:has(.feed[data-agentic-sheet-position="half"]) { --sheet-offset:45dvh }
-  #workspace.map-workspace:has(.feed[data-agentic-sheet-position="full"]) { --sheet-offset:100dvh }
-  #workspace.map-workspace #map-dock .agentic-map-selection { position:fixed; z-index:1; inset-inline:0; inset-block-end:var(--sheet-offset); max-block-size:40dvh; overflow:auto; margin:0; border-radius:0; background:var(--kg-surface-bg) }
-  #workspace.map-workspace:has(.feed[data-agentic-sheet-position="half"]) #map-dock .agentic-map-selection { max-block-size:15dvh }
-  #selection > div:nth-child(2) { flex-wrap:wrap; padding-block:4px }
   #workspace.map-workspace #online-map { gap:2px 8px; padding:2px 8px }
   #workspace.map-workspace #online-map > p { flex:1 1 11rem; font-size:.6875rem; line-height:1.25 }
 }
@@ -131,6 +123,7 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
 #map { position:relative }
 .walk-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:6px }
 .walk-actions > p { flex:1 0 100%; margin:0 }
+.agentic-map-selection[data-agentic-map-selection-overlay="true"] .agentic-map-selection-actions { flex-wrap:wrap; min-inline-size:0; max-inline-size:100% }
 .row .save-button, .row .compare-button, .row .preview-button { margin:0 6px 6px 0 }
 .board-discovery { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; min-width:0; max-width:100%; padding:14px 18px; background:var(--kg-surface-bg); border:var(--kg-surface-border); border-radius:var(--agentic-panel-radius) }
 .browse-discovery { margin:0 18px 12px; padding:10px 14px }
@@ -165,9 +158,12 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
   .map-workspace #results { max-height:48dvh }
   .map-workspace .side { top:3rem }
 }
-/* ML-F27: standalone controls reach the touch size on phones and narrow viewports regardless of pointer type. */
+/* ML-F27: product-owned controls reach touch size; shared toolbar controls use the Design System contract. */
 @media (pointer:coarse), (max-width:768px) {
   #nav-board, #nav-directory, #browse-map, .row-title, .comparison-link, .text-button, #shortlist li a, .pack-link a, footer a, #listing > a, .profile-links a, #brief-form button { display:inline-flex; align-items:center; min-block-size:var(--agentic-control-height-touch); min-inline-size:var(--agentic-control-height-touch) }
-  #board-brief-input, #browse-brief-input, .search-field input, .radius-field button, .touch-action, .comparison-pill, .save-button, .compare-button, .preview-button, #selection button, .filters button, #theme, #clear-filters, #online-map-toggle, .filter-chip { min-block-size:var(--agentic-control-height-touch); min-inline-size:var(--agentic-control-height-touch) }
+  #board-brief-input, #browse-brief-input, .search-field input, .radius-field button, .touch-action, .comparison-pill,
+  .save-button:not(.agentic-toolbar-item), .compare-button:not(.agentic-toolbar-item), .preview-button:not(.agentic-toolbar-item),
+  .filters button, #theme, #clear-filters, #online-map-toggle, .filter-chip { min-block-size:var(--agentic-control-height-touch); min-inline-size:var(--agentic-control-height-touch) }
+  #selection.agentic-map-selection[data-agentic-map-selection-overlay="true"] .agentic-map-selection-actions > .agentic-toolbar-item { min-block-size:var(--agentic-control-height-touch); min-inline-size:var(--agentic-control-height-touch) }
   summary { padding-block:12px }
 }
