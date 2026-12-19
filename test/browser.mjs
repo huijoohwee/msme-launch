@@ -12,6 +12,7 @@ import {checkRound5} from './round5.mjs';
 import {checkRound6} from './round6.mjs';
 import {checkRound7} from './round7.mjs';
 import {checkPhoneBar} from './phone-bar.mjs';
+import {checkCategoryChips} from './category-chips.mjs';
 const executable=process.env.CHROME_PATH;
 // ML-V14 phrase filters, ML-V11 pin groups and ML-V12 phone sheet, on the sample edition.
 async function checkWiring(browser,url,width) {
@@ -137,6 +138,7 @@ try {
   for(const width of [360,1280]) {
     await checkMapArea(browser,url,width);
     await checkWiring(browser,url,width);
+    await checkCategoryChips(browser,url,width);
     await checkShortlist(browser,url,width);
     await checkRound4(browser,url,width,snapshot.day);
     await checkRound5(browser,url,width);

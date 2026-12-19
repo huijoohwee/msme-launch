@@ -7,6 +7,7 @@ import {board, filterListings, sortListings, validDay} from '../src/launches.mjs
 import {examplePhrases, phraseFilters} from '../src/phrase.mjs';
 import {createRecordLinkCodec} from 'record-links-owner';
 import {createSelectionLinks} from './selection-link.mjs';
+import {mountCategoryChips} from './category-chips.mjs';
 import {mountFilterChips} from './filter-chips.mjs';
 import {mountPhoneSheet} from './phone-sheet.mjs';
 import {createShortlist, mountShortlistPanel, saveButton} from './shortlist.mjs';
@@ -67,6 +68,7 @@ for (const key of ['area', 'category']) for (const value of labelsFor(key)) $(ke
 const shortlist = createShortlist(new Set(rows.map(row => row.id)));
 mountShortlistPanel($('shortlist'), shortlist, rows, row => profileLink(row));
 const filterMenus = ['area', 'category', 'sort'].map(id => enhanceSelect($(id)));
+const categoryChips = mountCategoryChips($('filters'), $('category'), labelsFor('category'));
 const savedToggle = $('saved-filter');
 const syncSavedToggle = () => savedToggle.setAttribute('aria-pressed', String(state.savedOnly));
 savedToggle.addEventListener('click', () => { state.savedOnly = !state.savedOnly; syncSavedToggle(); render(); });
@@ -252,6 +254,7 @@ function render() {
   phoneSheet.setActive(state.mapMode);
   state.route = state.mapMode || state.dirMode || isListing ? 'directory' : 'board';
   const daily = state.route === 'board', useSaved = !daily && state.savedOnly;
+  categoryChips.update($('category').value);
   chips.update({category: $('category').value, area: $('area').value, saved: useSaved});
   phoneSheet.setFilters([$('category').value, $('area').value, useSaved ? 'Saved' : ''].filter(Boolean));
   $('planning-areas').hidden = !state.mapMode;
