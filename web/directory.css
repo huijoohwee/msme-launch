@@ -48,3 +48,4 @@
   .detail-drawer { inset:var(--app-bar-height,3.5rem) 0 0; inline-size:100% }
   .detail-drawer-body { padding-inline:10px }
 }
+.category-chips { flex:1 1 100%; flex-wrap:wrap }
