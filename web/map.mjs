@@ -272,6 +272,13 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
   }
   // ML-V11: overlapping pins form one group. Distinct coordinates zoom to separate; co-located or max-zoom groups list members.
   function layoutGroups() {
+    // Keep an open member list usable when a map redraw retains the same group.
+    const openGroups = new Map(groups.flatMap(group => {
+      const element = group.getElement();
+      if (element.querySelector('.agentic-map-marker--group')?.getAttribute('aria-expanded') !== 'true') return [];
+      const buttons = [...element.querySelectorAll('.agentic-map-group-list button')];
+      return [[element.dataset.memberIds, buttons.indexOf(container.ownerDocument.activeElement)]];
+    }));
     for (const group of groups) group.remove();
     groups = []; groupOf = new Map();
     for (const row of located) markers.get(row.id).getElement().hidden = false;
@@ -299,6 +306,11 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
       });
       wrap.querySelector('button')?.setAttribute('data-selection-target', selectionTarget);
       wrap.dataset.memberIds = group.ids.join(' ');
+      const focusedChoice = openGroups.get(wrap.dataset.memberIds);
+      if (focusedChoice !== undefined) {
+        wrap.setOpen(true);
+        if (focusedChoice >= 0) wrap.querySelectorAll('.agentic-map-group-list button')[focusedChoice]?.focus({preventScroll: true});
+      }
       for (const id of group.ids) { markers.get(id).getElement().hidden = true; groupOf.set(id, wrap); }
       groups.push(new Marker({element: wrap}).setLngLat(map.unproject([group.x, group.y])).addTo(map));
     }
