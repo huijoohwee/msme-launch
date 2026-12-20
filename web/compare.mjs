@@ -114,8 +114,8 @@ export function mountComparisonTray(host, {createComparisonTray, store, rows, pr
     const specs = [
       ['Neighbourhood', row => row.area],
       ['Category', row => row.category],
-      ['Opened', row => time(row.opened)],
-      ['Launched', row => time(row.day)],
+      ['Opened', row => row.opened ? time(row.opened) : '—'],
+      ['Launched', row => row.day ? time(row.day) : '—'],
       ['Summary', row => row.summary],
       ['Opening offer', row => row.openingOffer ?? '—'],
       ['Founder note', row => row.founderNote ?? '—'],

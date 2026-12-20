@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {existsSync, mkdirSync, readFileSync, renameSync, writeFileSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
@@ -5,8 +6,10 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 
 export const root = fileURLToPath(new URL('..', import.meta.url));
 const common = execFileSync('git', ['rev-parse','--path-format=absolute','--git-common-dir'], {cwd:root,encoding:'utf8'}).trim();
-const workspace = process.env.MSME_OWNER_ROOT || dirname(dirname(common));
+export const workspace = process.env.MSME_OWNER_ROOT || dirname(dirname(common));
 export const pins = JSON.parse(readFileSync(join(root,'owners.json'),'utf8'));
+const planningAssets = ['src/core.mjs','src/boundaries.mjs','data/sg/planning-areas/planning-areas.geojson',
+  'data/sg/planning-areas/manifest.json'];
 const assets = {
   'agentic-base': [
     'src/projectors.mjs','src/query.mjs','src/record-links.mjs','src/schema.mjs','src/errors.mjs',
@@ -19,7 +22,7 @@ const assets = {
     'site/vendor/typography.css','site/vendor/graph-profile.css','site/vendor/base-profile.css',
     'site/THIRD-PARTY-NOTICES.txt','LICENSE',
   ],
-  'agentic-geo': ['src/core.mjs','src/routes.mjs','src/boundaries.mjs','src/views.mjs','src/svg-view.mjs','src/directory-view.mjs','data/land/singapore.json','data/sg/planning-areas/planning-areas.geojson','data/sg/planning-areas/manifest.json','LICENSE'],
+  'agentic-geo': [...planningAssets,'src/routes.mjs','src/views.mjs','src/svg-view.mjs','src/directory-view.mjs','data/land/singapore.json','LICENSE'],
   'agentic-graph': ['canvas/package.json','config/license-registry.json'],
   'agentic-commerce-os': ['public/local-first/launch.js','public/local-first/drafts.js','public/local-first/record-links.js','LICENSE'],
   'agentic-gateway': ['resolver.mjs','vendor/agentic-base/record-links.mjs','LICENSE'],
@@ -27,7 +30,7 @@ const assets = {
 export function ownerFile(owner,path) {
   return resolve(root,'.cache','owners',owner,pins[owner],path);
 }
-function extractAsset(owner, path) {
+export function extractAsset(owner, path) {
   const repo = join(workspace, owner);
   const target = ownerFile(owner, path);
   const bytes = execFileSync('git', ['-C', repo, 'show', pins[owner] + ':' + path], {maxBuffer: 1_000_000});
@@ -44,3 +47,19 @@ export function prepareOwners() {
   }
 }
 export const ownerImport = (owner,path) => import(pathToFileURL(ownerFile(owner,path)));
+
+export function prepareVenueOwners(includePlanning=true) {
+  if (includePlanning) for (const path of planningAssets) extractAsset('agentic-geo',path);
+  extractAsset('agentic-geo','src/local-poi.mjs');
+  extractAsset('agentic-base','src/record-links.mjs');
+  for (const path of ['connectors/open-data-catalog.mjs','connectors/open-data-http.mjs'])
+    extractAsset('agentic-gateway',path);
+}
+
+export function planningPack() {
+  const pack = path => readFileSync(ownerFile('agentic-geo','data/sg/planning-areas/' + path));
+  const bytes = pack('planning-areas.geojson');
+  if (createHash('sha256').update(bytes).digest('hex') !== JSON.parse(pack('manifest.json')).artifact.sha256)
+    throw Error('planning-area-owner-digest-mismatch');
+  return JSON.parse(bytes);
+}

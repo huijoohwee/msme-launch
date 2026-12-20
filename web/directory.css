@@ -1,4 +1,5 @@
 @import './style.css';
+@import 'transit-theme';
 
 .shop-mark { display:grid; place-items:center; width:2rem; height:2rem; border-radius:var(--agentic-control-radius); background:var(--kg-accent-soft-bg); color:var(--agentic-control-selected-foreground); font-weight:650; font-size:var(--kg-text-xs) }
 .row .listing-meta { margin-bottom:.35rem }
@@ -49,3 +50,24 @@
   .detail-drawer-body { padding-inline:10px }
 }
 .category-chips { flex:1 1 100%; flex-wrap:wrap }
+
+.venue-credit, .venue-map-credit { color:var(--kg-text-secondary); font-size:var(--kg-text-sm); overflow-wrap:anywhere }
+.venue-credit a, .venue-map-credit a { color:var(--agentic-control-selected-foreground); text-decoration:underline }
+.venue-map-credit { display:none }
+@media (max-width:768px) {
+  .venue-map-credit { display:block; padding:.35rem .65rem; font-size:var(--kg-text-xs); line-height:1.35 }
+}
+.unit-roster { margin:.4rem 0; border:var(--kg-surface-border); border-radius:var(--agentic-control-radius); min-width:0 }
+.unit-roster summary { padding:.8rem .75rem; min-block-size:var(--agentic-control-height-touch); line-height:1.45; cursor:pointer; font-weight:600; color:var(--agentic-control-selected-foreground) }
+.unit-roster ul { list-style:none; padding:0; margin:0 }
+.unit-link { display:flex; align-items:center; gap:.7rem; min-height:var(--agentic-control-height-touch); border-top:var(--kg-surface-border); padding:.4rem .75rem; color:var(--kg-text-primary); font-size:var(--kg-text-sm); overflow-wrap:anywhere; text-decoration:none }
+.unit-link:hover, .unit-link:focus-visible { background:var(--kg-accent-soft-bg); text-decoration:underline }
+.unit-number { flex:none; color:var(--agentic-control-selected-foreground); font-variant-numeric:tabular-nums; font-weight:600 }
+#selection[data-agentic-map-selection-overlay="true"]:has(.unit-roster) { inline-size:min(21rem, calc(100% - 1rem)) }
+#selection .unit-roster ul { max-block-size:9rem; overflow:auto }
+#listing .unit-parent h2 { margin:0; color:var(--kg-text-secondary); font-size:var(--kg-text-sm); font-weight:500 }
+.unit-parent .row-title { color:var(--agentic-control-selected-foreground); font-size:var(--kg-text-lg); text-decoration:underline; text-underline-offset:.18em }
+.unit-parent button { background:var(--kg-accent-soft-bg); color:var(--agentic-control-selected-foreground); border:var(--agentic-control-border); border-radius:var(--agentic-control-radius); padding:.5rem .8rem }
+#heading:has(~ .venue-credit) { overflow-wrap:anywhere }
+.unit-parent { padding:1rem; margin:1rem 0; border:var(--kg-surface-border); border-radius:var(--agentic-panel-radius); background:var(--kg-surface-bg) }
+.unit-note { display:block; margin:.35rem 0; font-size:var(--kg-text-xs); color:var(--kg-text-secondary) }

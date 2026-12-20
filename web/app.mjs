@@ -1,3 +1,4 @@
+import {unitRoster} from './venue-units.mjs';
 import snapshot from 'edition-data';
 import {mountDashboard} from './dashboard.mjs';
 import {createDesignIcon} from 'design-icons';
@@ -27,7 +28,12 @@ const button = (title, cls, action) => {
   const node = el('button', title, cls); node.type = 'button'; node.addEventListener('click', action); return node;
 };
 const rows = snapshot.listings, links = createSelectionLinks(createRecordLinkCodec);
-const edition = snapshot.sample ? 'Sample edition' : 'Local edition';
+const review = snapshot.review;
+const reachPanel = el('section', undefined, 'transit-view');
+reachPanel.hidden = true;
+let reachView;
+$('nav-transit').hidden = !review?.transit;
+const edition = review ? 'Local venue review' : snapshot.sample ? 'Sample edition' : 'Local edition';
 let boardDay = snapshot.day, sinceDay = '';
 const boardCalendar = createCalendarNavigator(document, {
   label: 'Board date', value: boardDay, max: snapshot.day, showLabel: false, onSelect: selectBoardDay,
@@ -48,6 +54,36 @@ function selectBoardDay(day) {
   render();
 }
 const updateDashboard = mountDashboard(snapshot, selectBoardDay);
+if (review) {
+  $('workspace').before(reachPanel);
+  $('edition').textContent = 'Review';
+  $('edition-date').firstChild.textContent = 'As of ';
+  document.querySelector('.skip').textContent = 'Skip to venues';
+  $('nav-board').hidden = true;
+  document.querySelector('.brand').href = '#directory';
+  document.querySelector('.pack-link').hidden = true;
+  document.querySelector('.search-field').firstChild.textContent = 'Find a venue ';
+  $('search').placeholder = 'Name, address or postal code';
+  document.title = 'Venue review · MSME Launch';
+  const {source, sourceUrl, licence, licenceUrl, accessedOn} = review.attribution;
+  const notice = el('div', undefined, 'venue-credit');
+  const credit = (text, url) => url ? Object.assign(link(text, url), {target:'_blank', rel:'noopener noreferrer'}) : text;
+  notice.append(credit(source, sourceUrl), ' · Accessed ', accessedOn, ' · ', credit(licence, licenceUrl));
+  const units = review.attribution.units;
+  if (units) {
+    document.querySelector('.search-field').firstChild.textContent = 'Find a venue or stall ';
+    $('search').placeholder = 'Name, unit, address or postal code';
+    const note = el('div', undefined, 'unit-note');
+    note.append(credit(units.source, units.sourceUrl), ' · ', units.asOf, ' · Directory total of ', review.stalls,
+      ' matched registrations. Current occupancy is unverified.');
+    notice.append(note);
+  }
+  $('intro').after(notice);
+  const mapCredit = el('div', 'Local review · ', 'venue-map-credit');
+  mapCredit.append(credit(source, sourceUrl), ' · ', credit(licence, licenceUrl));
+  if (units) mapCredit.append(' · ', credit('ACRA registrations', units.sourceUrl));
+  $('map-dock').prepend(mapCredit);
+}
 const [skipMain, skipList] = document.querySelectorAll('.skip');
 const phone = matchMedia('(max-width:768px)');
 const state = {
@@ -68,16 +104,16 @@ for (const key of ['area', 'category']) for (const value of labelsFor(key)) $(ke
 const shortlist = createShortlist(new Set(rows.map(row => row.id)));
 mountShortlistPanel($('shortlist'), shortlist, rows, row => profileLink(row));
 const filterMenus = ['area', 'category', 'sort'].map(id => enhanceSelect($(id)));
-const categoryChips = mountCategoryChips($('filters'), $('category'), labelsFor('category'));
+const categoryChips = mountCategoryChips($('filters'), $('category'), labelsFor('category'), review ? rows : null);
 const savedToggle = $('saved-filter');
 const syncSavedToggle = () => savedToggle.setAttribute('aria-pressed', String(state.savedOnly));
 savedToggle.addEventListener('click', () => { state.savedOnly = !state.savedOnly; syncSavedToggle(); render(); });
 shortlist.subscribe(() => { if (state.savedOnly) render(); });
 const phraseLabels = {categories: labelsFor('category'), areas: labelsFor('area')};
 const examples = $('phrase-examples');
-for (const phrase of examplePhrases(rows)) examples.append(button(phrase, 'text-button', () => { $('search').value = phrase; applyPhrase(); $('search').focus(); }));
+for (const phrase of review ? [] : examplePhrases(rows)) examples.append(button(phrase, 'text-button', () => { $('search').value = phrase; applyPhrase(); $('search').focus(); }));
 examples.hidden = !examples.children.length;
-const browseBrief = mountBrowseBrief($('browse-discovery'), {
+const browseBrief = review ? null : mountBrowseBrief($('browse-discovery'), {
   rows, phraseLabels,
   onApply(parsed) {
     state.linkArea = false;
@@ -120,7 +156,7 @@ function setFilters({query = '', category = '', area = '', since = ''}) {
     const select = $(id);
     select.value = [...select.options].some(option => option.value === value) ? value : '';
   }
-  sinceDay = validDay(since) && since <= snapshot.day ? since : '';
+  sinceDay = !review && validDay(since) && since <= snapshot.day ? since : '';
   sinceCalendar.setValue(sinceDay);
   examples.hidden = !examples.children.length || Boolean(query);
 }
@@ -138,6 +174,12 @@ function syncBrowseUrl(push = false) {
   if (push) history.pushState(null, '', hash);
   else history.replaceState(history.state, '', hash);
 }
+function stationLink({access}) {
+  if (!access) return el('p','No stop within 1.5 km in this network.','unit-note');
+  const at=review.attribution.transit.kind==='schedule'?'08:00':undefined;
+  const walk=access.meters+' m direct · about '+access.minutes+' min on foot';
+  return link('Start at '+access.name+' ('+access.id+') · '+walk,links.transit(access.id,30,at),'transit-link');
+}
 function profileLink(row, cls) {
   const anchor = link(row.name, '#listing/' + encodeURIComponent(row.id), cls);
   anchor.addEventListener('click', event => {
@@ -145,7 +187,7 @@ function profileLink(row, cls) {
     const depth = history.state?.listingDepth || 0;
     const inListing = location.hash.startsWith('#listing/');
     const browse = inListing ? history.state?.browse : {
-      ...browseState(), card: row.id, inPanel: mapSession.selectionContains(anchor),
+      ...browseState(), card: row.parentId ?? row.id, inPanel: mapSession.selectionContains(anchor),
     };
     if (!browse) return;
     event.preventDefault();
@@ -159,7 +201,7 @@ function profileLink(row, cls) {
 function browseReturnLink() {
   const {browse, listingDepth} = history.state ?? {};
   if (!browse || !listingDepth) return link('← Back to directory', '#directory');
-  const name = browse.hash.startsWith('#map') ? 'map' : browse.hash.startsWith('#directory') ? 'directory' : 'launch board';
+  const name = browse.hash.startsWith('#transit') ? 'transit' : browse.hash.startsWith('#map') ? 'map' : browse.hash.startsWith('#directory') ? 'directory' : 'launch board';
   const anchor = link('← Back to ' + name, browse.hash);
   anchor.addEventListener('click', event => {
     if (!primaryClick(event)) return;
@@ -187,10 +229,10 @@ function walkOnMap(row, toId) {
 }
 const listingView = createListingView({
   panel: $('listing'), heading: $('heading'), intro: $('intro'),
-  snapshot, shortlist, profileLink, browseReturnLink, showOnMap, walkOnMap,
+  snapshot, shortlist, profileLink, browseReturnLink, showOnMap, walkOnMap, stationLink,
 });
 const mapSession = createMapSession({
-  $, el, button, rows, phone, shortlist, metadata, saveButton,
+  $, el, button, rows, phone, shortlist, metadata, saveButton, review,
   walkingActions, profileLink, state, onDrawResults: drawResults, onSyncBrowseUrl: syncBrowseUrl,
 });
 
@@ -205,8 +247,9 @@ function drawResults() {
   const empty = limited && state.visible.length && state.visible.every(row => !row.coords) ? 'Matching businesses have no published locations. Turn off the map-area filter to see them.' :
     limited && state.visible.length ? 'No businesses in this map area. Move the map, fit locations, or turn off the map-area filter.' :
     useSaved ? (shortlist.list().length ? 'No saved businesses match these filters.' : 'No saved businesses yet. Save a business to find it here.') :
-    rows.length ? 'No launches match this date and these filters.' : 'The first approved launch will appear here.';
-  const key = JSON.stringify([state.mapMode, shown.map(row => row.id), shown.length ? '' : empty]);
+    review ? 'No venues match these filters.' : rows.length ? 'No launches match this date and these filters.' : 'The first approved launch will appear here.';
+  if (review) $('results-title').textContent = 'Venues · ' + shown.length + ' of ' + rows.length;
+  const key = JSON.stringify([state.mapMode, review?.stalls ? filters.query : '', shown.map(row => row.id), shown.length ? '' : empty]);
   if (key !== resultKey) {
     resultKey = key;
     mapSession.syncResultCards(shown);
@@ -223,7 +266,10 @@ function resultRow(row) {
   const mark = el('span', row.name.split(/\s+/).filter(word => /[\p{Letter}\p{Number}]/u.test(word)).slice(0, 2).map(word => [...word][0]).join(''), 'shop-mark');
   mark.setAttribute('aria-hidden', 'true');
   const info = el('div');
-  info.append(metadata(row), profileLink(row, 'row-title'), el('p', row.summary), saveButton(shortlist, row));
+  info.append(metadata(row), profileLink(row, 'row-title'), el('p', row.summary));
+  if (review?.transit) info.append(stationLink(row));
+  if (row.units) info.append(unitRoster(row, profileLink, {query:$('search').value}));
+  info.append(saveButton(shortlist, row));
   card.append(mark, info);
   if (state.mapMode) {
     if (row.coords) {
@@ -244,6 +290,32 @@ function areaIndex() {
   }
 }
 function render() {
+  const transit=review?.transit && /^#transit(?:\?|$)/.test(location.hash);
+  reachPanel.hidden=!transit;
+  if (review?.transit) (transit ? reachPanel : $('intro')).after(document.querySelector('.venue-credit'));
+  if (transit) {
+    state.mapMode = state.dirMode = false;
+    phoneSheet.setActive(false);
+    listingView.clear();
+    updateDashboard(null);
+    for (const id of ['workspace','listing','pack']) $(id).hidden=true;
+    skipList.hidden=true;
+    for (const node of document.querySelectorAll('nav [aria-current]')) node.removeAttribute('aria-current');
+    $('nav-transit').setAttribute('aria-current','page');
+    $('heading').textContent='Transit reach';
+    $('intro').textContent='Journeys start at the stop and include up to 1.5 km of direct walking.';
+    return import('transit-preview').then(({mountReach})=>{
+      if (reachPanel.hidden) return;
+      reachView ??= mountReach(reachPanel,rows,profileLink);
+      reachView.show(location.hash);
+    }).catch(error=>{
+      reachPanel.textContent='Transit unavailable. Return to the directory or reconnect to the local preview.';
+      console.error(error);
+    });
+  }
+  $('nav-transit').removeAttribute('aria-current');
+  if (review && !/^#(?:(?:directory|map)(?:\?|$)|listing\/)/.test(location.hash))
+    history.replaceState(null, '', '#directory');
   const hash = location.hash.slice(1);
   const isListing = hash.startsWith('listing/'), isPack = hash === 'opening-pack';
   const archive = hash.startsWith('board/') ? hash.slice(6) : snapshot.day;
@@ -260,7 +332,7 @@ function render() {
   $('planning-areas').hidden = !state.mapMode;
   $('map-area-filter').hidden = !state.mapMode || !mapSession.canFilterByView() || mapSession.hasMapIssue();
   $('map-badges-toggle').hidden = !state.mapMode || mapSession.hasMapIssue();
-  browseBrief.setVisible((state.mapMode || state.dirMode) && !isListing && !isPack);
+  browseBrief?.setVisible((state.mapMode || state.dirMode) && !isListing && !isPack);
   $('workspace').classList.toggle('map-workspace', state.mapMode);
   mapSession.syncFullMap();
   const activeNav = isPack ? null : state.mapMode ? 'browse-map' : 'nav-' + state.route;
@@ -269,8 +341,8 @@ function render() {
   }
   $('workspace').hidden = isListing || isPack; $('listing').hidden = !isListing; $('pack').hidden = !isPack;
   skipList.hidden = isListing || isPack;
-  $('date-label').hidden = !daily; $('since-label').hidden = daily;
-  $('sort-label').hidden = daily; savedToggle.hidden = daily;
+  $('date-label').hidden = !daily; $('since-label').hidden = daily || Boolean(review);
+  $('sort-label').hidden = daily || Boolean(review); savedToggle.hidden = daily;
   for (const menu of filterMenus) menu.refresh();
   listingView.clear();
   if (!daily) boardCalendar.close();
@@ -282,10 +354,15 @@ function render() {
     return;
   }
   if (isListing) { listingView.show(hash.slice(8)); return; }
-  $('heading').textContent = daily ? 'Launch board' : state.mapMode ? 'Business map' : 'Business directory';
-  $('intro').textContent = daily ? 'Singapore openings for the selected day, in alphabetical order.' : state.mapMode ? 'Explore mapped businesses and their neighbourhoods.' : 'Browse independent businesses by neighbourhood and category.';
-  $('results-title').textContent = daily ? 'Daily launches' : 'Business listings';
-  const ordered = daily ? board(rows, boardDay) : sortListings(rows, $('sort').value);
+  if (!review) {
+    $('heading').textContent = daily ? 'Launch board' : state.mapMode ? 'Business map' : 'Business directory';
+    $('intro').textContent = daily ? 'Singapore openings for the selected day, in alphabetical order.' : state.mapMode ? 'Explore mapped businesses and their neighbourhoods.' : 'Browse independent businesses by neighbourhood and category.';
+    $('results-title').textContent = daily ? 'Daily launches' : 'Business listings';
+  } else {
+    $('heading').textContent = state.mapMode ? 'Venue map' : 'Venue directory';
+    $('intro').textContent = 'Local review only · Awaiting consent and approval';
+  }
+  const ordered = review ? rows : daily ? board(rows, boardDay) : sortListings(rows, $('sort').value);
   const filters = currentFilters();
   if (daily) filters.since = '';
   else if (state.savedOnly) filters.savedIds = new Set(shortlist.list());
@@ -338,6 +415,7 @@ async function enterRoute(returning = false, browse = history.state?.browse, old
   await render();
   if (!restore) syncBrowseUrl();
   if (returning && restore && browse.hash === browseHash()) {
+    if (browse.hash.startsWith('#transit')) { reachView?.focus(browse.card); return; }
     const card = $('card-' + browse.card)?.querySelector('.row-title');
     const pinLink = browse.inPanel && mapSession.panelFocusLink();
     (pinLink || card || $('search')).focus();
@@ -349,7 +427,7 @@ $('map-area-filter').addEventListener('click', () => { state.followMap = !state.
 $('clear-filters').addEventListener('click', () => {
   if (state.mapMode) state.followMap = false;
   state.savedOnly = false; state.linkArea = false; syncSavedToggle();
-  browseBrief.reset(); mapSession.resetBadges();
+  browseBrief?.reset(); mapSession.resetBadges();
   $('sort').value = 'launch';
   setFilters({since: state.route === 'board' ? sinceDay : ''});
   render(); syncBrowseUrl(); $('search').focus();
@@ -415,4 +493,4 @@ async function connection() {
 window.addEventListener('online', connection); window.addEventListener('offline', connection); void connection();
 
 const toolHost = document.modelContext ?? navigator.modelContext;
-if (toolHost?.registerTool) import('./tools.mjs').then(m => m.register(toolHost, snapshot)).catch(error => console.error('WebMCP registration unavailable', error));
+if (!review && toolHost?.registerTool) import('./tools.mjs').then(m => m.register(toolHost, snapshot)).catch(error => console.error('WebMCP registration unavailable', error));

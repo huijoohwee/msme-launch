@@ -7,22 +7,40 @@ import {dirname,join,relative,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {gzipSync} from 'node:zlib';
 import {formatContentSecurityPolicyHeader} from 'agentic-os/content-security-policy';
-import {ownerFile,ownerImport,prepareOwners,root} from './owners.mjs';
+import {ownerFile,ownerImport,planningPack,prepareOwners,root} from './owners.mjs';
 import {editionWalks} from '../web/walks.mjs';
+import {reviewSnapshot} from '../src/venues.mjs';
+import {importVenues} from './import-venues.mjs';
 import {snapshotFor} from './snapshot.mjs';
 import {routeIdentity} from './gateway.mjs';
 const require=createRequire(import.meta.url);
 const mapRoot=dirname(require.resolve('maplibre-gl/package.json'));
 // ML-N16: the one tile host of the opt-in online map (ML-F26), named with no wildcard.
-export const policy="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
+export function editionPolicy(venues) {
+  const tiles=venues ? '' : ' https://tiles.openfreemap.org';
+  return `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'${tiles}; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`;
+}
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-export async function buildEdition(sample=false) {
+export async function buildEdition(sample=false, venues=null) {
+  if (sample && venues) throw Error('conflicting-editions');
   prepareOwners();
-  const snapshot=await snapshotFor(sample);
+  const areas=planningPack();
+  const staged=venues && await importVenues(venues[0],venues[1],areas,venues[2]);
+  const snapshot=staged ? reviewSnapshot(staged) : await snapshotFor(sample);
+  const transit=staged?.network;
+  if (transit) {
+    snapshot.review.transit=true;
+    const {estimateWalkingMinutes}=await ownerImport('agentic-geo','src/routes.mjs');
+    const stops=new Map(transit.stops.map(stop=>[stop.id,stop.name]));
+    for (const listing of snapshot.listings) if (listing.access) {
+      const {id,meters}=listing.access;
+      listing.access={id,meters,name:stops.get(id),minutes:estimateWalkingMinutes(meters,{metersPerMinute:staged.walkSpeed})};
+    }
+  }
   const {walks}=JSON.parse(await readFile(join(root,'data',sample?'sample-walks.json':'walks.json'),'utf8'));
   const {decodePolyline6ToLngLatPairs}=await ownerImport('agentic-geo','src/routes.mjs');
   const {sphericalDistanceMeters}=await ownerImport('agentic-geo','src/core.mjs');
-  const paths=editionWalks(walks,snapshot.listings,decodePolyline6ToLngLatPairs,sphericalDistanceMeters);
+  const paths=venues ? [] : editionWalks(walks,snapshot.listings,decodePolyline6ToLngLatPairs,sphericalDistanceMeters);
   const reviewCodes = Object.fromEntries(snapshot.listings.filter(row => row.reviewUrl).map(row => {
     const code = qrcode(0, 'M');
     code.addData(row.reviewUrl);
@@ -33,20 +51,24 @@ export async function buildEdition(sample=false) {
   const graph=JSON.parse(await readFile(ownerFile('agentic-graph','canvas/package.json')));
   if(graph.devDependencies?.['maplibre-gl']!==require('maplibre-gl/package.json').version &&
      graph.dependencies?.['maplibre-gl']!==require('maplibre-gl/package.json').version) throw Error('graph-map-engine-pin-mismatch');
-  const sg = path => ownerFile('agentic-geo','data/sg/planning-areas/'+path);
-  const areas = await readFile(sg('planning-areas.geojson'));
-  const regionManifest = JSON.parse(await readFile(sg('manifest.json')));
-  if (hash(areas)!==regionManifest.artifact.sha256) throw Error('planning-area-owner-digest-mismatch');
   const directory = {...JSON.parse(await readFile(ownerFile('agentic-geo','data/land/singapore.json'))),
-    areas:JSON.parse(areas)};
-  const dist=join(root,sample?'dist/sample':'dist/live');
+    areas};
+  const dist=join(root,venues?'.cache/venue-review/'+staged.provenance.outputSha256:sample?'dist/sample':'dist/live');
   await mkdir(join(dist,'assets'),{recursive:true});
   const tmp=await mkdtemp(join(dist,'assets','.building-'));
   try {
     const common={absWorkingDir:root, bundle:true, minify:true,format:'esm',splitting:true,target:'es2022',outdir:tmp,
       chunkNames:'chunk-[hash]',metafile:true,legalComments:'eof',
       tsconfigRaw:{compilerOptions:{useDefineForClassFields:false}},
-      alias:{'map-engine':join(mapRoot,'src/index.ts'),'map-style':join(mapRoot,'dist/maplibre-gl.css'),
+      alias:{
+        ...(transit ? {
+          'transit-preview':join(root,'web/transit.mjs'),
+          'transit-theme':join(root,'web/transit.css'),
+          'reach-engine':staged.paths['transit.mjs'],
+          'transit-controls':staged.paths['transit-control.mjs'],
+          'transit-controls-style':staged.paths['transit-control.css'],
+        } : {}),
+        'map-engine':join(mapRoot,'src/index.ts'),'map-style':join(mapRoot,'dist/maplibre-gl.css'),
         'dashboard-owner':ownerFile('agentic-design-system','site/dashboard.mjs'),
         'calendar-owner':ownerFile('agentic-design-system','site/calendar.mjs'),
         'dropdown-owner':ownerFile('agentic-design-system','site/native-select.js'),
@@ -67,8 +89,13 @@ export async function buildEdition(sample=false) {
         ...Object.fromEntries(Object.entries({'shared-profile':'vendor/shared-ui-profile','shared-type':'vendor/typography','graph-profile':'vendor/graph-profile','base-profile':'vendor/base-profile','shared-collection':'collection-layout','shared-panel':'floating-panel','shared-calendar':'calendar'})
           .map(([key,file])=>[key,ownerFile('agentic-design-system','site/'+file+'.css')]))},
       plugins:[{name:'owner-inputs',setup(ctx){
-        const generated={'edition-data':{...snapshot,reviewCodes},'edition-walks':paths,'route-identity':identity,'singapore-directory':directory};
-        ctx.onResolve({filter:/^(edition-data|edition-walks|singapore-directory|route-identity)$/},args=>({path:args.path,namespace:'generated'}));
+        if (!transit) {
+          ctx.onResolve({filter:/^transit-(preview|theme)$/},args=>({path:args.path,namespace:'disabled'}));
+          ctx.onLoad({filter:/.*/,namespace:'disabled'},args=>args.path==='transit-theme'
+            ? {loader:'css',contents:''} : {loader:'js',contents:'export function mountReach(){throw Error("No transit source")}'} );
+        }
+        const generated={'transit-network':transit,'edition-data':{...snapshot,reviewCodes},'edition-walks':paths,'route-identity':identity,'singapore-directory':directory};
+        ctx.onResolve({filter:/^(transit-network|edition-data|edition-walks|singapore-directory|route-identity)$/},args=>({path:args.path,namespace:'generated'}));
         ctx.onLoad({filter:/.*/,namespace:'generated'},args=>({loader:'json',contents:JSON.stringify(generated[args.path])}));
       }}]};
     // Give the bundler shared entry points for the renderer, style and painter instead of shipping a monolith.
@@ -86,7 +113,7 @@ export async function buildEdition(sample=false) {
     if(oversize.length) throw Error('chunk-budget: '+oversize.map(([n,b])=>n+' '+b.length));
     const template=await readFile(join(root,'web/index.html'),'utf8');
     const swSource=await readFile(join(root,'web/sw.js'),'utf8');
-    const id=hash([template,swSource,...chunks.map(([n,b])=>n+':'+hash(b))].join('\n')).slice(0,20);
+    const id=hash([template,swSource,...(venues?[editionPolicy(venues)]:[]),...chunks.map(([n,b])=>n+':'+hash(b))].join('\n')).slice(0,20);
     const base='assets/'+id+'/';
     const html=template.replace('./app.js','./'+base+'app.js').replace('./style.css','./'+base+'style.css');
     const outputs=result.metafile.outputs;
@@ -100,12 +127,31 @@ export async function buildEdition(sample=false) {
     const core=[base+'index.html',...Array.from(initial,path=>base+relative(tmp,resolve(root,path)))];
     const initialBytes=gzipSync(html).length+Array.from(initial,path=>gzipSync(chunks.find(([n])=>n===relative(tmp,resolve(root,path)))[1]).length).reduce((a,b)=>a+b,0);
     if(initialBytes>200000) throw Error('initial-load-budget');
+    if (transit) {
+      const entry=Object.keys(outputs).find(key=>outputs[key].entryPoint==='web/transit.mjs');
+      if (!entry) throw Error('Missing offline transit entry');
+      add(entry);
+      for (const name of initial) {
+        const url=base+relative(tmp,resolve(root,name));
+        if (!core.includes(url)) core.push(url);
+      }
+    }
     const packageNames=new Set(['maplibre-gl']);
     for (const path of Object.keys(result.metafile.inputs)) {
       const match=path.match(/(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)/); if(match) packageNames.add(match[1]);
     }
     const notices=['Singapore land geometry: Natural Earth (public domain), distributed in world-atlas 2.0.2.',
       'Contains simplified Master Plan 2019 Planning Area Boundary (No Sea), Urban Redevelopment Authority, accessed 2026-12-03. Source https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view · Singapore Open Data Licence https://data.gov.sg/open-data-licence'];
+    if (venues) {
+      const {source,sourceUrl,licence,licenceUrl,accessedOn}=snapshot.review.attribution;
+      notices.push([source,sourceUrl,'accessed',accessedOn,licence,licenceUrl].filter(Boolean).join(' '));
+      const units=snapshot.review.attribution.units;
+      if (units) notices.push([units.source,units.sourceUrl,'accessed',units.accessedOn,units.licence,units.licenceUrl].join(' '));
+    }
+    if (transit) {
+      const c=transit.credit;
+      notices.push([c.source,c.sourceUrl,c.networkUrl,'accessed',c.accessedOn,c.licence,c.licenceUrl].filter(Boolean).join(' '));
+    }
     for(const owner of ['agentic-base','agentic-design-system','agentic-geo','agentic-gateway','agentic-commerce-os']) notices.push(owner+'\n'+await readFile(ownerFile(owner,'LICENSE'),'utf8'));
     if (paths.length) notices.push('Walking paths © OpenStreetMap contributors, ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/). Saved FOSSGIS OSRM foot routes. Source data: https://github.com/huijoohwee/msme-launch/blob/main/data/'+(sample?'sample-walks.json':'walks.json'));
     notices.push(await readFile(ownerFile('agentic-design-system','site/THIRD-PARTY-NOTICES.txt'),'utf8'));
@@ -121,11 +167,11 @@ export async function buildEdition(sample=false) {
       const stage=join(dist,'.'+name+'.'+process.pid+'.tmp'); await writeFile(stage,bytes); await rename(stage,join(dist,name));
     }
     await publish('NOTICE.txt',notices.join('\n\n'));
-    await publish('_headers','/*\n'+formatContentSecurityPolicyHeader('enforce',policy)+'\n  X-Content-Type-Options: nosniff\n');
+    await publish('_headers','/*\n'+formatContentSecurityPolicyHeader('enforce',editionPolicy(venues))+'\n  X-Content-Type-Options: nosniff\n');
     await publish('health.json',JSON.stringify({id,day:snapshot.day}));
     await publish('index.html',html);
     await publish('sw.js',swSource.replaceAll('BUILD_ID',JSON.stringify(id)).replace('CORE',JSON.stringify(core)));
-    console.log(JSON.stringify({edition:sample?'sample':'live',day:snapshot.day,listings:snapshot.listings.length,initialGzipBytes:initialBytes,largestChunk:Math.max(...chunks.map(([,b])=>b.length)),build:id}));
+    console.log(JSON.stringify({edition:venues?'review':sample?'sample':'live',day:snapshot.day,listings:snapshot.listings.length,initialGzipBytes:initialBytes,largestChunk:Math.max(...chunks.map(([,b])=>b.length)),build:id}));
     return dist;
   } finally { await rm(tmp,{recursive:true,force:true}); }
 }

@@ -6,11 +6,16 @@ const FILTERS = ['category', 'since', 'q'];
 const ALLOWED = new Set(['view', 'listing', 'area', ...FILTERS]);
 
 export function createSelectionLinks(createRecordLinkCodec) {
+  const transit = createRecordLinkCodec({fragment:'transit',views:[{view:'reach',record:'from',filters:['minutes','at','q']}]});
   const codecs = {
     map: createRecordLinkCodec({fragment: 'map', views: [{view: 'map', record: 'listing', group: 'area', filters: FILTERS}]}),
     directory: createRecordLinkCodec({fragment: 'directory', views: [{view: 'directory', record: 'listing', group: 'area', filters: FILTERS}]}),
   };
   return {
+    transit(origin,minutes=30,time,query) {
+      return transit.href({view:'reach',record:origin,filters:{minutes:String(minutes),...(time?{at:time}:{}),...(query?{q:query}:{})}});
+    },
+    readTransit(hash) { return transit.parse(hash); },
     href(state = {}) {
       for (const key of Object.keys(state)) {
         if (!ALLOWED.has(key)) throw new TypeError('Unsupported browse link field: ' + key);

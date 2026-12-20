@@ -1,3 +1,4 @@
+import {showUnit, unitRoster} from './venue-units.mjs';
 import {createComparisonTray} from 'collection-layout-owner';
 import {enhanceSelect} from 'dropdown-owner';
 import {openStreetMapPointLink, sphericalDistanceMeters} from 'geo-owner';
@@ -219,8 +220,12 @@ function currentSurface() {
   return 'board';
 }
 
-export function createListingView({panel, heading, intro, snapshot, shortlist, profileLink, browseReturnLink, showOnMap, walkOnMap}) {
+export function createListingView({panel, heading, intro, snapshot, shortlist, profileLink, browseReturnLink, showOnMap, walkOnMap, stationLink}) {
   const rows = snapshot.listings;
+  const units = new Map();
+  for (const venue of rows) {
+    for (const unit of venue.units ?? []) units.set(unit.id, {unit,venue});
+  }
   const comparison = createComparison(new Set(rows.map(row => row.id)));
   const drawerHost = document.getElementById('detail-drawer');
   const drawer = drawerHost ? mountDetailDrawer(drawerHost, {
@@ -248,6 +253,7 @@ export function createListingView({panel, heading, intro, snapshot, shortlist, p
     show(id) {
       const row = rows.find(r => r.id === id);
       panel.replaceChildren(browseReturnLink());
+      if (units.has(id)) return showUnit({panel, heading, intro, ...units.get(id), profileLink, showOnMap, stationLink});
       heading.textContent = row?.name ?? 'Listing unavailable';
       intro.textContent = row?.summary ?? 'This listing is outside the saved edition.';
       if (!row) return;
@@ -259,10 +265,13 @@ export function createListingView({panel, heading, intro, snapshot, shortlist, p
       panel.append(metadata(row));
       // ML-F26: the on-map action leads. The OpenStreetMap link (one public point, no request until followed) comes after it, as plain text.
       if (row.coords) panel.append(button('Show on the map', 'text-button', () => showOnMap(row)), ' ', outbound('Open in OpenStreetMap', openStreetMapPointLink(row.coords), 'text-button'));
-      panel.append(saveButtonElement(shortlist, row), ' ', compareButton(comparison, row), ' ', share, shareStatus, el('h2', 'Launch details'));
+      panel.append(saveButtonElement(shortlist, row), ' ', compareButton(comparison, row), ' ', ...(snapshot.review ? [] : [share, shareStatus, el('h2', 'Launch details')]));
       const dates = el('p');
-      dates.append('Opened ', time(row.opened), ' · Launched ', time(row.day));
+      if (snapshot.review) dates.textContent = 'Local review · ' + snapshot.review.attribution.source;
+      else dates.append('Opened ', time(row.opened), ' · Launched ', time(row.day));
       panel.append(dates);
+      if (snapshot.review?.transit) panel.append(stationLink(row));
+      if (row.units) panel.append(unitRoster(row, profileLink, {expanded:true}));
       if (row.founderNote) panel.append(el('h2', 'From the founder'), el('p', row.founderNote));
       if (row.openingOffer) panel.append(el('h2', 'Opening offer'), el('p', row.openingOffer));
       if (row.reviewUrl) {
