@@ -19,7 +19,16 @@ npm ci
 npm run dev
 ```
 
-Open the printed loopback URL. Dev serves the sample edition with report-only CSP. To inspect the real source and enforced CSP, stop Dev and run `npm run preview`. Both default to port 4179. For a second simultaneous server, set a different `PORT`.
+Open the printed loopback URL. Dev prints the configured local transit review link on port 4179. Open the printed `/#transit` link to start in Transit. The configuration is shared by this checkout and its worktrees under the primary checkout’s ignored `.cache/msme-dev.json`. Each run builds the current checkout.
+
+Configure once with reviewed local inputs, then run `npm run dev` without arguments.
+
+```sh
+npm run dev -- --configure /private/centres.geojson --stalls=/private/acra.json --rail=/private/exits.geojson
+npm run dev -- --sample
+```
+
+Use `--gtfs=/private/feed/manifest.json` in place of `--rail` for a service-day feed. The sample is explicit and never replaces the configured transit review. Set `PORT` for a second server. `npm run preview` serves the public edition.
 
 `npm run build` generates the real static site under `dist/live`. `npm run build -- --sample` writes separately to `dist/sample`. The date boundary is midnight in Asia/Singapore. Rebuild each day and following an approved source change. Offline devices retain the last successfully installed edition and its date. The map loads on first use. A cold offline map falls back to the list. Credits are included in each build.
 
