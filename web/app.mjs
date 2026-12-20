@@ -29,6 +29,8 @@ const button = (title, cls, action) => {
 };
 const rows = snapshot.listings, links = createSelectionLinks(createRecordLinkCodec);
 const review = snapshot.review;
+// The review landing opens on the example venue when it is present in the imported data.
+const landingVenue = review && !location.hash ? rows.find(row => row.name.startsWith('Maxwell Food Centre')) : null;
 const reachPanel = el('section', undefined, 'transit-view');
 reachPanel.hidden = true;
 let reachView;
@@ -315,7 +317,7 @@ function render() {
   }
   $('nav-transit').removeAttribute('aria-current');
   if (review && !/^#(?:(?:directory|map)(?:\?|$)|listing\/)/.test(location.hash))
-    history.replaceState(null, '', '#directory');
+    history.replaceState(null, '', location.hash ? '#directory' : '#map');
   const hash = location.hash.slice(1);
   const isListing = hash.startsWith('listing/'), isPack = hash === 'opening-pack';
   const archive = hash.startsWith('board/') ? hash.slice(6) : snapshot.day;
@@ -359,7 +361,8 @@ function render() {
     $('intro').textContent = daily ? 'Singapore openings for the selected day, in alphabetical order.' : state.mapMode ? 'Explore mapped businesses and their neighbourhoods.' : 'Browse independent businesses by neighbourhood and category.';
     $('results-title').textContent = daily ? 'Daily launches' : 'Business listings';
   } else {
-    $('heading').textContent = state.mapMode ? 'Venue map' : 'Venue directory';
+    $('heading').textContent = state.mapMode
+      ? (review.attribution.units ? 'Singapore Venue Directory' : 'Venue map') : 'Venue directory';
     $('intro').textContent = 'Local review only · Awaiting consent and approval';
   }
   const ordered = review ? rows : daily ? board(rows, boardDay) : sortListings(rows, $('sort').value);
@@ -384,6 +387,12 @@ function applySelectionLink(oldHash = '') {
   const found = links.resolve(h, rows, snapshot.day);
   if (found.status === 'none') {
     state.selected = null;
+    if (landingVenue && !oldHash && h === '#map') {
+      state.selected = landingVenue.id;
+      const [longitude, latitude] = landingVenue.coords;
+      mapSession.setPending({center: [longitude, latitude - 0.04], zoom: 12, bearing: 0, pitch: 0}, null);
+      return;
+    }
     if ((onDir && oldHash.startsWith('#directory?')) || (onMap && oldHash.startsWith('#map?') && !state.linkArea)) {
       state.linkArea = false; setFilters({});
     }
@@ -470,8 +479,26 @@ function reloadBrowse() {
   } catch { /* Fall back to the current history entry. */ }
 }
 mapSession.positionMap(); phone.addEventListener('change', mapSession.positionMap);
+// Review defaults to the dark map palette while preserving an explicit theme choice.
+if (review?.attribution.units) {
+  try {
+    if (!localStorage.getItem('msme-launch.theme')) localStorage.setItem('msme-launch.theme', 'dark');
+  } catch { /* The system theme remains available without storage. */ }
+}
 mountTheme($('theme'), () => mapSession.updateTheme());
-areaIndex(); void enterRoute(false, reloadBrowse());
+if (review && !location.hash) history.replaceState(null, '', '#map');
+areaIndex(); void enterRoute(false, reloadBrowse()).then(() => {
+  if (landingVenue) {
+    const roster = document.querySelector('#selection .unit-roster');
+    if (roster) {
+      roster.addEventListener('toggle', () => requestAnimationFrame(() => {
+        const selection = document.getElementById('selection');
+        if (selection?.contains(roster) && roster.open) selection.scrollTop = 0;
+      }), {once: true});
+      roster.open = true;
+    }
+  }
+});
 if ('serviceWorker' in navigator) {
   const workers = navigator.serviceWorker;
   let controlled = Boolean(workers.controller);
