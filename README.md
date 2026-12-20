@@ -19,7 +19,7 @@ npm ci
 npm run dev
 ```
 
-Open the printed loopback URL. Dev prints the configured local transit review link on port 4179. Open the printed `/#transit` link to start in Transit. The configuration is shared by this checkout and its worktrees under the primary checkout’s ignored `.cache/msme-dev.json`. Each run builds the current checkout.
+Open the printed loopback URL. Dev prints the configured local transit review link on port 4179. Open the printed `/#transit` link to start in Transit. The configuration is shared by this checkout and its worktrees under the primary checkout’s ignored `.cache/msme-dev.json`. Each run builds the current checkout and prints its Git revision. Managed reviews reject a different checkout, revision or sample edition.
 
 Configure once with reviewed local inputs, then run `npm run dev` without arguments.
 

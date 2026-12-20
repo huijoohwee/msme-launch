@@ -2,6 +2,7 @@ import {execFileSync} from 'node:child_process';
 import {existsSync, mkdirSync, readFileSync, renameSync, writeFileSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {assertDevCheckout} from 'agentic-os/dev-release';
 
 export function parseDevArgs(args, cwd = process.cwd()) {
   if (args.length === 1 && args[0] === '--sample') return {sample: true};
@@ -44,8 +45,11 @@ export function saveDevConfig(path, venues) {
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   const root = fileURLToPath(new URL('..', import.meta.url));
+  const checkout = assertDevCheckout(root);
   const path = devConfigPath(root);
   const requested = parseDevArgs(process.argv.slice(2));
+  if (process.env.AGENTIC_OS_DEV_ROOT && requested.sample) throw Error('Managed Dev requires the configured transit edition.');
+  console.log('Dev checkout: ' + checkout.path + ' @ ' + checkout.revision + (checkout.dirty ? ' (modified)' : ''));
   const options = requested.sample || requested.venues ? requested : loadDevConfig(path);
   const {serve} = await import('./serve.mjs');
   const {url} = await serve({sample: Boolean(options.sample), dev: Boolean(options.sample),
