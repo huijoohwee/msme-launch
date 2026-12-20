@@ -59,11 +59,17 @@ export function sortListings(rows, order = 'launch') {
   });
 }
 
+export function matchesUnit(unit, query) {
+  const needle = query.trim().toLocaleLowerCase('en-SG');
+  return unit.name.toLocaleLowerCase('en-SG').includes(needle) || unit.unit.toLowerCase().includes(needle);
+}
+
 export function filterListings(rows, {category = '', area = '', since = '', query = '', savedIds = null} = {}) {
   const needle = query.trim().toLocaleLowerCase('en-SG');
   return rows.filter(r => (!category || category === r.category) && (!area || area === r.area) &&
     (!since || r.day >= since) && (!savedIds || savedIds.has(r.id)) &&
-    [r.name, r.area, r.category, r.summary].some(s => s.toLocaleLowerCase('en-SG').includes(needle)));
+    ([r.name, r.area, r.category, r.summary].some(s => s.toLocaleLowerCase('en-SG').includes(needle)) ||
+      r.units?.some(unit => matchesUnit(unit, needle))));
 }
 
 export function nearbyAlternatives(rows, listing, radiusKm, distanceMeters) {

@@ -2,6 +2,14 @@
 
 Discover independent Singapore openings on a dated board, in a searchable directory or on a local map. Board order is alphabetical, with submission time and slug breaking ties. The public edition contains approved, consented listings. Six fictional examples are available in the sample edition. The live records start empty.
 
+| Use | Status |
+|---|---|
+| Public launch board, directory and map | Approved Singapore listings, with a separate fictional sample edition. |
+| Private venue, stall and transit review | Review local Singapore records, follow individual stalls to their centres and estimate reach from a station. |
+| Singapore–Malaysia POI agent | Proposed read-only tools for finding and comparing places, checking evidence and identifying gaps. See the [product specification](prd-tad-adr-mvp-gtm-msme-launch.md). |
+
+The [source ledger](docs/data-sources.md) records reviewed inputs, source licences and candidate datasets for both countries.
+
 ## Run locally
 
 Use Node 22.22 or later and npm. Place the seven owner repositories named in `owners.json` alongside the primary product checkout, or set `MSME_OWNER_ROOT` to their parent. Each clone must contain its pinned Git object. The build extracts the selected bytes with `git show` and leaves owner checkouts untouched. The lifecycle harness and all third-party tools are pinned in the npm lock.
@@ -14,6 +22,85 @@ npm run dev
 Open the printed loopback URL. Dev serves the sample edition with report-only CSP. To inspect the real source and enforced CSP, stop Dev and run `npm run preview`. Both default to port 4179. For a second simultaneous server, set a different `PORT`.
 
 `npm run build` generates the real static site under `dist/live`. `npm run build -- --sample` writes separately to `dist/sample`. The date boundary is midnight in Asia/Singapore. Rebuild each day and following an approved source change. Offline devices retain the last successfully installed edition and its date. The map loads on first use. A cold offline map falls back to the list. Credits are included in each build.
+
+## Review venues locally
+
+See [Data sources and licences](docs/data-sources.md) for snapshot dates, attribution and coverage.
+
+The review directory accepts any venue category within the supported Singapore planning areas. Use an independently licensed, field-reviewed GeoJSON file kept outside Git. The default profile matches one exact [NEA Hawker Centres download](https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view) under the [Singapore Open Data Licence](https://data.gov.sg/open-data-licence). See [the reviewed digest and dates](data/venues/nea.json). A newer download fails the digest check until the curator checks its licence, schema, status values and dates and updates that manifest.
+
+```sh
+npm run preview:venues -- /private/centres.geojson
+```
+
+Open the printed loopback address on port 4189. Directory and Map share the selection, area, category and search filters. The category buttons show dataset totals and the heading shows the filtered total. Open the map once before going offline. This edition uses its own cache under `.cache/venue-review` and retains local browser data. Use a private device. It never writes to the live or sample data, board, deployment directories or agent tools.
+
+### Link individual stall registrations to centres
+
+Supply both reviewed files to search stalls by registered name or unit number. Open a match to see its registered address, follow the centre link to browse other registrations, or locate the centre on the map. The December 2026 review linked 580 registrations to 113 of 123 centres. All 123 centres remain browseable. Each linked stall has a `#listing/stall-<postal>-<level>-<unit>` address within the edition. The address identifies the site. A future edition may show a different name there. Only centres have coordinates.
+
+```sh
+npm run preview:venues -- /private/centres.geojson --stalls=/private/acra.json
+npm run --silent import:venues -- /private/centres.geojson --stalls=/private/acra.json > /private/linked.geojson
+npm run check:browser -- /private/centres.geojson --stalls=/private/acra.json
+```
+
+The [stall manifest](data/venues/acra.json) binds the row count, source date, access date and exact digest to a local JSON array under 500,000 bytes. Source the records independently from [ACRA Information on Corporate Entities](https://data.gov.sg/collections/2/view) under the [Singapore Open Data Licence](https://data.gov.sg/open-data-licence). Check all 27 files. Select primary SSIC `56140` and statuses `Live`, `Live Company`, `Registered` or `LIVE` at retained centre postcodes. Keep only `entity_name`, `entity_status_description`, `level_no`, `unit_no`, `block`, `street_name`, `postal_code` and `primary_ssic_code` as strings. Preserve leading zeros. Review dates, licence, field selection, count and digest before updating the manifest. The browser and build make no requests for registry data.
+
+The [join](src/venue-units.mjs) requires a six-digit postcode and matching block and street. It folds case and whitespace and expands AVE to AVENUE. It withholds incomplete units and every competing registration for a normalized floor and unit. The receipt accounts for all rejected rows. A registration is evidence of a registered address only. Actual trading, current occupancy, hours and roster completeness remain unverified.
+
+### Other venue sources and handoff
+
+For another source, pass a second argument naming a reviewed JSON manifest under 4,096 bytes. Supply `profile` set to `directory`, a named `source`, `licence`, ISO dates `asOf` and `accessedOn`, and `inputSha256` for the original file. Use UTF-8 GeoJSON under 500,000 bytes. Each Feature must have a unique lowercase hyphenated slug in `id`, a two-dimensional Singapore Point in longitude/latitude order, and text properties `name`, `category` and `summary`. Keep personal details out of these fields. Map areas come from the pinned Geo boundaries. Other properties, including any approval claim, are discarded.
+
+To prepare an offline handoff, use a fresh private filename. The receipt goes to standard error and the exact reviewed bytes go to standard output. The same optional second argument selects a custom source.
+
+```sh
+npm run --silent import:venues -- /private/centres.geojson > /private/review.geojson
+```
+
+The optional `agentic-database` operator command `npm run import:directory -- /private/review.geojson <outputSha256> /private/new.sqlite` accepts this export. Verify the receipt before use. Publication still requires a separate curator decision and per-listing consent. The dataset licence cannot supply either.
+
+### Reach a venue by transit
+
+Use the same private review with either a Singapore rail model or one local service day.
+The optional build reads six exact content pins from the owner checkouts in [the importer](scripts/transit.mjs).
+Set `MSME_TRANSIT_OWNERS` to the directory containing the matching Geo, Gateway, Sheets and Design System
+checkouts if they are outside the usual sibling paths. A missing or changed module fails the transit build.
+No feed, transit service or private path is required to build the public board.
+
+```sh
+npm run preview:venues -- /private/centres.geojson --stalls=/private/acra.json --rail=/private/exits.geojson
+npm run --silent import:venues -- /private/centres.geojson --stalls=/private/acra.json --rail=/private/exits.geojson > /private/linked-transit.geojson
+npm run --silent import:venues -- /private/centres.geojson --rail=/private/exits.geojson --stops > /private/stops.geojson
+npm run preview:venues -- /private/venues.geojson /private/manifest.json --gtfs=/private/feed/manifest.json
+npm run check:transit
+```
+
+In Transit, search by station name or code, select a stop or move the origin on the map.
+Change the time limit from 15 to 90 minutes. For example, open `#transit?minutes=30&from=EW1`.
+The search covers the resulting venues and linked registrations. A stall uses its venue’s position.
+Back restores the search. A link from a venue starts at its nearest stop and excludes the initial walk.
+The map and list work offline once the local service worker finishes installing.
+
+- **Rail estimates.** Use the [LTA station exit file](https://data.gov.sg/datasets/d_b39d3a0871985372d7e1637193335da5/view)
+  accessed on 20 December 2026 under the [Singapore Open Data Licence](https://data.gov.sg/open-data-licence).
+  Gateway checks the exact file and uses a reviewed station sequence. The model allows travel both ways.
+  Allow four minutes to board, six per change and 35 seconds per stop. Ride speeds are 11 m/s on MRT and 7 m/s on LRT.
+  Final walking uses 75 m/min in a straight line up to 1,500 m. Water, entrances and street barriers can invalidate an estimate.
+- **GTFS Schedule subset.** In a separate folder place the unzipped UTF-8 tables `agency`, `routes`, `stops`, `trips`,
+  `stop_times` and `calendar` or `calendar_dates` (or both) as `.txt` files totalling under 500,000 bytes.
+  Supply a JSON manifest under 4,096 bytes with reviewed `source`, `licence`, ISO dates `asOf`, `accessedOn`,
+  `serviceDate` as YYYYMMDD and `tables` mapping each basename without extension to its lowercase SHA-256.
+  Select a departure in Singapore time on that day. Rides follow the supplied times and direction with three minutes
+  to change at the same stop. Use one agency, flat stops, exact calls, simple pickup and drop-off rules and scheduled service.
+  Live, frequency, flex, cross-stop transfer, fare and accessibility data are outside this importer.
+- **Exports.** The default handoff adds the network and a nullable nearest-stop link per venue. Use the receipt digest
+  to import it into a new private database. The separate `--stops` output carries stop points, source credit and
+  ordered routes in `transit-stops/v1`. Graph resolves route segments. Commerce searches direct distances for up to
+  250 stops in a 64 KiB file. Neither output includes the raw timetable. Keep all local data outside Git.
+- **Replay.** With the linked rail review open, run `node test/transit-browser.mjs http://127.0.0.1:4189` using
+  the actual loopback port. The default `check:transit` uses a fictional local service day and private test venues.
 
 ## Publish a concierge listing
 
@@ -43,9 +130,11 @@ Inspect a pack with `npm run concierge -- status PACK`. Use `feedback SLUG` to p
 
 ## Agent and owner interfaces
 
-### MCP server, WebMCP, and CLI (`v0.2.0`)
+### Current MCP server, WebMCP, and CLI (`v0.2.0`)
 
-`msme-launch` exposes the same read-only snapshot projection and bundled Singapore planning-area index across four local interfaces, negotiating MCP `2026-07-28` (`_meta` / `server/discover` and `initialize`), `2025-11-25`, and `2024-11-05` at `$0` cost with zero runtime npm dependencies:
+These tools read the public launch and fictional sample editions. Private review imports stay in the local review directory. The proposed POI profile adds `search_pois`, `get_poi`, `compare_pois` and `inspect_coverage` for approved country editions. See the [POI agent contract](prd-tad-adr-mvp-gtm-msme-launch.md#agent-and-mcp-contract-v1--proposed).
+
+`msme-launch` exposes the same read-only snapshot projection and bundled Singapore planning-area index across four local interfaces, negotiating MCP `2026-07-28` (`_meta` / `server/discover` and `initialize`), `2025-11-25`, and `2024-11-05` locally without a paid service or API key.
 
 - **MCP `stdio` (default):** `node scripts/mcp.mjs [--live|--sample|--edition=live|sample] [--profile all|directory|spatial]` (or `npm run mcp`), honouring `MSME_EDITION=live|sample` when CLI edition flags are omitted.
 - **Loopback stateless Streamable HTTP:** `node scripts/mcp.mjs --http --host 127.0.0.1 --port 4180 [--live|--sample|--edition=live|sample] [--profile all|directory|spatial]`. Serves `POST /mcp` (JSON-RPC 2.0 requests and `1..16` batches, `202` on notifications, `<= 256 KiB` wire cap returning `413` above limit), `OPTIONS /mcp` (`204`), `405` (`Allow: POST, OPTIONS`) on `GET` and `DELETE /mcp`, and `GET /healthz` (`200` JSON metadata), guarded by loopback `Origin`/`Host` DNS-rebinding checks (`403`) and strict security headers (`Cache-Control: no-store`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`). Hosted Cloudflare Pages remains pure static files with zero server endpoints.

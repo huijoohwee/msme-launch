@@ -1,3 +1,4 @@
+import {unitRoster} from './venue-units.mjs';
 import {enhanceSelect} from 'dropdown-owner';
 import {sphericalDistanceMeters} from 'geo-owner';
 import {estimateWalkingMinutes} from 'geo-routes';
@@ -59,7 +60,8 @@ export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profil
 
     const body = el('div', undefined, 'detail-drawer-body');
     const dates = el('p', undefined, 'detail-drawer-dates');
-    dates.append('Opened ', time(row.opened), ' · Launched ', time(row.day));
+    if (row.day) dates.append('Opened ', time(row.opened), ' · Launched ', time(row.day));
+    else dates.textContent = 'Local venue review';
 
     const shareStatus = el('p', undefined, 'share-status');
     shareStatus.setAttribute('role', 'status');
@@ -71,7 +73,8 @@ export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profil
     const share = button('Share', 'agentic-toolbar-item touch-action', async () => {
       shareStatus.textContent = await shareLink(row.name, new URL('#listing/' + encodeURIComponent(row.id), location.href).href);
     });
-    actions.append(full, saveButtonElement(shortlist, row), compareButton(comparison, row), share);
+    actions.append(full, saveButtonElement(shortlist, row), compareButton(comparison, row));
+    if (row.day) actions.append(share);
     const alreadySelectedOnMap = (location.hash === '#map' || location.hash.startsWith('#map?')) &&
       document.getElementById('selection')?.dataset.id === row.id && !document.getElementById('selection')?.hidden;
     if (row.coords && !alreadySelectedOnMap) {
@@ -81,6 +84,7 @@ export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profil
     }
 
     body.append(metadata(row), el('p', row.summary), dates, actions, shareStatus);
+    if (row.units) body.append(unitRoster(row, profileLink, {expanded:true}));
     if (row.founderNote) body.append(el('h3', 'From the founder'), el('p', row.founderNote));
     if (row.openingOffer) body.append(el('h3', 'Opening offer'), el('p', row.openingOffer));
 

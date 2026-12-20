@@ -1,5 +1,6 @@
+import {unitRoster} from './venue-units.mjs';
 export function createMapSession({
-  $, el, button, rows, phone, shortlist, metadata, saveButton,
+  $, el, button, rows, phone, shortlist, metadata, saveButton, review,
   walkingActions, profileLink, state, onDrawResults, onSyncBrowseUrl,
 }) {
   const onlineToggle = $('online-map-toggle'), onlineState = $('online-map-state'), badgesToggle = $('map-badges-toggle');
@@ -192,16 +193,16 @@ export function createMapSession({
     else mapView.focusPin(row.id);
   }
 
-  function pick(id, fromMap = false) {
+  function pick(id, fromMap = false, keepList = false) {
     const row = state.visible.find(item => item.id === id && item.coords);
     const restoredSelection = Boolean(row && state.selected === row.id);
     if (activeWalk && activeWalk.fromId !== row?.id) { activeWalk = null; mapView?.setWalk(null); }
     state.selected = row?.id ?? null;
-    needsPhoneSelectionRoom = Boolean(row && state.mapMode && phone.matches && (fromMap || restoredSelection));
+    needsPhoneSelectionRoom = Boolean(row && !keepList && state.mapMode && phone.matches && (fromMap || restoredSelection));
     for (const card of $('results').children) card.toggleAttribute('data-selected', card.dataset.id === state.selected);
     if (!mapPanel || !mapView) return;
     const detail = mapPanel.selection;
-    detail.hidden = !row || !state.mapMode;
+    detail.hidden = !row || !state.mapMode || keepList;
     detail.classList.toggle('agentic-selection-outline', !detail.hidden);
     if (detail.dataset.id !== (state.selected ?? '')) {
       nearbyState = {enabled: false, mode: nearbyState.mode};
@@ -240,7 +241,15 @@ export function createMapSession({
             onDrawResults();
           },
         })];
-        detail.append(info, actions, ...walks);
+        detail.append(info, actions);
+        if (row.units) {
+          const roster = unitRoster(row, profileLink);
+          roster.addEventListener('toggle', () => {
+            if (roster.open && !detail.hidden) detail.scrollTop += roster.getBoundingClientRect().top - detail.getBoundingClientRect().top - 6;
+          });
+          detail.append(roster);
+        }
+        detail.append(...walks);
       }
     }
     makeSelectionRoom();
@@ -261,6 +270,8 @@ export function createMapSession({
     if (mapIssue) return mapIssue;
     if (!state.visible.length) return rows.length ? 'No locations match these filters.' : 'Locations appear here when a business is published.';
     if (!located) return state.followMap && mapView?.inView ? 'Turn off the map-area filter to see businesses without a location.' : 'These businesses have no published location. Browse them in the list.';
+    if (review) return state.followMap && mapView?.inView ? shown.length + ' of ' + located + ' venues in view.' :
+      located + (located === 1 ? ' mapped venue.' : ' mapped venues.');
     const missing = state.visible.length - located;
     if (state.followMap && mapView?.inView) return shown.length + ' of ' + located + ' mapped businesses in view.' +
       (missing ? ' Turn off the map-area filter to include ' + missing + ' list-only ' + (missing === 1 ? 'business.' : 'businesses.') : '');
@@ -270,8 +281,8 @@ export function createMapSession({
 
   function syncOnline() {
     const off = !navigator.onLine || !$('connection').hidden;
-    $('online-map').hidden = !mapView?.setOnline || Boolean(mapIssue);
-    onlineToggle.disabled = off && onlineToggle.getAttribute('aria-pressed') !== 'true';
+    $('online-map').hidden = Boolean(review) || !mapView?.setOnline || Boolean(mapIssue);
+    onlineToggle.disabled = Boolean(review) || off && onlineToggle.getAttribute('aria-pressed') !== 'true';
     if (off !== wasOffline) { wasOffline = off; onlineState.textContent = off ? 'Unavailable while you are offline.' : ''; }
   }
 
@@ -294,7 +305,7 @@ export function createMapSession({
     if (!mapPanel) {
       const {createMapPanel} = await import('map-panel-owner');
       mapPanel = createMapPanel(document, {
-        title: 'Launch locations', fitLabel: 'Fit locations', onFit: () => mapView?.fit(),
+        title: review ? 'Venue locations' : 'Launch locations', fitLabel: 'Fit locations', onFit: () => mapView?.fit(),
         credit: $('map-credit').content.cloneNode(true), onDismiss: dismissSelection,
         selectionTarget: 'directory.selection',
         toggleLabel: 'Full map', expandedLabel: 'Show list', expanded: state.fullMap, onToggle: setFullMap,
@@ -351,11 +362,15 @@ export function createMapSession({
         mapView.setWalk(activeWalk, !pendingCamera && Boolean(activeWalk)); pendingWalkTo = null;
         delete mapPanel.selection.dataset.id;
       }
-      pick(state.selected);
+      // A filter refresh after Show in list must leave the sheet open for continued input.
+      // A pin click or a navigation with a pending camera selects the map again.
+      const keepList = phone.matches && !hasPendingCamera && mapPanel.selection.hidden &&
+        mapPanel.selection.dataset.id === state.selected;
+      pick(state.selected, false, keepList);
       if (pendingCamera) { mapView.restoreCamera?.(pendingCamera); pendingCamera = null; }
       $('map-area-filter').hidden = !mapView.inView || Boolean(mapIssue);
       syncOnline(); syncCardPreview(); onDrawResults();
-      if (phone.matches && state.selected) {
+      if (phone.matches && state.selected && !mapPanel.selection.hidden) {
         needsPhoneSelectionRoom = true;
         queuePhoneSelectionRoom();
       }
