@@ -29,10 +29,9 @@ const button = (title, cls, action) => {
 };
 const rows = snapshot.listings, links = createSelectionLinks(createRecordLinkCodec);
 const review = snapshot.review;
-// The review landing opens on the example venue when it is present in the imported data.
-const landingVenue = review && !location.hash ? rows.find(row => row.name.startsWith('Maxwell Food Centre')) : null;
-const reachPanel = el('section', undefined, 'transit-view');
-reachPanel.hidden = true;
+const units = review?.attribution.units;
+const landingVenue = review && !location.hash ? rows.find(row => row.coords && row.name.startsWith('Maxwell Food Centre')) : null;
+const reachPanel = Object.assign(el('section', undefined, 'transit-view'), {hidden: true});
 let reachView;
 $('nav-transit').hidden = !review?.transit;
 const edition = review ? 'Local venue review' : snapshot.sample ? 'Sample edition' : 'Local edition';
@@ -61,20 +60,16 @@ if (review) {
   $('edition').textContent = 'Review';
   $('edition-date').firstChild.textContent = 'As of ';
   document.querySelector('.skip').textContent = 'Skip to venues';
-  $('nav-board').hidden = true;
+  for (const selector of ['#nav-board', '.pack-link']) document.querySelector(selector).hidden = true;
   document.querySelector('.brand').href = '#directory';
-  document.querySelector('.pack-link').hidden = true;
-  document.querySelector('.search-field').firstChild.textContent = 'Find a venue ';
-  $('search').placeholder = 'Name, address or postal code';
+  document.querySelector('.search-field').firstChild.textContent = units ? 'Find a venue or stall ' : 'Find a venue ';
+  $('search').placeholder = units ? 'Name, unit, address or postal code' : 'Name, address or postal code';
   document.title = 'Venue review · MSME Launch';
   const {source, sourceUrl, licence, licenceUrl, accessedOn} = review.attribution;
   const notice = el('div', undefined, 'venue-credit');
   const credit = (text, url) => url ? Object.assign(link(text, url), {target:'_blank', rel:'noopener noreferrer'}) : text;
   notice.append(credit(source, sourceUrl), ' · Accessed ', accessedOn, ' · ', credit(licence, licenceUrl));
-  const units = review.attribution.units;
   if (units) {
-    document.querySelector('.search-field').firstChild.textContent = 'Find a venue or stall ';
-    $('search').placeholder = 'Name, unit, address or postal code';
     const note = el('div', undefined, 'unit-note');
     note.append(credit(units.source, units.sourceUrl), ' · ', units.asOf, ' · Directory total of ', review.stalls,
       ' matched registrations. Current occupancy is unverified.');
@@ -140,24 +135,19 @@ function applyPhrase() {
   examples.hidden = !examples.children.length || Boolean($('search').value);
   render(); syncBrowseUrl();
 }
-function browseState() {
-  return {
-    hash: browseHash(), filters: currentFilters(), selected: state.selected, followMap: state.followMap,
-    savedOnly: state.savedOnly, fullMap: state.fullMap, sort: $('sort').value,
-    camera: mapSession.camera(), walkTo: mapSession.walkTo(),
-  };
-}
-const browseHash = () => location.hash || '#board';
+const browseState = () => ({
+  hash: browseHash(), filters: currentFilters(), selected: state.selected, followMap: state.followMap,
+  savedOnly: state.savedOnly, fullMap: state.fullMap, sort: $('sort').value,
+  camera: mapSession.camera(), walkTo: mapSession.walkTo(),
+});
+const browseHash = () => location.hash || (review ? '#map' : '#board');
 const primaryClick = event => !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
-function currentFilters() {
-  return {query: $('search').value, category: $('category').value, area: $('area').value, since: sinceDay};
-}
+const currentFilters = () => ({query: $('search').value, category: $('category').value, area: $('area').value, since: sinceDay});
+const hasOption = (select, value) => [...select.options].some(option => option.value === value);
 function setFilters({query = '', category = '', area = '', since = ''}) {
   $('search').value = query;
-  for (const [id, value] of [['category', category], ['area', area]]) {
-    const select = $(id);
-    select.value = [...select.options].some(option => option.value === value) ? value : '';
-  }
+  $('category').value = hasOption($('category'), category) ? category : '';
+  $('area').value = hasOption($('area'), area) ? area : '';
   sinceDay = !review && validDay(since) && since <= snapshot.day ? since : '';
   sinceCalendar.setValue(sinceDay);
   examples.hidden = !examples.children.length || Boolean(query);
@@ -273,13 +263,11 @@ function resultRow(row) {
   if (row.units) info.append(unitRoster(row, profileLink, {query:$('search').value}));
   info.append(saveButton(shortlist, row));
   card.append(mark, info);
-  if (state.mapMode) {
-    if (row.coords) {
-      card.addEventListener('pointerenter', () => mapSession.setHoveredCard(row.id));
-      card.addEventListener('pointerleave', () => mapSession.setHoveredCard(null, row.id));
-      info.append(button('Locate on map', 'text-button', () => { mapSession.choose(row.id); mapSession.focusPin(row.id); }));
-    } else info.append(el('small', 'List only · location unavailable'));
-  }
+  if (state.mapMode && row.coords) {
+    card.addEventListener('pointerenter', () => mapSession.setHoveredCard(row.id));
+    card.addEventListener('pointerleave', () => mapSession.setHoveredCard(null, row.id));
+    info.append(button('Locate on map', 'text-button', () => { mapSession.choose(row.id); mapSession.focusPin(row.id); }));
+  } else if (state.mapMode) info.append(el('small', 'List only · location unavailable'));
   return card;
 }
 function areaIndex() {
@@ -347,11 +335,10 @@ function render() {
   $('sort-label').hidden = daily || Boolean(review); savedToggle.hidden = daily;
   for (const menu of filterMenus) menu.refresh();
   listingView.clear();
-  if (!daily) boardCalendar.close();
+  if (!daily || isPack) boardCalendar.close();
   if (daily || isListing) sinceCalendar.close();
   updateDashboard(daily && !isPack && !isListing ? boardDay : null);
   if (isPack) {
-    boardCalendar.close(); sinceCalendar.close();
     $('heading').textContent = 'Launch with us'; $('intro').textContent = 'Concierge launch intake for independent Singapore businesses.';
     return;
   }
@@ -361,8 +348,7 @@ function render() {
     $('intro').textContent = daily ? 'Singapore openings for the selected day, in alphabetical order.' : state.mapMode ? 'Explore mapped businesses and their neighbourhoods.' : 'Browse independent businesses by neighbourhood and category.';
     $('results-title').textContent = daily ? 'Daily launches' : 'Business listings';
   } else {
-    $('heading').textContent = state.mapMode
-      ? (review.attribution.units ? 'Singapore Venue Directory' : 'Venue map') : 'Venue directory';
+    $('heading').textContent = state.mapMode ? (units ? 'Singapore Venue Directory' : 'Venue map') : 'Venue directory';
     $('intro').textContent = 'Local review only · Awaiting consent and approval';
   }
   const ordered = review ? rows : daily ? board(rows, boardDay) : sortListings(rows, $('sort').value);
@@ -381,26 +367,22 @@ function render() {
 const linkNotices = {withdrawn: 'That listing is no longer in this edition.', 'unknown-area': 'That area is not in this edition.'};
 function applySelectionLink(oldHash = '') {
   const notice = $('link-notice'); notice.hidden = true;
-  const h = location.hash;
+  const h = oldHash ? location.hash : browseHash();
   const onMap = h === '#map' || h.startsWith('#map?'), onDir = h === '#directory' || h.startsWith('#directory?');
   if (!onMap && !onDir) return;
   const found = links.resolve(h, rows, snapshot.day);
-  if (found.status === 'none') {
-    state.selected = null;
-    if (landingVenue && !oldHash && h === '#map') {
-      state.selected = landingVenue.id;
-      const [longitude, latitude] = landingVenue.coords;
-      mapSession.setPending({center: [longitude, latitude - 0.04], zoom: 12, bearing: 0, pitch: 0}, null);
-      return;
-    }
-    if ((onDir && oldHash.startsWith('#directory?')) || (onMap && oldHash.startsWith('#map?') && !state.linkArea)) {
-      state.linkArea = false; setFilters({});
-    }
-    return;
-  }
   if (found.status !== 'ok') {
-    history.replaceState(null, '', '#' + (found.view ?? (onDir ? 'directory' : 'map')));
-    state.selected = null; state.linkArea = false; setFilters({});
+    const bare = found.status === 'none';
+    const defaultVenue = bare && !oldHash && h === '#map' ? landingVenue : null;
+    if (!bare) history.replaceState(null, '', '#' + (found.view ?? (onDir ? 'directory' : 'map')));
+    state.selected = defaultVenue?.id ?? null;
+    if (defaultVenue) {
+      const [longitude, latitude] = defaultVenue.coords;
+      mapSession.setPending({center: [longitude, latitude - 0.04], zoom: 12, bearing: 0, pitch: 0}, null);
+    } else if (!bare || (onDir && oldHash.startsWith('#directory?')) || (onMap && oldHash.startsWith('#map?') && !state.linkArea)) {
+      state.linkArea = false;
+      setFilters({});
+    }
     if (linkNotices[found.status]) { notice.textContent = linkNotices[found.status]; notice.hidden = false; }
     return;
   }
@@ -417,18 +399,17 @@ async function enterRoute(returning = false, browse = history.state?.browse, old
     state.linkArea = false;
     setFilters(browse.filters); state.selected = browse.selected; state.followMap = browse.followMap === true;
     state.savedOnly = browse.savedOnly === true; state.fullMap = browse.fullMap === true; syncSavedToggle();
-    if ([...$('sort').options].some(opt => opt.value === browse.sort)) $('sort').value = browse.sort;
+    if (hasOption($('sort'), browse.sort)) $('sort').value = browse.sort;
     const onMap = browse.hash.startsWith('#map');
     mapSession.setPending(onMap ? browse.camera : null, onMap ? browse.walkTo : null);
   } else applySelectionLink(oldHash);
   await render();
   if (!restore) syncBrowseUrl();
-  if (returning && restore && browse.hash === browseHash()) {
-    if (browse.hash.startsWith('#transit')) { reachView?.focus(browse.card); return; }
-    const card = $('card-' + browse.card)?.querySelector('.row-title');
-    const pinLink = browse.inPanel && mapSession.panelFocusLink();
-    (pinLink || card || $('search')).focus();
-  }
+  if (!returning || !restore || browse.hash !== browseHash()) return;
+  if (browse.hash.startsWith('#transit')) { reachView?.focus(browse.card); return; }
+  const card = $('card-' + browse.card)?.querySelector('.row-title');
+  const pinLink = browse.inPanel && mapSession.panelFocusLink();
+  (pinLink || card || $('search')).focus();
 }
 mountBriefForm($('brief-form'), $('brief-status'));
 $('search').addEventListener('input', applyPhrase);
@@ -472,32 +453,27 @@ function reloadBrowse() {
   try {
     const saved = sessionStorage.getItem(reloadKey);
     sessionStorage.removeItem(reloadKey);
-    if (saved && performance.getEntriesByType('navigation')[0]?.type === 'reload') {
-      const parsed = JSON.parse(saved);
-      if (parsed?.hash === browseHash() && ['query', 'category', 'area', 'since'].every(key => typeof parsed.filters?.[key] === 'string')) return parsed;
-    }
+    if (!saved || performance.getEntriesByType('navigation')[0]?.type !== 'reload') return;
+    const parsed = JSON.parse(saved);
+    if (parsed?.hash === browseHash() && ['query', 'category', 'area', 'since'].every(key => typeof parsed.filters?.[key] === 'string')) return parsed;
   } catch { /* Fall back to the current history entry. */ }
 }
 mapSession.positionMap(); phone.addEventListener('change', mapSession.positionMap);
 // Review defaults to the dark map palette while preserving an explicit theme choice.
-if (review?.attribution.units) {
+if (units) {
   try {
     if (!localStorage.getItem('msme-launch.theme')) localStorage.setItem('msme-launch.theme', 'dark');
   } catch { /* The system theme remains available without storage. */ }
 }
 mountTheme($('theme'), () => mapSession.updateTheme());
-if (review && !location.hash) history.replaceState(null, '', '#map');
 areaIndex(); void enterRoute(false, reloadBrowse()).then(() => {
-  if (landingVenue) {
-    const roster = document.querySelector('#selection .unit-roster');
-    if (roster) {
-      roster.addEventListener('toggle', () => requestAnimationFrame(() => {
-        const selection = document.getElementById('selection');
-        if (selection?.contains(roster) && roster.open) selection.scrollTop = 0;
-      }), {once: true});
-      roster.open = true;
-    }
-  }
+  const selection = landingVenue ? $('selection') : null;
+  const roster = selection?.querySelector('.unit-roster');
+  if (!roster) return;
+  roster.addEventListener('toggle', () => requestAnimationFrame(() => {
+    if (selection.contains(roster) && roster.open) selection.scrollTop = 0;
+  }), {once: true});
+  roster.open = true;
 });
 if ('serviceWorker' in navigator) {
   const workers = navigator.serviceWorker;
