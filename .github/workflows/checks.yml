@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Enforce shared Agentic OS LAND contract
-        uses: huijoohwee/agentic-os/.github/actions/owner-reuse@8d8763bc5d870abdb4f5a4e9c3766a35e1bca788
+        uses: huijoohwee/agentic-os/.github/actions/owner-reuse@e020dcd09fd5539171587e57a130dc4564f891ad
         with:
           baseline: 2d1f79f7e3cd1c63275a0b605419e9ec95674813
       - name: Fetch owner repositories at pinned commits
