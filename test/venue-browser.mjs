@@ -26,8 +26,12 @@ export async function checkVenueReview(browser) {
         const page=await ctx.newPage(),errors=[];
         page.on('pageerror',error=>errors.push(error.message));
         page.on('request',request=>{ if (request.url().startsWith('http') && !request.url().startsWith(host.url+'/')) errors.push(request.url()); });
-        const response=await page.goto(host.url+'/#board');
+        const response=await page.goto(host.url+'/');
+        assert.ok(response);
         assert.match(response.headers()['content-security-policy'],/connect-src 'self';/);
+        await page.getByRole('heading',{name:'Venue map',exact:true}).waitFor();
+        assert.equal(new URL(page.url()).hash,'#map');
+        await page.goto(host.url+'/#board');
         await page.locator('.row').first().waitFor();
         assert.equal(new URL(page.url()).hash,'#directory');
         assert.equal(await page.locator('#nav-board').isVisible(),false);
