@@ -1,72 +1,27 @@
 @import 'transit-controls-style';
 
 .transit-link { display:inline-flex; overflow-wrap:anywhere; line-height:1.5; align-items:center; min-height:var(--agentic-control-height-touch); color:var(--agentic-control-selected-foreground); font-size:var(--kg-text-sm) }
-.transit-view { display:grid; grid-template-columns:minmax(15.5rem, .38fr) minmax(0, 1fr); gap:var(--agentic-dashboard-section-gap); align-items:stretch; --reach-ink:#2451aa; --reach-fill:#42b5d8; --reach-stop:#138578; --reach-dot:#ec781a; --reach-sea:#e7f2fa; --reach-paper:#fdfefc; --reach-edge:#cfdde0; --reach-line:#b2c2cb }
-html[data-theme=dark] .transit-view { --reach-ink:#97b9ff; --reach-fill:#209cc8; --reach-stop:#5ddcc6; --reach-dot:#ffb762; --reach-sea:#0c1729; --reach-paper:#202f43; --reach-edge:#31465d; --reach-line:#495e76 }
-.reach-panel { min-width:0; background:var(--kg-surface-bg); border:var(--kg-surface-border); border-radius:var(--agentic-panel-radius); overflow:hidden }
-.reach-panel h2, .reach-panel p { margin:0 }
-.reach-panel h2 { letter-spacing:-.025em; font-size:var(--kg-text-lg) }
-.reach-panel p, .reach-source, .reach-info, .reach-map-head span { color:var(--kg-text-secondary); font-size:var(--kg-text-sm); line-height:1.5 }
-.reach-settings { padding:1.1rem }
-.reach-mode { display:inline-flex; padding:.35rem .65rem; border-radius:var(--agentic-control-radius); font-size:var(--kg-text-xs); font-weight:650; color:var(--reach-ink); background:var(--kg-accent-soft-bg); margin-bottom:.9rem }
-.reach-info { margin-top:.85rem; padding-top:.65rem; border-top:var(--kg-surface-border) }
-.reach-info summary { cursor:pointer; font-weight:550; min-height:var(--agentic-control-height-touch); align-content:center }
+.reach-settings { border-top:var(--kg-surface-border); padding:.35rem 1rem .75rem }
+.reach-settings > summary, .reach-info > summary { cursor:pointer; min-height:var(--agentic-control-height-touch); align-content:center; font-weight:600 }
+.reach-enabled { display:flex; align-items:center; gap:.5rem; min-height:var(--agentic-control-height-touch) }
+.reach-enabled input { inline-size:1.15rem; block-size:1.15rem }
+.reach-content { padding:.4rem 0; display:grid; gap:.6rem }
+.reach-content[hidden] { display:none }
+.reach-content p { margin:0; color:var(--kg-text-secondary); font-size:var(--kg-text-sm); line-height:1.5 }
+.reach-mode { font-weight:650; color:var(--agentic-control-selected-foreground) !important }
 .reach-info p + p { margin-top:.65rem }
-.reach-map { display:flex; flex-direction:column }
-.reach-map-head, .reach-legend { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.6rem; padding:.95rem 1.1rem }
-.reach-canvas { position:relative; background:var(--reach-sea); flex:1; display:grid; align-items:center; min-height:15rem }
-.reach-canvas svg { display:block; width:100%; max-height:52vh; cursor:crosshair; touch-action:pan-y; user-select:none }
-.reach-canvas svg.zoomed { touch-action:none; cursor:grab }
-.reach-terrain { fill:var(--reach-paper); stroke:var(--reach-edge); stroke-width:1.4 }
-.reach-area { fill:var(--reach-fill); opacity:.33 }
-.reach-lines line { stroke:var(--reach-line); stroke-width:2.5; stroke-linecap:round }
-.reach-lines line.in-range { stroke:var(--reach-ink); stroke-width:4.2 }
-.reach-stations circle { fill:var(--reach-paper); stroke:var(--reach-line); stroke-width:2 }
-.reach-stations .in-range { stroke:var(--reach-ink) }
-.reach-venues { fill:var(--reach-dot); stroke:var(--reach-paper); stroke-width:2 }
-.reach-canvas svg:is([data-scale="4"],[data-scale="8"]) :is(.reach-lines line,.reach-stations circle,.reach-venues circle) { vector-effect:non-scaling-stroke }
-.reach-canvas svg[data-scale="4"] .reach-stations circle { r:1.8px }
-.reach-canvas svg[data-scale="4"] .reach-venues circle { r:2.6px }
-.reach-canvas svg[data-scale="8"] .reach-stations circle { r:1px }
-.reach-canvas svg[data-scale="8"] .reach-venues circle { r:1.5px }
-.reach-origin { fill:var(--reach-stop); cursor:grab; touch-action:none }
+.reach-source { overflow-wrap:anywhere }
+.reach-source a { color:var(--agentic-control-selected-foreground) }
+.reach-time { color:var(--agentic-control-selected-foreground); font-size:var(--kg-text-sm); font-weight:650; line-height:1.5 }
+.reach-origin { width:28px; height:28px; padding:0; border:3px solid white; border-radius:50%; background:#138578; box-shadow:0 0 0 5px #13857855; cursor:grab; touch-action:none }
 .reach-origin:active { cursor:grabbing }
-.reach-zoom { position:absolute; inset:auto 10px 10px auto; display:flex; border:var(--kg-surface-border); border-radius:var(--agentic-control-radius); overflow:hidden; background:var(--kg-surface-bg) }
-.reach-zoom button { min-width:var(--agentic-control-height-touch); min-height:var(--agentic-control-height-touch); border:0; font-size:var(--kg-text-base); background:transparent }
-.reach-zoom button:hover, .reach-zoom button:focus-visible { color:var(--agentic-control-selected-foreground); background:var(--kg-accent-soft-bg) }
-.reach-legend { justify-content:flex-start; column-gap:1.35rem; padding-bottom:.4rem; font-size:var(--kg-text-sm) }
-.reach-legend span { display:flex; align-items:center; gap:.4rem }
-.reach-legend span::before { content:''; width:.68rem; height:.68rem; border-radius:50%; background:var(--reach-stop) }
-.reach-legend span:nth-child(2)::before { background:var(--reach-fill); opacity:.65 }
-.reach-legend span:last-child::before { background:var(--reach-dot) }
-.reach-panel .reach-help { padding:0 1.1rem .9rem; font-size:var(--kg-text-xs) }
-.reach-matches, .reach-source { grid-column:1/-1; overflow-wrap:anywhere }
-.reach-matches input { width:16rem; font:inherit; color:inherit; background:var(--kg-surface-bg); border:var(--agentic-control-border); border-radius:var(--agentic-control-radius); min-height:var(--agentic-control-height-touch); padding:0 .7rem; max-width:100%; min-width:0 }
-.reach-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,23rem),1fr)) }
-.reach-list article, .reach-list .reach-empty { min-width:0; padding:1.1rem; border-top:var(--kg-surface-border) }
-.reach-list .row-title { display:block; line-height:1.35; min-height:var(--agentic-control-height-touch) }
-.reach-list article p { margin:.4rem 0 .8rem }
-.reach-time { float:right; margin-left:.6rem; font-size:var(--kg-text-sm); color:var(--reach-ink); font-variant-numeric:tabular-nums }
-.reach-source { font-size:var(--kg-text-xs) }
-.reach-labels { fill:var(--kg-text-primary); stroke:var(--reach-paper); paint-order:stroke; font-weight:640 }
-.reach-jump { margin-top:.8rem; display:block; width:100%; min-height:var(--agentic-control-height-touch); border:0; border-radius:var(--agentic-control-radius); font:inherit; font-size:var(--kg-text-sm); font-weight:650; color:var(--reach-paper); background:var(--reach-ink) }
-.reach-near { display:flex; gap:.7rem; font-size:var(--kg-text-sm); min-height:var(--agentic-control-height-touch); margin-top:.6rem; line-height:1.4; overflow-wrap:anywhere; align-items:baseline }
-.reach-near strong { white-space:nowrap; font-size:var(--kg-text-xs); color:var(--reach-ink) }
-@media (max-width:760px) {
-  .transit-view { grid-template-columns:minmax(0,1fr) }
-  .reach-settings { padding:.8rem }
-  .reach-summary { display:none }
-  .reach-jump { margin-top:.4rem }
-  .reach-settings .agentic-transit { grid-template-columns:minmax(0,.72fr) minmax(0,1.28fr) }
-  .reach-settings .agentic-transit > * { grid-column:1/-1 }
-  .reach-settings .agentic-transit > input[type=search] { grid-column:1 }
-  .reach-settings .agentic-transit > select { grid-column:2; grid-row:2 }
-  .reach-settings .agentic-transit > span:first-child { font-size:var(--kg-text-xs) }
-  .reach-mode { float:right; margin:0 0 .4rem .5rem }
-  .reach-settings .agentic-transit { clear:both }
-  .reach-info { margin-top:.4rem; padding-top:0 }
-  .reach-legend { column-gap:.8rem; font-size:var(--kg-text-xs) }
-  .reach-canvas { min-height:13rem; padding-bottom:3rem }
-  .reach-zoom { bottom:4px }
-  .reach-matches input { width:100% }
-}
+#map .maplibregl-marker.reach-origin { z-index:3 }
+#map.reach-active .directory-area-targets path, #map.reach-active .directory-area-label { pointer-events:none }
+
+.reach-map-legend { display:flex; flex-wrap:wrap; gap:.5rem 1rem; margin:0; padding:.45rem .75rem; color:var(--kg-text-secondary); font-size:var(--kg-text-xs) }
+.reach-map-legend span { display:inline-flex; align-items:center; gap:.3rem }
+.reach-map-legend span::before { content:''; width:.65rem; height:.65rem; border-radius:50%; background:#138578 }
+.reach-map-legend .reach-key-walk::before { background:#42b5d8; opacity:.7 }
+.reach-map-legend .reach-key-rail::before { background:#fff; border:2px solid #2451aa }
+.reach-map-legend .reach-key-venue::before { background:var(--kg-text-secondary) }
+.reach-map-legend[hidden] { display:none }

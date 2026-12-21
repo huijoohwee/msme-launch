@@ -58,5 +58,5 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   const options = requested.sample || requested.venues ? requested : loadDevConfig(path);
   const {url} = await serveDev(options, Number(process.env.PORT ?? 4179));
   if (options.configure) saveDevConfig(path, options.venues);
-  if (options.venues) console.log('Open transit preview: ' + url + '/#transit');
+  if (options.venues) console.log('Open venue map: ' + url + '/#map');
 }

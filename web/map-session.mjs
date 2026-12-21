@@ -4,7 +4,7 @@ export function createMapSession({
   walkingActions, profileLink, state, onDrawResults, onSyncBrowseUrl,
 }) {
   const onlineToggle = $('online-map-toggle'), onlineState = $('online-map-state'), badgesToggle = $('map-badges-toggle');
-  let mapView = null, mapPanel, loading = null, mapIssue = '';
+  let mapView = null, mapPanel, loading = null, mapIssue = '', reachOverlay = null, reachLegend;
   let pendingCamera = null, activeWalk = null, pendingWalkTo = null, showBadges = false;
   let nearbyState = {enabled: false, mode: 'walk'};
   let hoveredCardId = null, focusedCardId = null, pinPreviewId = null, wasOffline = false;
@@ -336,6 +336,11 @@ export function createMapSession({
       mapPanel.selection.id = 'selection';
       mapPanel.selection.setAttribute('aria-label', 'Selected business');
       mountSelectionOverlay();
+      reachLegend = el('div', undefined, 'reach-map-legend');
+      for (const [name,kind] of [['Origin','origin'],['Walking reach','walk'],['Rail stops','rail'],['Venues','venue']])
+        reachLegend.append(el('span', name, 'reach-key-' + kind));
+      reachLegend.hidden = !reachOverlay;
+      mapPanel.status.before(reachLegend);
       mapPanel.status.id = 'map-state';
       mapPanel.status.textContent = 'Loading the neighbourhood map…';
       mapPanel.fit.disabled = true;
@@ -362,6 +367,7 @@ export function createMapSession({
       }
     }, setPinPreview);
     if (showBadges) view.setBadges?.(true);
+    view.setReach?.(reachOverlay);
     if (view.walks.length) mapPanel.element.querySelector('.agentic-map-attribution').append($('walk-credit').content.cloneNode(true));
     return view;
   }
@@ -425,6 +431,12 @@ export function createMapSession({
 
   return {
     pick, choose, refreshMap, syncFullMap, setFullMap, syncOnline, positionMap,
+    setReach(value) {
+      if (value === reachOverlay) return;
+      reachOverlay = value;
+      if (reachLegend) reachLegend.hidden = !value;
+      mapView?.setReach?.(value);
+    },
     canFilterByView: () => Boolean(mapView?.inView),
     hasMapIssue: () => Boolean(mapIssue),
     inView: coords => Boolean(mapView?.inView?.(coords)),

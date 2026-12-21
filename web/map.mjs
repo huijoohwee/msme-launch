@@ -12,6 +12,7 @@ import directory from 'singapore-directory';
 import walks from 'edition-walks';
 import {formatWalkSummary} from './compare.mjs';
 import {mountMapAreas} from './map-areas.mjs';
+import {createReachLayer} from './transit-map.mjs';
 import 'map-panel-style';
 import 'map-style';
 
@@ -63,7 +64,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
   let edgeMarker = null;
   let unmountAreas = null;
   let located = [], selectedId = null, previewId = null, groups = [], groupOf = new Map(), loaded = false;
-  let activeWalk = null, activeOverlay = null, showBadges = false, onFail;
+  let activeWalk = null, activeOverlay = null, showBadges = false, onFail, reachOverlay = null, reachLayer;
   // Pixel distances change only with zoom, so groups are rebuilt on zoom and not on every pan frame.
   let viewportFrame = 0;
 
@@ -101,6 +102,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
   }
   function attach(next) {
     map = next; loaded = false;
+    reachLayer = createReachLayer(map, Marker, container, onError);
     const {zoomIn, zoomOut} = next;
     next.zoomIn = (opts, data) => zoomIn.call(next, {duration: 80, ...opts}, data);
     next.zoomOut = (opts, data) => zoomOut.call(next, {duration: 80, ...opts}, data);
@@ -118,6 +120,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
       loaded = true; updateTheme(); drawWalk();
       map.setLayoutProperty('district-label', 'visibility', 'none');
       unmountAreas = mountMapAreas(map, directory.areas.features);
+      reachLayer.set(reachOverlay);
     });
     for (const marker of markers.values()) marker.addTo(map);
     container.append(callout.element);
@@ -299,7 +302,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
       const wrap = createMapGroupMarker(container.ownerDocument, {
         label: members.length + ' businesses here', countLabel: String(members.length), members,
         selectionTarget,
-        onSelect: id => onPick(id, true),
+        onSelect: id => id.startsWith('reach-stop:') ? reachOverlay?.choose(id.slice(11)) : onPick(id, true),
         onActivate() {
           if (!distinct || map.getZoom() >= 15.9) return false;
           const pad = safePadding(container, {top: 48, right: 64, bottom: 48 + sheetOverlap(container), left: 48});
@@ -333,20 +336,26 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
   }
   return {
     renderer: 'maplibre', updateTheme, update, fit, focusPin, preview, walks,
-    setWalk, setOverlay, setBadges, restoreCamera, setOnline, get online() { return online; },
+    setWalk, setOverlay, setBadges, restoreCamera, setOnline,
+    setReach(value) { reachOverlay = value; reachLayer.set(value); }, get online() { return online; },
     inView: point => isPointInMapViewport(map, point),
     camera: () => ({center: map.getCenter().toArray(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch()}),
   };
 }
 
 function svgDirectory(container, onPick, palette, onPreview) {
-  let currentRows = [], ids = null, activeWalk = null, activeOverlay = null, previewId = null, selectedEdgeId = null;
+  let currentRows = [], ids = null, activeWalk = null, activeOverlay = null, previewId = null, selectedEdgeId = null, reachOverlay = null;
   const targets = new Map(), callout = createMapRouteCallout(container.ownerDocument, {label: 'Active walking route'});
   let renderedSvg = null;
   function fit() {
     const places = currentRows.map(row => ({id: row.id, label: 'Select ' + row.name, point: row.coords}));
+    if (reachOverlay) places.push(...reachOverlay.stops.map(stop => ({id:'reach-stop:'+stop.id, label:'Start at '+stop.name, point:stop.coords})));
     const colors = palette();
     const layers = directorySvgLayers(pack, colors);
+    if (reachOverlay) {
+      layers.push({polygons:reachOverlay.areas,fill:'rgba(66,181,216,.27)',stroke:'none',fit:false});
+      layers.push({lines:reachOverlay.tracks.map(track=>track.coordinates),stroke:'#2451aa',strokeWidth:2,fit:false});
+    }
     const lines = activeWalk
       ? [activeWalk.coordinates]
       : activeOverlay?.features?.length ? activeOverlay.features.map(f => f.coordinates) : [];
@@ -361,12 +370,40 @@ function svgDirectory(container, onPick, palette, onPreview) {
       label: 'Singapore business locations · Offline directory · SVG fallback', places, layers, water: colors.water,
       lines, lineIds, lineLabels, selectedLineIds,
       width: Math.max(1, container.clientWidth), height: Math.max(1, container.clientHeight),
-      onSelect: id => onPick(id, true),
+      onSelect: id => id.startsWith('reach-stop:') ? reachOverlay?.choose(id.slice(11)) : onPick(id, true),
       onSelectEdge: id => { selectedEdgeId = id; fit(); },
     });
+    // The fallback keeps the shared SVG map interactive for reach without a second canvas.
+    let pointer = null;
+    svg.addEventListener('pointerdown', event => {
+      if (!reachOverlay || !event.isPrimary || event.button !== 0) return;
+      const place = event.target.closest('[data-place-id]');
+      if (place && place.dataset.placeId !== 'reach-stop:' + reachOverlay.origin.id) return;
+      pointer = {id:event.pointerId, x:event.clientX, y:event.clientY, origin:Boolean(place)};
+      svg.setPointerCapture(event.pointerId);
+    });
+    svg.addEventListener('pointerup', event => {
+      if (!pointer || pointer.id !== event.pointerId || !reachOverlay) return;
+      const wasOrigin = pointer.origin, moved = Math.hypot(event.clientX-pointer.x, event.clientY-pointer.y) > 5;
+      pointer = null;
+      if (wasOrigin && !moved) return;
+      const stops = [...svg.querySelectorAll('[data-place-id^="reach-stop:"]')];
+      const nearest = stops.map(target => {
+        const box = target.getBoundingClientRect();
+        return {id:target.dataset.placeId.slice(11), distance:Math.hypot(event.clientX-box.left-box.width/2,event.clientY-box.top-box.height/2)};
+      }).sort((a,b) => a.distance-b.distance)[0];
+      if (nearest) reachOverlay.choose(nearest.id);
+    });
+    svg.addEventListener('lostpointercapture', () => { pointer = null; });
     targets.clear();
     for (const target of svg.querySelectorAll('[data-place-id]')) {
       const id = target.dataset.placeId;
+      if (id.startsWith('reach-stop:')) {
+        const circle=target.querySelector('circle');
+        circle?.setAttribute('fill',id.slice(11)===reachOverlay?.origin.id ? '#138578' : '#ffffff');
+        circle?.setAttribute('stroke','#2451aa');
+        continue;
+      }
       target.addEventListener('pointerenter', () => onPreview?.(id));
       target.addEventListener('pointerleave', () => onPreview?.(null));
       target.addEventListener('focusin', () => onPreview?.(id));
@@ -411,5 +448,6 @@ function svgDirectory(container, onPick, palette, onPreview) {
     setWalk(walk) { selectedEdgeId = null; activeWalk = walk; if (walk) activeOverlay = null; fit(); syncSelection(); },
     setOverlay(overlay) { selectedEdgeId = null; activeOverlay = overlay; if (overlay) activeWalk = null; fit(); syncSelection(); },
     setBadges() {},
+    setReach(value) { reachOverlay = value; container.classList.toggle('reach-active',Boolean(value)); fit(); syncSelection(); },
   };
 }

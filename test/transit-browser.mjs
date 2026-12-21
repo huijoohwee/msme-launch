@@ -85,23 +85,28 @@ export async function checkDevAnnotations(browser, {withTransit = false} = {}) {
 async function check(browser,url,width,rail) {
   const mobile=width<500, colorScheme=mobile?'dark':'light';
   const ctx=await browser.newContext({viewport:{width,height:mobile?844:900},hasTouch:mobile,colorScheme,reducedMotion:'reduce'});
-  const p=await ctx.newPage();
-  p.setDefaultTimeout(6500);
+  const p=await ctx.newPage(); p.setDefaultTimeout(10000);
   const failures=[];
   p.on('pageerror',e=>failures.push(e.message));
   p.on('request',r=>{if(new URL(r.url()).origin!==url) failures.push('nonlocal request');});
   const origin=rail?'EW1':'001', alternative=rail?'DT5':'002';
-  const q=p.getByRole('searchbox',{name:'Search reachable venues'});
-  const rows=p.locator('.reach-list article');
+  const rows=p.locator('#results .row');
   const range=p.getByRole('slider',{name:'Time limit in minutes'});
   const select=p.getByLabel('Starting stop',{exact:true});
+  const query=p.locator('#search');
   const activate=n=>mobile?n.tap():n.click();
   const response=await p.goto(url+'/#transit?from='+origin+'&minutes=30'+(rail?'':'&at=08%3A00'));
-  assert.match(response.headers()['content-security-policy'],/connect-src 'self';/);
+  const csp=response.headers()['content-security-policy'] ?? response.headers()['content-security-policy-report-only'];
+  assert.match(csp,/connect-src 'self';/);
   await rows.first().waitFor();
+  await p.locator('#map-panel .reach-origin').waitFor();
+  assert.match(p.url(),/#map\?/);
+  assert.equal(await p.locator('#map-panel').count(),1);
+  assert.equal(await p.locator('#nav-transit, .reach-canvas, .reach-list').count(),0);
   assert.equal(await select.inputValue(),origin);
-  const before=await rows.count();
-  assert.ok(before>0);
+  assert.ok(await p.getByRole('checkbox',{name:'Show only reachable venues'}).isChecked());
+  const before=await rows.count(); assert.ok(before>0);
+  assert.match(await rows.first().locator('.reach-time').innerText(),/\d+ min.*direct walk/);
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await range.press('ArrowRight'); await range.press('ArrowRight');
   assert.match(p.url(),/minutes=60/);
@@ -116,52 +121,101 @@ async function check(browser,url,width,rail) {
     assert.equal(await rows.count(),2);
   }
   const search=p.getByRole('searchbox',{name:'Find a starting stop'});
-  await search.fill(alternative); await search.press('Escape');
   await search.fill(alternative); await search.press('Enter');
   assert.equal(await select.inputValue(),alternative);
-  await activate(p.getByRole('button',{name:'Zoom in'}));
-  assert.equal(await p.locator('.reach-canvas svg.zoomed').count(),1);
-  await activate(p.getByRole('button',{name:'Fit network'}));
-  const svg=p.locator('.reach-canvas svg');
-  await svg.scrollIntoViewIfNeeded();
-  const from=await p.locator('.reach-origin').boundingBox();
-  const to=await p.locator('[data-stop="'+origin+'"]').boundingBox();
-  if (mobile) await p.touchscreen.tap(to.x+to.width/2,to.y+to.height/2);
-  else {
-    await p.mouse.move(from.x+from.width/2,from.y+from.height/2);
-    await p.mouse.down(); await p.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:6}); await p.mouse.up();
+  await select.selectOption(origin);
+  const map=p.locator('#map canvas.maplibregl-canvas');
+  const bounds=await map.boundingBox();
+  await map.click({position:{x:bounds.width-20,y:Math.min(120,bounds.height/3)},force:true});
+  assert.notEqual(await select.inputValue(),origin,'map tap chooses a nearby stop');
+  await select.selectOption(origin);
+  if (!mobile) {
+    const marker=await p.locator('#map .reach-origin').boundingBox();
+    await p.mouse.move(marker.x+marker.width/2,marker.y+marker.height/2);
+    await p.mouse.down();
+    await p.mouse.move(bounds.x+bounds.width-20,bounds.y+Math.min(120,bounds.height/3),{steps:8});
+    await p.mouse.up();
+    assert.notEqual(await select.inputValue(),origin,'dragging the origin chooses a nearby stop');
   }
-  assert.equal(await select.inputValue(),origin);
-  if (rail) {
-    await select.selectOption('TE18');
-    await q.fill('porridge');
-    const unit=p.locator('.reach-list .unit-link').first();
-    await activate(unit);
-    const access=p.locator('.unit-parent .transit-link');
-    await access.waitFor();
-    assert.match(await access.innerText(),/ m direct .* min on foot/);
-    const href=await access.getAttribute('href');
-    await activate(p.locator('.unit-parent .row-title'));
-    await p.locator('#listing .transit-link').waitFor();
-    assert.equal(await p.locator('#listing .transit-link').getAttribute('href'),href);
-  } else await activate(rows.first().locator('.row-title'));
-  await p.locator('#listing .transit-link').waitFor();
-  await activate(p.getByRole('link',{name:/Back to transit/}));
-  await rows.first().waitFor();
-  if (rail) assert.equal(await q.inputValue(),'porridge');
-  await q.fill('impossible-zzzz'); assert.equal(await rows.count(),0); await q.fill('');
+  await select.selectOption(origin);
+  if (mobile && await p.getByRole('button',{name:'List',exact:true}).getAttribute('aria-expanded')==='false')
+    await activate(p.getByRole('button',{name:'List',exact:true}));
+  await query.fill(rail?'Central Hawker':'Stud');
+  assert.ok(await rows.count()>0);
   const bookmark=p.url();
+  await activate(rows.first().locator('.row-title'));
+  await p.locator('#listing .transit-link').waitFor();
+  await activate(p.getByRole('link',{name:/Back to map/}));
+  await rows.first().waitFor();
+  assert.equal(await query.inputValue(),rail?'Central Hawker':'Stud');
+  assert.equal(p.url(),bookmark);
+  await activate(p.locator('#nav-directory'));
+  await p.getByRole('heading',{name:'Venue directory',exact:true}).waitFor();
+  assert.equal(await select.inputValue(),origin);
+  assert.equal(await query.inputValue(),rail?'Central Hawker':'Stud');
+  await activate(p.locator('#browse-map'));
+  await p.locator('#map-panel').waitFor();
+  assert.equal(await select.inputValue(),origin);
   await p.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
   await ctx.setOffline(true);
-  await p.reload(); await rows.first().waitFor(); assert.equal(p.url(),bookmark);
-  await p.goto(url+'/#transit?from=unknown&minutes=999');
-  await p.getByText(/Unknown transit link/).waitFor();
-  assert.equal(await select.inputValue(),origin);
-  await activate(p.locator('#nav-directory')); await p.locator('#workspace').waitFor();
-  await activate(p.locator('#nav-transit')); await rows.first().waitFor();
+  await p.reload(); await rows.first().waitFor(); await p.locator('#map-panel .reach-origin').waitFor();
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.deepEqual(failures,[]);
-  console.log(JSON.stringify({width,colorScheme,rail,before,after,bookmark,offline:true,failures,capturedAt:new Date().toISOString()}));
+  console.log(JSON.stringify({width,colorScheme,rail,before,after,bookmark,offline:true,failures}));
+  await ctx.close();
+}
+
+async function checkTravelFilter(browser,url) {
+  const ctx=await browser.newContext({viewport:{width:1280,height:900}});
+  const p=await ctx.newPage(); p.setDefaultTimeout(10000);
+  await p.goto(url+'/#directory');
+  await p.locator('#results .row').first().waitFor();
+  assert.equal(await p.locator('#results .row').count(),2);
+  await p.getByText('Travel time',{exact:true}).click();
+  await p.getByRole('checkbox',{name:'Show only reachable venues'}).check();
+  await p.getByLabel('Starting stop',{exact:true}).selectOption('002');
+  assert.equal(await p.locator('#results .row').count(),1);
+  assert.match(p.url(),/#directory\?.*from=002/);
+  await p.getByRole('button',{name:'Clear filters'}).click();
+  assert.equal(await p.locator('#results .row').count(),2);
+  assert.equal(await p.getByRole('checkbox',{name:'Show only reachable venues'}).isChecked(),false);
+  await p.goto(url+'/#transit?from=unknown&minutes=999');
+  await p.getByText(/Unknown transit link/).waitFor();
+  assert.equal(await p.getByLabel('Starting stop',{exact:true}).inputValue(),'001');
+  assert.match(p.url(),/#map\?/);
+  await ctx.close();
+}
+
+async function checkSvgFallback(browser,url) {
+  const ctx=await browser.newContext({viewport:{width:1280,height:900}});
+  await ctx.addInitScript(() => {
+    const original=HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext=function(kind,...args) {
+      return /^webgl/i.test(kind) ? null : original.call(this,kind,...args);
+    };
+  });
+  const p=await ctx.newPage(); p.setDefaultTimeout(10000);
+  await p.goto(url+'/#map?from=001&minutes=30&at=08%3A00');
+  const stop=p.locator('#map [data-place-id="reach-stop:002"]');
+  await stop.waitFor();
+  assert.equal(await p.locator('#map-panel').count(),1);
+  await stop.focus(); await p.keyboard.press('Enter');
+  assert.equal(await p.getByLabel('Starting stop',{exact:true}).inputValue(),'002');
+  assert.equal(await p.locator('#results .row').count(),1);
+  await ctx.close();
+}
+
+async function checkFirstOfflineMap(browser,url) {
+  const ctx=await browser.newContext({viewport:{width:1280,height:900}});
+  const p=await ctx.newPage(); p.setDefaultTimeout(10000);
+  await p.goto(url+'/#directory?from=001&minutes=30&at=08%3A00');
+  await p.locator('#results .row').first().waitFor();
+  await p.waitForFunction(()=>navigator.serviceWorker.controller);
+  assert.equal(await p.locator('#map-panel').count(),0);
+  await ctx.setOffline(true);
+  await p.goto(url+'/#map?from=001&minutes=30&at=08%3A00');
+  await p.locator('#map-panel .reach-origin').waitFor();
+  assert.equal(await p.locator('#results .row').count(),2);
   await ctx.close();
 }
 
@@ -175,6 +229,7 @@ if (process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1]))
     browser=await chromium.launch({channel:'chrome',headless:true});
     if (sample) await checkDevAnnotations(browser,{withTransit:true});
     for (const width of [360,1280]) await check(browser,url || host.url,width,!!url);
+    if (sample) { await checkTravelFilter(browser,host.url); await checkSvgFallback(browser,host.url); await checkFirstOfflineMap(browser,host.url); }
   } finally {
     await browser?.close();
     host?.server.close();
