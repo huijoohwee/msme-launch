@@ -35,8 +35,9 @@ export function fixture() {
     dispose:()=>rmSync(dir,{recursive:true,force:true})};
 }
 
-export async function checkTransitDevAnnotations(browser) {
+export async function checkDevAnnotations(browser, {withTransit = false} = {}) {
   const sample = fixture();
+  const venues = withTransit ? sample.venues : sample.venues.slice(0,2);
   const context = await browser.newContext({viewport:{width:1197,height:953}});
   let host;
   async function stop() {
@@ -47,7 +48,7 @@ export async function checkTransitDevAnnotations(browser) {
     await new Promise(resolve => server.close(resolve));
   }
   try {
-    host = await serve({venues:sample.venues,port:0});
+    host = await serve({venues,port:0});
     const {assertAnnotationTargets} = await import(ownerFile('agentic-design-system','site/annotation-targets.js'));
     const {port} = host.server.address();
     const page = await context.newPage();
@@ -63,7 +64,7 @@ export async function checkTransitDevAnnotations(browser) {
     const previousBuild = await (await fetch(host.url+'/health.json')).json();
     await stop();
 
-    host = await serveDev({venues:sample.venues},port);
+    host = await serveDev({venues},port);
     const headers = (await fetch(host.url)).headers;
     assert.ok(headers.has('content-security-policy-report-only'));
     assert.equal(headers.has('content-security-policy'),false);
@@ -73,7 +74,7 @@ export async function checkTransitDevAnnotations(browser) {
     await page.waitForFunction(id => document.querySelector('script[type="module"]')?.src.includes('/assets/'+id+'/'),build.id);
     assert.equal((await pin.evaluate(assertAnnotationTargets,options)).ok,true);
     assert.equal(page.url(),host.url+route);
-    console.log('Configured Transit Dev: cached map upgrades and accepts the shared annotation overlay');
+    console.log('Local Dev: cached map upgrades and accepts the shared annotation overlay');
   } finally {
     await context.close();
     await stop();
@@ -172,6 +173,7 @@ if (process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1]))
   try {
     if (sample) host=await serve({venues:sample.venues,port:0});
     browser=await chromium.launch({channel:'chrome',headless:true});
+    if (sample) await checkDevAnnotations(browser,{withTransit:true});
     for (const width of [360,1280]) await check(browser,url || host.url,width,!!url);
   } finally {
     await browser?.close();
