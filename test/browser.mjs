@@ -147,6 +147,13 @@ try {
     assert.ok(target);
     await selectionPage.waitForFunction(()=>document.querySelector('#selection')?.dataset.selectionLayout==='docked');
     assert.equal((await selectedPin.evaluate(audit.assertAnnotationTargets,{requiredTargets:[target]})).ok,true);
+    await selectionPage.locator('.directory-area-targets path').first().waitFor({state:'attached'});
+    await selectionPage.waitForFunction(()=>{
+      const map=document.querySelector('#map').getBoundingClientRect();
+      for(let x=map.left+12;x<map.right-12;x+=16) for(let y=map.top+12;y<map.bottom-12;y+=16)
+        if(document.elementFromPoint(x,y)?.matches('.directory-area-targets path')) return true;
+      return false;
+    });
   } finally { await selectionContext.close(); }
   await checkSavedWalks(snapshot.listings);
   await checkVenueReview(browser);
