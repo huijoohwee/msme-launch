@@ -102,8 +102,27 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
     if (!viewportFrame) viewportFrame = requestAnimationFrame(() => {
       viewportFrame = 0;
       syncCallout();
+      for (const group of groups) positionGroupList(group.getElement());
       onViewport();
     });
+  }
+
+  function positionGroupList(wrap) {
+    const list = wrap.querySelector('.agentic-map-group-list');
+    if (!list || list.hidden || !wrap.isConnected) return;
+    const view = container.getBoundingClientRect(), marker = wrap.getBoundingClientRect();
+    const edge = 8, width = Math.max(0, view.width - edge * 2);
+    Object.assign(list.style, {minInlineSize: '0', inlineSize: 'max-content', maxInlineSize: width + 'px',
+      maxBlockSize: 'none', overflowY: 'auto', overflowX: 'hidden', translate: 'none', boxSizing: 'border-box'});
+    const listWidth = list.getBoundingClientRect().width;
+    const left = Math.max(edge, Math.min(marker.left - view.left + (marker.width - listWidth) / 2, view.width - listWidth - edge));
+    list.style.insetInlineStart = left - (marker.left - view.left) + 'px';
+    const above = Math.max(0, marker.top - view.top - edge);
+    const below = Math.max(0, view.bottom - sheetOverlap(container) - marker.bottom - edge);
+    const placeAbove = list.scrollHeight > below && above > below;
+    list.style.insetBlockStart = placeAbove ? 'auto' : '100%';
+    list.style.insetBlockEnd = placeAbove ? '100%' : 'auto';
+    list.style.maxBlockSize = (placeAbove ? above : below) + 'px';
   }
   function attach(next) {
     map = next; loaded = false;
@@ -296,7 +315,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
     layoutGroups();
     if (changed && autoFit) fit();
   }
-  // ML-V11: overlapping pins form one group. Distinct coordinates zoom to separate; co-located or max-zoom groups list members.
+  // ML-V11: overlapping pins form one group whose members can be chosen without moving the map.
   function layoutGroups() {
     // Keep an open member list usable when a map redraw retains the same group.
     const openGroups = new Map(groups.flatMap(group => {
@@ -314,22 +333,13 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
       if (group.ids.length < 2) continue;
       const memberRows = group.ids.map(id => located.find(row => row.id === id));
       const members = memberRows.map(row => ({id: row.id, label: row.name}));
-      const bounds = geographicBounds(memberRows.map(row => row.coords));
-      const distinct = bounds[0][0] < bounds[1][0] || bounds[0][1] < bounds[1][1];
       const selectionTarget = 'directory.poi-group.' + group.ids.map(mapTargetToken).sort().join('.');
       const wrap = createMapGroupMarker(container.ownerDocument, {
         label: members.length + ' businesses here', countLabel: String(members.length), members,
         selectionTarget,
         onSelect: id => id.startsWith('reach-stop:') ? reachOverlay?.choose(id.slice(11)) : onPick(id, true),
-        onActivate() {
-          if (!distinct || map.getZoom() >= 15.9) return false;
-          const pad = safePadding(container, {top: 48, right: 64, bottom: 48 + sheetOverlap(container), left: 48});
-          map.fitBounds(bounds, {padding: pad, maxZoom: 16, duration: 0});
-          const firstId = group.ids[0];
-          (groupOf.get(firstId)?.querySelector('button') ?? markers.get(firstId)?.getElement())?.focus({preventScroll: true});
-          return true;
-        },
       });
+      wrap.querySelector('.agentic-map-marker--group').addEventListener('click', () => positionGroupList(wrap));
       wrap.dataset.memberIds = group.ids.join(' ');
       const focusedChoice = openGroups.get(wrap.dataset.memberIds);
       if (focusedChoice !== undefined) {
@@ -338,6 +348,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
       }
       for (const id of group.ids) { markers.get(id).getElement().hidden = true; groupOf.set(id, wrap); }
       groups.push(new Marker({element: wrap}).setLngLat(map.unproject([group.x, group.y])).addTo(map));
+      positionGroupList(wrap);
     }
     syncPreview();
   }

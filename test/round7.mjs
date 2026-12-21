@@ -195,7 +195,7 @@ async function checkSavedFilterAndSort(browser, url, width) {
   await ctx.close();
 }
 
-// 3. Bidirectional Card <-> Pin hover/focus preview, desktop card scroll, SVG preview, and ML-V11 group separation vs member list.
+// 3. Bidirectional Card <-> Pin hover/focus preview, desktop card scroll, SVG preview, and ML-V11 group member lists.
 async function checkPreviewAndGroups(browser, url, width) {
   const {ctx, page, errors, external} = await open(browser, url, width);
   await page.goto(url + '/#map');
@@ -232,7 +232,7 @@ async function checkPreviewAndGroups(browser, url, width) {
   assert.deepEqual(svgRun.errors, []);
   await svgRun.ctx.close();
 
-  // ML-V11 co-located identical points and max-zoom close pair open the accessible member list.
+  // ML-V11 co-located and close points both open the accessible member list in place.
   const colocated = await open(browser, url, width, {serviceWorkers: 'block'});
   await colocated.ctx.route('**/app.js', async route => {
     const response = await route.fetch();
@@ -251,12 +251,12 @@ async function checkPreviewAndGroups(browser, url, width) {
   await sameSpot.locator('.agentic-map-group-list button').first().click();
   assert.equal(await selected(colocated.page).isVisible(), true);
   await selected(colocated.page).getByRole('button', {name: 'Close', exact: true}).click();
-  // Sub-10m distinct pair (Common Loaf + Paper Harbour): first click zooms to maxZoom (16), second click opens member list.
+  // Sub-10m distinct pair (Common Loaf + Paper Harbour): one click opens the list without zooming.
   const nearSpot = colocated.page.locator('.agentic-map-group[data-member-ids*="common-loaf"]');
+  const transform = await nearSpot.evaluate(node => node.style.transform);
   await nearSpot.locator('.agentic-map-marker--group').click();
-  const maxedSpot = colocated.page.locator('.agentic-map-group[data-member-ids*="common-loaf"]');
-  await maxedSpot.locator('.agentic-map-marker--group').click();
-  assert.equal(await maxedSpot.locator('.agentic-map-group-list').isVisible(), true);
+  assert.equal(await nearSpot.locator('.agentic-map-group-list').isVisible(), true);
+  assert.equal(await nearSpot.evaluate(node => node.style.transform), transform);
   assert.deepEqual(colocated.errors, []);
   await colocated.ctx.close();
 }
@@ -299,6 +299,6 @@ export async function checkRound7(browser, url, width) {
   await checkSavedFilterAndSort(browser, url, width);
   await checkPreviewAndGroups(browser, url, width);
   await checkMultiFilterLinks(browser, url, width);
-  console.log(width + 'px sheet drag, full-map toggle, shortlist filter, sort, pin preview, group zoom and multi-filter links: passed');
+  console.log(width + 'px sheet drag, full-map toggle, shortlist filter, sort, pin preview, group selection and multi-filter links: passed');
   await checkRound8(browser, url, width);
 }

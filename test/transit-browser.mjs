@@ -9,7 +9,7 @@ import {serve} from '../scripts/serve.mjs';
 import {serveDev} from '../scripts/dev.mjs';
 import {ownerFile} from '../scripts/owners.mjs';
 
-export function fixture({includeRemote=false} = {}) {
+export function fixture({includeRemote=false,includeClose=false} = {}) {
   const dir=mkdtempSync(join(tmpdir(),'feed-'));
   const write=(name,text)=>{
     writeFileSync(join(dir,name),text);
@@ -27,9 +27,9 @@ export function fixture({includeRemote=false} = {}) {
   const hashes=Object.fromEntries(Object.entries(tables).map(([key,text])=>[key,write(key+'.txt',text)]));
   write('feed.json',JSON.stringify({...credit,serviceDate:'20200102',tables:hashes}));
   const inputSha256=write('places.geojson',JSON.stringify({type:'FeatureCollection',
-    features:['Studio','Museum',...(includeRemote?['Remote']:[])].map((category,i)=>({type:'Feature',id:'place-'+i,
+    features:['Studio','Museum',...(includeRemote?['Remote']:includeClose?['Gallery','Library','Market','Hall']:[])].map((category,i)=>({type:'Feature',id:'place-'+i,
       properties:{name:category,category,summary:'Local place',internal:'private-column'},
-      geometry:{type:'Point',coordinates:i===2?[103.70,1.34]:[i?103.86:103.82,1.3]}}))}));
+      geometry:{type:'Point',coordinates:i>=2?(includeRemote?[103.70,1.34]:[103.85998+(i-2)*0.000001,1.3]):[i?103.86:103.82,1.3]}}))}));
   write('source.json',JSON.stringify({...credit,profile:'directory',inputSha256}));
   return {dir,venues:[join(dir,'places.geojson'),join(dir,'source.json'),'--gtfs='+join(dir,'feed.json')],
     dispose:()=>rmSync(dir,{recursive:true,force:true})};
@@ -184,6 +184,47 @@ async function checkTravelFilter(browser,url) {
   assert.equal(await p.getByLabel('Starting stop',{exact:true}).inputValue(),'001');
   assert.match(p.url(),/#map\?/);
   await ctx.close();
+}
+
+async function checkReachSelection(browser,url,width,{grouped=false}={}) {
+  const mobile=width<500, ctx=await browser.newContext({viewport:{width,height:mobile?844:900},hasTouch:mobile,reducedMotion:'reduce'});
+  const p=await ctx.newPage(); p.setDefaultTimeout(10000);
+  const errors=[]; p.on('pageerror',error=>errors.push(error.message));
+  try {
+    await p.goto(url+'/#map?from=001&minutes=30&at=08%3A00');
+    const origin=p.getByLabel('Starting stop',{exact:true});
+    const id=grouped?'place-5':'place-1';
+    const pin=p.locator('.agentic-map-marker[data-id="'+id+'"]');
+    await p.locator('#map-panel .reach-origin').waitFor();
+    if (mobile) await p.getByRole('button',{name:'List',exact:true}).tap();
+    const position=()=>pin.evaluate(node=>node.style.transform.match(/translate\(([-.\d]+)px,\s*([-.\d]+)px\)/).slice(1).map(Number));
+    const before=await position();
+    if (grouped) {
+      const group=p.locator('.agentic-map-group[data-member-ids*="place-1"]');
+      const toggle=group.locator('.agentic-map-marker--group');
+      if (mobile) await toggle.tap(); else await toggle.press('Enter');
+      assert.equal(await origin.inputValue(),'001','opening a group must not choose a transit stop');
+      const menu=group.locator('.agentic-map-group-list');
+      const dimensions=await menu.evaluate(node=>{
+        const list=node.getBoundingClientRect(), map=document.getElementById('map').getBoundingClientRect();
+        const sheet=document.querySelector('.agentic-panel-bottom-dock')?.getBoundingClientRect();
+        const bottom=sheet?.height?Math.min(map.bottom,sheet.top):map.bottom;
+        return {left:list.left-map.left,right:map.right-list.right,top:list.top-map.top,bottom:bottom-list.bottom};
+      });
+      assert.ok(Object.values(dimensions).every(value=>value>=-1),JSON.stringify(dimensions));
+      const choice=group.getByRole('button',{name:'Hall',exact:true});
+      await choice.waitFor({state:'visible'});
+      if (mobile) await choice.tap(); else await choice.press('Enter');
+    } else if (mobile) await pin.tap();
+    else await pin.click();
+    await p.locator('#selection[data-id="'+id+'"]').waitFor({state:'visible'});
+    assert.equal(await origin.inputValue(),'001','choosing a venue must not choose a transit stop');
+    assert.equal(new URLSearchParams(new URL(p.url()).hash.split('?')[1]).get('from'),'001');
+    assert.equal(new URLSearchParams(new URL(p.url()).hash.split('?')[1]).get('listing'),id);
+    const after=await position();
+    assert.ok(Math.hypot(after[0]-before[0],after[1]-before[1])<1,JSON.stringify({before,after}));
+    assert.deepEqual(errors,[]);
+  } finally { await ctx.close(); }
 }
 
 async function checkSelectedVenue(browser,url,width,{id='place-1',origin='002'}={}) {
@@ -386,6 +427,12 @@ if (process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1]))
     if (sample) {
       await checkTravelFilter(browser,host.url);
       for (const width of [360,1280]) await checkSelectedVenue(browser,host.url,width);
+      for (const width of [360,1280]) await checkReachSelection(browser,host.url,width);
+      const close=fixture({includeClose:true}); let closeHost;
+      try {
+        closeHost=await serve({venues:close.venues,port:0});
+        for (const width of [360,1280]) await checkReachSelection(browser,closeHost.url,width,{grouped:true});
+      } finally { closeHost?.server.close(); close.dispose(); }
       await checkCameraRegression(browser,host.url);
       await checkUnavailableStop(browser); await checkSvgFallback(browser,host.url); await checkFirstOfflineMap(browser,host.url);
     } else if (selectedId) {

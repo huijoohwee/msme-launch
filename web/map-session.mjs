@@ -12,6 +12,10 @@ export function createMapSession({
   let selectionEdge = null, selectionFrame = 0, selectionPlacement = null;
   let needsPhoneSelectionRoom = false;
 
+  function cancelPhoneFit() {
+    if (!autoFit && phoneFitTimer) { clearTimeout(phoneFitTimer); phoneFitTimer = 0; phoneFitDone = true; }
+  }
+
   function setSelectionEdgeVisible(visible) {
     selectionEdge?.svg.setAttribute('visibility', visible ? 'visible' : 'hidden');
   }
@@ -231,9 +235,7 @@ export function createMapSession({
     const restoredSelection = Boolean(row && state.selected === row.id);
     if (activeWalk && activeWalk.fromId !== row?.id) { activeWalk = null; mapView?.setWalk(null); }
     state.selected = row?.id ?? null;
-    if (state.selected && !autoFit && phoneFitTimer) {
-      clearTimeout(phoneFitTimer); phoneFitTimer = 0; phoneFitDone = true;
-    }
+    if (state.selected) cancelPhoneFit();
     needsPhoneSelectionRoom = Boolean(row && !keepList && state.mapMode && phone.matches && (fromMap || restoredSelection));
     for (const card of $('results').children) card.toggleAttribute('data-selected', card.dataset.id === state.selected);
     if (!mapPanel || !mapView) return;
@@ -350,12 +352,15 @@ export function createMapSession({
       mapPanel.element.id = 'map-panel';
       mapPanel.element.dataset.selectionTarget = 'directory.map';
       mapPanel.viewport.id = 'map';
+      for (const type of ['pointerdown', 'keydown']) mapPanel.viewport.addEventListener(type, () => {
+        if (!autoFit) { cancelPhoneFit(); phoneFitDone = true; }
+      });
       mapPanel.selection.id = 'selection';
       mapPanel.selection.setAttribute('aria-label', 'Selected business');
       const autoFitButton = button('Auto-fit', 'agentic-toolbar-item', () => {
         autoFit = !autoFit;
         autoFitButton.setAttribute('aria-pressed', String(autoFit));
-        if (!autoFit && phoneFitTimer) { clearTimeout(phoneFitTimer); phoneFitTimer = 0; phoneFitDone = true; }
+        cancelPhoneFit();
         if (autoFit) mapView?.fit();
       });
       autoFitButton.setAttribute('aria-label', 'Automatic map fitting');
@@ -463,7 +468,7 @@ export function createMapSession({
     pick, choose, refreshMap, syncFullMap, setFullMap, syncOnline, positionMap,
     setReach(value) {
       if (value === reachOverlay) return;
-      if (!autoFit && phoneFitTimer) { clearTimeout(phoneFitTimer); phoneFitTimer = 0; phoneFitDone = true; }
+      cancelPhoneFit();
       reachOverlay = value;
       if (reachLegend) reachLegend.hidden = !value;
       mapView?.setReach?.(value, autoFit);

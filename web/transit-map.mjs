@@ -59,6 +59,9 @@ export function createReachLayer(map,Marker,container,onError) {
     }
     container.classList.toggle('reach-active',Boolean(current));
   }
-  map.on('click',event=>current?.nearest(event.lngLat.toArray()));
+  // Marker and control clicks bubble through MapLibre too; only the map itself chooses an origin.
+  map.on('click',event=>{
+    if (event.originalEvent?.target===map.getCanvas()) current?.nearest(event.lngLat.toArray());
+  });
   return {set(value) {current=value; render();}, render};
 }
