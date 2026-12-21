@@ -8,8 +8,8 @@ export function createMapSession({
   let pendingCamera = null, activeWalk = null, pendingWalkTo = null, showBadges = false;
   let nearbyState = {enabled: false, mode: 'walk'};
   let hoveredCardId = null, focusedCardId = null, pinPreviewId = null, wasOffline = false;
-  let phoneFitTimer = 0, phoneSelectionRoomTimer = 0, phoneFitDone = false;
-  let selectionEdge = null, selectionFrame = 0;
+  let phoneFitTimer = 0, phoneSelectionRoomTimer = 0, phoneFitDone = false, autoFit = false, mapInitialized = false;
+  let selectionEdge = null, selectionFrame = 0, selectionPlacement = null;
   let needsPhoneSelectionRoom = false;
 
   function setSelectionEdgeVisible(visible) {
@@ -20,6 +20,7 @@ export function createMapSession({
     selectionFrame = 0;
     setSelectionEdgeVisible(false);
     if (!mapPanel || !selectionEdge || mapPanel.selection.hidden || !state.selected || !state.mapMode) {
+      selectionPlacement = null;
       return;
     }
     const viewport = mapPanel.viewport;
@@ -83,13 +84,19 @@ export function createMapSession({
     candidates.sort((a, b) => Number(coversSelected(a)) - Number(coversSelected(b)) ||
       overlapsOtherMarkers(a) - overlapsOtherMarkers(b) ||
       Number(a.side !== preferredSideFor(a.side)) - Number(b.side !== preferredSideFor(b.side)));
+    const old = selectionPlacement;
+    const stable = old && old.id === state.selected && Math.abs(old.pinX - pinX) < 1 && Math.abs(old.pinY - pinY) < 1 &&
+      old.width === width && old.visibleHeight === visibleHeight && old.panelWidth === panelWidth && old.panelHeight === panelHeight &&
+      old.left >= inset && old.left <= maxLeft && old.top >= inset && old.top <= maxTop && !coversSelected(old);
+    const candidate = stable ? old : candidates[0];
     // When the panel and selected pin cannot both fit, keep the pin reachable.
-    if (!phone.matches && coversSelected(candidates[0])) {
+    if (!phone.matches && coversSelected(candidate)) {
       if (panel.parentElement === viewport) {
         panel.style.width = panelWidth + 'px';
         panel.dataset.selectionLayout = 'docked';
         mapPanel.element.insertBefore(panel, mapPanel.status);
       }
+      selectionPlacement = null;
       setSelectionEdgeVisible(false);
       return;
     }
@@ -100,7 +107,8 @@ export function createMapSession({
       queueSelectionEdge();
       return;
     }
-    const {left, top} = candidates[0];
+    const {left, top} = candidate;
+    selectionPlacement = {id: state.selected, pinX, pinY, width, visibleHeight, panelWidth, panelHeight, left, top};
     panel.style.left = Math.round(left) + 'px';
     panel.style.top = Math.round(top) + 'px';
     const panelBounds = panel.getBoundingClientRect();
@@ -223,6 +231,9 @@ export function createMapSession({
     const restoredSelection = Boolean(row && state.selected === row.id);
     if (activeWalk && activeWalk.fromId !== row?.id) { activeWalk = null; mapView?.setWalk(null); }
     state.selected = row?.id ?? null;
+    if (state.selected && !autoFit && phoneFitTimer) {
+      clearTimeout(phoneFitTimer); phoneFitTimer = 0; phoneFitDone = true;
+    }
     needsPhoneSelectionRoom = Boolean(row && !keepList && state.mapMode && phone.matches && (fromMap || restoredSelection));
     for (const card of $('results').children) card.toggleAttribute('data-selected', card.dataset.id === state.selected);
     if (!mapPanel || !mapView) return;
@@ -278,7 +289,8 @@ export function createMapSession({
       }
     }
     makeSelectionRoom();
-    mapView?.update(state.visible, state.selected, !state.followMap);
+    mapView?.update(state.visible, state.selected, !state.followMap && (autoFit || !mapInitialized));
+    if (mapView) mapInitialized = true;
     queueSelectionEdge();
     queuePhoneSelectionRoom();
     if (fromMap && row && !phone.matches && !state.fullMap) document.getElementById('card-' + row.id)?.scrollIntoView({block: 'nearest'});
@@ -340,6 +352,16 @@ export function createMapSession({
       mapPanel.viewport.id = 'map';
       mapPanel.selection.id = 'selection';
       mapPanel.selection.setAttribute('aria-label', 'Selected business');
+      const autoFitButton = button('Auto-fit', 'agentic-toolbar-item', () => {
+        autoFit = !autoFit;
+        autoFitButton.setAttribute('aria-pressed', String(autoFit));
+        if (!autoFit && phoneFitTimer) { clearTimeout(phoneFitTimer); phoneFitTimer = 0; phoneFitDone = true; }
+        if (autoFit) mapView?.fit();
+      });
+      autoFitButton.setAttribute('aria-label', 'Automatic map fitting');
+      autoFitButton.setAttribute('aria-pressed', 'false');
+      autoFitButton.title = 'Automatically fit locations when filters change';
+      mapPanel.fit.before(autoFitButton);
       mountSelectionOverlay();
       reachLegend = el('div', undefined, 'reach-map-legend');
       for (const [name,kind] of [['Origin','origin'],['Walking reach','walk'],['Rail stops','rail'],['Venues','venue']])
@@ -424,8 +446,11 @@ export function createMapSession({
     else document.querySelector('.side').prepend($('map-dock'));
     syncFullMap();
     if (state.mapMode) {
-      if (phone.matches) phoneFitDone = false;
-      mapView?.update(state.visible, state.selected, !state.followMap);
+      if (phone.matches) {
+        phoneFitDone = mapInitialized && !autoFit;
+        if (phoneFitDone && phoneFitTimer) { clearTimeout(phoneFitTimer); phoneFitTimer = 0; }
+      }
+      mapView?.update(state.visible, state.selected, !state.followMap && autoFit);
       fitPhoneMap();
       if (phone.matches && state.selected) {
         needsPhoneSelectionRoom = true;
@@ -438,9 +463,10 @@ export function createMapSession({
     pick, choose, refreshMap, syncFullMap, setFullMap, syncOnline, positionMap,
     setReach(value) {
       if (value === reachOverlay) return;
+      if (!autoFit && phoneFitTimer) { clearTimeout(phoneFitTimer); phoneFitTimer = 0; phoneFitDone = true; }
       reachOverlay = value;
       if (reachLegend) reachLegend.hidden = !value;
-      mapView?.setReach?.(value);
+      mapView?.setReach?.(value, autoFit);
     },
     canFilterByView: () => Boolean(mapView?.inView),
     hasMapIssue: () => Boolean(mapIssue),

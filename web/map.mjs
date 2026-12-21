@@ -43,6 +43,10 @@ function safePadding(container, {top = 36, right = 36, bottom = 36, left = 36}) 
   return {top: t, right: r, bottom: b, left: l};
 }
 
+function keepVisibleAnchor(value, oldSize, newSize, inset) {
+  return value >= 0 && value <= oldSize ? Math.max(inset, Math.min(value, Math.max(inset, newSize-inset))) : value;
+}
+
 // The opt-in online view (ML-F26) is Geo's 2d-modern. It skips the offline-only palette and walking-path layers.
 // shortcut: any map error returns to the offline map, even one failed tile. Upgrade if OpenFreeMap proves flaky (ML-Q21).
 export function openMap(container, onPick, onError, onViewport, onPreview) {
@@ -65,6 +69,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
   let unmountAreas = null;
   let located = [], selectedId = null, previewId = null, groups = [], groupOf = new Map(), loaded = false;
   let activeWalk = null, activeOverlay = null, showBadges = false, onFail, reachOverlay = null, reachLayer;
+  let viewportWidth = container.clientWidth, viewportHeight = container.clientHeight;
   // Pixel distances change only with zoom, so groups are rebuilt on zoom and not on every pan frame.
   let viewportFrame = 0;
 
@@ -174,8 +179,21 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
     layoutGroups(); queueViewport();
   }
   attach(map);
+  function resizeMap(id = selectedId) {
+    const marker = markers.get(id), anchor = marker?.getLngLat(), before = anchor && map.project(anchor);
+    const width = container.clientWidth, height = container.clientHeight;
+    map.resize();
+    if (before) {
+      const box = marker.getElement().getBoundingClientRect(), after = map.project(anchor);
+      const x = keepVisibleAnchor(before.x, viewportWidth, width, box.width/2);
+      const y = keepVisibleAnchor(before.y, viewportHeight, height, box.height/2);
+      if (Math.abs(after.x-x) > 0.01 || Math.abs(after.y-y) > 0.01)
+        map.panBy([after.x-x, after.y-y], {duration: 0});
+    }
+    viewportWidth = width; viewportHeight = height;
+  }
   new ResizeObserver(() => {
-    if (container.clientWidth && container.clientHeight) { map.resize(); layoutGroups(); syncCallout(); }
+    if (container.clientWidth && container.clientHeight) { resizeMap(); layoutGroups(); syncCallout(); }
   }).observe(container);
   function setWalk(walk, fitRoute = true) {
     activeWalk = walk;
@@ -225,7 +243,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
     onPreview?.(id);
   }
   function fit() {
-    map.resize();
+    resizeMap(null);
     const points = [...markers.values()].map(marker => marker.getLngLat().toArray());
     if (!points.length) { map.jumpTo(home); return; }
     // On a phone the list sheet covers the lower map, so the fitted points stay above it.
@@ -233,7 +251,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
     map.fitBounds(geographicBounds(points), {padding: pad, maxZoom: points.length === 1 ? 12 : 13, duration: 0});
   }
   function update(rows, selected, autoFit = true) {
-    map.resize();
+    resizeMap(!autoFit && selected === selectedId ? selected : null);
     located = rows.filter(row => row.coords);
     rowsById.clear();
     for (const row of located) rowsById.set(row.id, row);
@@ -344,10 +362,46 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
 }
 
 function svgDirectory(container, onPick, palette, onPreview) {
-  let currentRows = [], ids = null, activeWalk = null, activeOverlay = null, previewId = null, selectedEdgeId = null, reachOverlay = null;
+  let currentRows = [], ids = null, activeWalk = null, activeOverlay = null, previewId = null, selectedEdgeId = null, reachOverlay = null, selectedId, lastAnchor = null;
   const targets = new Map(), callout = createMapRouteCallout(container.ownerDocument, {label: 'Active walking route'});
   let renderedSvg = null;
-  function fit() {
+  // Preserve the renderer's existing geographic frame when its filtered data is redrawn.
+  function frame(svg) {
+    const path = svg?.querySelector('.agentic-geo-area'), rect = svg?.getBoundingClientRect(), matrix = path?.getScreenCTM();
+    if (!path || !matrix || !rect.width || !rect.height) return null;
+    const box = path.getBBox(), Point = container.ownerDocument.defaultView.DOMPoint;
+    const a = new Point(box.x, box.y).matrixTransform(matrix), b = new Point(box.x + box.width, box.y + box.height).matrixTransform(matrix);
+    if (b.x <= a.x || b.y <= a.y) return null;
+    return {x:(a.x-rect.x)/rect.width, y:(a.y-rect.y)/rect.height, width:(b.x-a.x)/rect.width, height:(b.y-a.y)/rect.height};
+  }
+  function restoreFrame(svg, previous) {
+    const path = svg.querySelector('.agentic-geo-area'), rect = svg.getBoundingClientRect();
+    if (!path || !previous || !rect.width || !rect.height) return;
+    const box = path.getBBox(), width = box.width / previous.width, height = box.height / previous.height;
+    if (![width,height].every(value => Number.isFinite(value) && value > 0)) return;
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('viewBox', `${box.x - previous.x * width} ${box.y - previous.y * height} ${width} ${height}`);
+    for (const point of svg.querySelectorAll('[data-place-id]'))
+      point.setAttribute('transform', point.getAttribute('transform') + ` scale(${width/rect.width} ${height/rect.height})`);
+  }
+  function rememberAnchor() {
+    const target = targets.get(selectedId), rect = renderedSvg?.getBoundingClientRect();
+    if (!target || !rect?.width || !rect.height) { lastAnchor = null; return; }
+    const box = target.getBoundingClientRect();
+    lastAnchor = {id:selectedId, x:box.x + box.width/2 - rect.x, y:box.y + box.height/2 - rect.y, width:rect.width, height:rect.height};
+  }
+  function restoreAnchor(svg, anchor) {
+    const target = targets.get(anchor?.id), rect = svg.getBoundingClientRect();
+    if (!target || !rect.width || !rect.height) return;
+    const box = target.getBoundingClientRect(), view = svg.viewBox.baseVal;
+    const x = box.x + box.width/2 - rect.x, y = box.y + box.height/2 - rect.y;
+    const wantedX = keepVisibleAnchor(anchor.x, anchor.width, rect.width, box.width/2);
+    const wantedY = keepVisibleAnchor(anchor.y, anchor.height, rect.height, box.height/2);
+    svg.setAttribute('viewBox', `${view.x + (x-wantedX)*view.width/rect.width} ${view.y + (y-wantedY)*view.height/rect.height} ${view.width} ${view.height}`);
+  }
+  function fit(preserve = false) {
+    const previous = preserve ? frame(renderedSvg) : null;
+    const anchor = preserve && lastAnchor?.id === selectedId ? lastAnchor : null;
     const places = currentRows.map(row => ({id: row.id, label: 'Select ' + row.name, point: row.coords}));
     if (reachOverlay) places.push(...reachOverlay.stops.map(stop => ({id:'reach-stop:'+stop.id, label:'Start at '+stop.name, point:stop.coords})));
     const colors = palette();
@@ -415,26 +469,29 @@ function svgDirectory(container, onPick, palette, onPreview) {
     if (renderedSvg?.parentElement === container) renderedSvg.replaceWith(svg);
     else container.prepend(svg);
     renderedSvg = svg;
+    restoreFrame(svg, previous);
+    if (previous && anchor) restoreAnchor(svg, anchor);
+    rememberAnchor();
     if (callout.element.parentElement !== container) container.append(callout.element);
   }
-  let selectedId;
   function syncSelection() {
     for (const [id, target] of targets) {
       target.setAttribute('aria-pressed', String(id === selectedId));
       setMapMarkerPreview(target, id === previewId);
     }
+    rememberAnchor();
   }
   // The container height can change after the first draw (the status line grows), so the drawing follows it.
   new ResizeObserver(() => {
     if (!container.clientWidth || !container.clientHeight) return;
     const focused = container.contains(document.activeElement) ? document.activeElement.dataset.placeId : undefined;
-    fit(); syncSelection();
+    fit(true); syncSelection();
     targets.get(focused)?.focus({preventScroll: true});
   }).observe(container);
-  function update(rows, selected) {
+  function update(rows, selected, autoFit = true) {
     currentRows = rows.filter(row => row.coords);
     const nextIds = JSON.stringify(currentRows.map(row => row.id));
-    if (nextIds !== ids) { fit(); ids = nextIds; }
+    if (nextIds !== ids) { fit(!autoFit); ids = nextIds; }
     selectedId = selected;
     syncSelection();
   }
@@ -443,11 +500,11 @@ function svgDirectory(container, onPick, palette, onPreview) {
     syncSelection();
   }
   return {
-    renderer: 'svg', update, fit() { fit(); syncSelection(); }, updateTheme() { fit(); syncSelection(); },
+    renderer: 'svg', update, fit() { fit(); syncSelection(); }, updateTheme() { fit(true); syncSelection(); },
     focusPin: id => targets.get(id)?.focus(), preview, walks,
     setWalk(walk) { selectedEdgeId = null; activeWalk = walk; if (walk) activeOverlay = null; fit(); syncSelection(); },
     setOverlay(overlay) { selectedEdgeId = null; activeOverlay = overlay; if (overlay) activeWalk = null; fit(); syncSelection(); },
     setBadges() {},
-    setReach(value) { reachOverlay = value; container.classList.toggle('reach-active',Boolean(value)); fit(); syncSelection(); },
+    setReach(value, autoFit = true) { reachOverlay = value; container.classList.toggle('reach-active',Boolean(value)); fit(!autoFit); syncSelection(); },
   };
 }
