@@ -12,10 +12,14 @@ export function createMapSession({
   let selectionEdge = null, selectionFrame = 0;
   let needsPhoneSelectionRoom = false;
 
+  function setSelectionEdgeVisible(visible) {
+    selectionEdge?.svg.setAttribute('visibility', visible ? 'visible' : 'hidden');
+  }
+
   function syncSelectionEdge() {
     selectionFrame = 0;
+    setSelectionEdgeVisible(false);
     if (!mapPanel || !selectionEdge || mapPanel.selection.hidden || !state.selected || !state.mapMode) {
-      if (selectionEdge) selectionEdge.svg.hidden = true;
       return;
     }
     const viewport = mapPanel.viewport;
@@ -24,7 +28,7 @@ export function createMapSession({
     const targets = viewport.querySelectorAll('.agentic-map-marker[data-id], [data-place-id]');
     const target = [...targets].find(node => node.dataset.id === state.selected || node.dataset.placeId === state.selected);
     if (!target || target.hidden) {
-      selectionEdge.svg.hidden = true;
+      setSelectionEdgeVisible(false);
       mapPanel.selection.style.left = '12px';
       mapPanel.selection.style.top = '12px';
       return;
@@ -86,7 +90,7 @@ export function createMapSession({
         panel.dataset.selectionLayout = 'docked';
         mapPanel.element.insertBefore(panel, mapPanel.status);
       }
-      selectionEdge.svg.hidden = true;
+      setSelectionEdgeVisible(false);
       return;
     }
     if (panel.dataset.selectionLayout === 'docked') {
@@ -110,7 +114,7 @@ export function createMapSession({
     selectionEdge.path.setAttribute('d', `M ${pinX} ${pinY} Q ${controlX} ${controlY} ${edgeX} ${edgeY}`);
     const insidePanel = pinX >= panelBounds.left - bounds.left && pinX <= panelBounds.right - bounds.left &&
       pinY >= panelBounds.top - bounds.top && pinY <= panelBounds.bottom - bounds.top;
-    selectionEdge.svg.hidden = insidePanel || pinX < 0 || pinY < 0 || pinX > width || pinY > height;
+    setSelectionEdgeVisible(!insidePanel && pinX >= 0 && pinY >= 0 && pinX <= width && pinY <= height);
     const selectedMarker = target.closest('.maplibregl-marker');
     for (const marker of viewport.querySelectorAll('.maplibregl-marker')) marker.style.zIndex = '';
     if (selectedMarker) selectedMarker.style.zIndex = '4';
@@ -149,6 +153,7 @@ export function createMapSession({
     const path = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
     svg.classList.add('agentic-map-selection-edge');
     svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('visibility', 'hidden');
     svg.setAttribute('focusable', 'false');
     svg.append(path);
     selectionEdge = {svg, path};
@@ -245,7 +250,7 @@ export function createMapSession({
               phoneSelectionRoomTimer = 0;
             }
             mapPanel.selection.hidden = true;
-            if (selectionEdge) selectionEdge.svg.hidden = true;
+            setSelectionEdgeVisible(false);
             document.querySelector('.phone-bar > button[aria-expanded="false"]')?.click();
           }
           document.getElementById('card-' + row.id)?.querySelector('.row-title')?.focus();

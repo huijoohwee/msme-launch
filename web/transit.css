@@ -7,7 +7,8 @@
 .reach-enabled input { inline-size:1.15rem; block-size:1.15rem }
 .reach-content { padding:.4rem 0; display:grid; gap:.6rem }
 .reach-content[hidden] { display:none }
-.reach-content p { margin:0; color:var(--kg-text-secondary); font-size:var(--kg-text-sm); line-height:1.5 }
+.reach-notice, .reach-content p { margin:0; color:var(--kg-text-secondary); font-size:var(--kg-text-sm); line-height:1.5 }
+.reach-notice[hidden] { display:none }
 .reach-mode { font-weight:650; color:var(--agentic-control-selected-foreground) !important }
 .reach-info p + p { margin-top:.65rem }
 .reach-source { overflow-wrap:anywhere }

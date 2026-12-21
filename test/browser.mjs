@@ -155,6 +155,8 @@ try {
         if(document.elementFromPoint(x,y)?.matches('.directory-area-targets path')) return true;
       return false;
     });
+    await selectionPage.locator('#selection').getByRole('button',{name:'Close',exact:true}).click();
+    await selectionPage.waitForFunction(()=>getComputedStyle(document.querySelector('.agentic-map-selection-edge')).visibility==='hidden');
   } finally { await selectionContext.close(); }
   await checkSavedWalks(snapshot.listings);
   await checkVenueReview(browser);

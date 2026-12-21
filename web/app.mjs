@@ -35,7 +35,7 @@ const reachPanel = Object.assign(el('div', undefined, 'transit-filter'), {hidden
 let reachView;
 if (review?.transit) $('filters').after(reachPanel);
 const reachReady = review?.transit ? import('transit-preview').then(({mountReach}) => {
-  reachView = mountReach(reachPanel, rows, () => { render(); syncBrowseUrl(); });
+  reachView = mountReach(reachPanel, rows, () => { render(); syncBrowseUrl(); }, () => rows.find(row => row.id === state.selected));
   reachView.bindNavigation(currentFilters);
 }).catch(error => {
   reachPanel.textContent = 'Travel-time filter unavailable. The directory remains available.';
