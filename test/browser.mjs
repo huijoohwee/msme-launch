@@ -14,7 +14,7 @@ import {checkRound7} from './round7.mjs';
 import {checkPhoneBar} from './phone-bar.mjs';
 import {checkVenueReview, checkUnitReview} from './venue-browser.mjs';
 import {checkCategoryChips} from './category-chips.mjs';
-import {checkDevAnnotations} from './transit-browser.mjs';
+import {checkCameraRegression,checkDevAnnotations} from './transit-browser.mjs';
 const executable=process.env.CHROME_PATH;
 // ML-V14 phrase filters, ML-V11 pin groups and ML-V12 phone sheet, on the sample edition.
 async function checkWiring(browser,url,width) {
@@ -161,6 +161,7 @@ try {
   await checkSavedWalks(snapshot.listings);
   await checkVenueReview(browser);
   await checkDevAnnotations(browser);
+  await checkCameraRegression(browser);
   if (process.argv.length > 2) await checkUnitReview(browser, process.argv.slice(2));
   await checkEditionUpdate(browser);
   if (process.env.MSME_LEGACY_EDITION) await checkLegacyMigration(browser,process.env.MSME_LEGACY_EDITION);
