@@ -68,14 +68,34 @@ export function createMapSession({
       candidates.push({left: centeredLeft, top: clamp(pinY + gap, inset, maxTop), side: 'below'});
       candidates.push({left: centeredLeft, top: clamp(pinY - gap - panelHeight, inset, maxTop), side: 'above'});
     }
-    if (!candidates.length) candidates.push(
-      {left: centeredLeft, top: inset, side: 'above'},
-      {left: centeredLeft, top: maxTop, side: 'below'},
-    );
+    for (const left of [inset, maxLeft]) for (const top of [inset, maxTop])
+      candidates.push({left, top, side: 'corner'});
     const preferredVerticalSide = pinY < visibleHeight / 2 ? 'below' : 'above';
     const preferredSideFor = side => side === 'below' || side === 'above' ? preferredVerticalSide : preferredSide;
-    candidates.sort((a, b) => overlapsOtherMarkers(a) - overlapsOtherMarkers(b) ||
+    const coversSelected = candidate => pinX + pinBounds.width / 2 + 4 > candidate.left &&
+      pinX - pinBounds.width / 2 - 4 < candidate.left + panelWidth &&
+      pinY + pinBounds.height / 2 + 4 > candidate.top &&
+      pinY - pinBounds.height / 2 - 4 < candidate.top + panelHeight;
+    candidates.sort((a, b) => Number(coversSelected(a)) - Number(coversSelected(b)) ||
+      overlapsOtherMarkers(a) - overlapsOtherMarkers(b) ||
       Number(a.side !== preferredSideFor(a.side)) - Number(b.side !== preferredSideFor(b.side)));
+    // When the panel and selected pin cannot both fit, keep the pin reachable.
+    if (!phone.matches && coversSelected(candidates[0])) {
+      if (panel.parentElement === viewport) {
+        panel.style.width = panelWidth + 'px';
+        panel.dataset.selectionLayout = 'docked';
+        mapPanel.element.insertBefore(panel, mapPanel.status);
+      }
+      selectionEdge.svg.hidden = true;
+      return;
+    }
+    if (panel.dataset.selectionLayout === 'docked') {
+      delete panel.dataset.selectionLayout;
+      panel.style.width = '';
+      viewport.append(panel);
+      queueSelectionEdge();
+      return;
+    }
     const {left, top} = candidates[0];
     panel.style.left = Math.round(left) + 'px';
     panel.style.top = Math.round(top) + 'px';
