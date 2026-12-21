@@ -215,8 +215,11 @@ async function checkPreviewAndGroups(browser, url, width) {
   await stitchPin.focus();
   assert.equal(await page.locator('#card-second-stitch').getAttribute('data-preview'), '');
   if (width === 1280) {
-    await page.locator('#results').evaluate(node => { node.style.maxHeight = '140px'; node.scrollTop = 0; });
+    await page.locator('#results').evaluate(node => { node.style.maxHeight = '140px'; node.style.marginTop = '500px'; node.scrollTop = 0; });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const before = await page.evaluate(() => window.scrollY);
     await page.locator('.agentic-map-marker[data-id="paper-harbour"]:not([hidden])').click();
+    assert.equal(await page.evaluate(() => window.scrollY), before, 'Selecting a pin must not scroll the page away from the map');
     const scrolled = await page.locator('#results').evaluate(node => node.scrollTop > 0);
     assert.equal(scrolled, true, 'Selecting a lower list business on the map scrolls its card into view');
   }

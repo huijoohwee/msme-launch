@@ -9,7 +9,7 @@ export function createMapSession({
   let nearbyState = {enabled: false, mode: 'walk'};
   let hoveredCardId = null, focusedCardId = null, pinPreviewId = null, wasOffline = false;
   let phoneFitTimer = 0, phoneSelectionRoomTimer = 0, phoneFitDone = false, autoFit = false, mapInitialized = false;
-  let selectionEdge = null, selectionFrame = 0, selectionPlacement = null;
+  let selectionEdge = null, selectionFrame = 0, selectionPlacement = null, compactSelection = null;
   let needsPhoneSelectionRoom = false;
 
   function cancelPhoneFit() {
@@ -42,8 +42,6 @@ export function createMapSession({
     const pinX = pinBounds.left + pinBounds.width / 2 - bounds.left;
     const pinY = pinBounds.top + pinBounds.height / 2 - bounds.top;
     const panel = mapPanel.selection;
-    const panelWidth = panel.offsetWidth, panelHeight = panel.offsetHeight, gap = phone.matches ? 54 : 36;
-    if (!panelWidth || !panelHeight) return;
     const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
     let visibleHeight = height;
     if (phone.matches) {
@@ -53,19 +51,32 @@ export function createMapSession({
         visibleHeight = clamp(sheetBounds.top - bounds.top, 0, height);
       }
     }
+    if (compactSelection && (phone.matches || compactSelection.id !== state.selected ||
+        compactSelection.width !== width || compactSelection.height !== visibleHeight)) {
+      panel.style.inlineSize = ''; compactSelection = null;
+    }
+    const panelWidth = panel.offsetWidth, panelHeight = panel.offsetHeight, gap = phone.matches ? 54 : 36;
+    if (!panelWidth || !panelHeight) return;
     const inset = phone.matches ? 8 : 12;
     const maxLeft = Math.max(inset, width - panelWidth - inset);
     const maxTop = Math.max(inset, visibleHeight - panelHeight - inset);
     const rightLeft = pinX + gap;
     const leftLeft = pinX - gap - panelWidth;
-    const markers = [...viewport.querySelectorAll('.agentic-map-marker[data-id]')]
-      .filter(marker => !marker.hidden);
-    const overlapsOtherMarkers = candidate => markers.reduce((count, marker) => {
-      const rect = marker.getBoundingClientRect();
-      const x = rect.left - bounds.left, y = rect.top - bounds.top;
-      return count + Number(x < candidate.left + panelWidth && x + rect.width > candidate.left &&
-        y < candidate.top + panelHeight && y + rect.height > candidate.top);
-    }, 0);
+    const markers = [...viewport.querySelectorAll('.agentic-map-marker[data-id], .agentic-map-group > .agentic-map-marker--group')]
+      .filter(marker => !marker.hidden).map(marker => {
+        const rect = marker.getBoundingClientRect();
+        return {x: rect.left - bounds.left, y: rect.top - bounds.top, width: rect.width, height: rect.height,
+          group: marker.classList.contains('agentic-map-marker--group')};
+      });
+    const groups = markers.filter(marker => marker.group);
+    if (compactSelection && !groups.length) {
+      panel.style.inlineSize = ''; compactSelection = null; selectionPlacement = null;
+      queueSelectionEdge();
+      return;
+    }
+    const overlaps = (candidate, nodes) => nodes.reduce((count, marker) => count + Number(
+      marker.x < candidate.left + panelWidth && marker.x + marker.width > candidate.left &&
+      marker.y < candidate.top + panelHeight && marker.y + marker.height > candidate.top), 0);
     const centeredTop = clamp(pinY - panelHeight / 2, inset, maxTop);
     const candidates = [];
     const preferredSide = pinX < width / 2 ? 'right' : 'left';
@@ -86,15 +97,23 @@ export function createMapSession({
       pinY + pinBounds.height / 2 + 4 > candidate.top &&
       pinY - pinBounds.height / 2 - 4 < candidate.top + panelHeight;
     candidates.sort((a, b) => Number(coversSelected(a)) - Number(coversSelected(b)) ||
-      overlapsOtherMarkers(a) - overlapsOtherMarkers(b) ||
+      overlaps(a, groups) - overlaps(b, groups) || overlaps(a, markers) - overlaps(b, markers) ||
       Number(a.side !== preferredSideFor(a.side)) - Number(b.side !== preferredSideFor(b.side)));
     const old = selectionPlacement;
     const stable = old && old.id === state.selected && Math.abs(old.pinX - pinX) < 1 && Math.abs(old.pinY - pinY) < 1 &&
       old.width === width && old.visibleHeight === visibleHeight && old.panelWidth === panelWidth && old.panelHeight === panelHeight &&
-      old.left >= inset && old.left <= maxLeft && old.top >= inset && old.top <= maxTop && !coversSelected(old);
+      old.left >= inset && old.left <= maxLeft && old.top >= inset && old.top <= maxTop && !coversSelected(old) &&
+      overlaps(old, groups) <= overlaps(candidates[0], groups);
     const candidate = stable ? old : candidates[0];
+    if (!phone.matches && !compactSelection && panelWidth > 240 && overlaps(candidate, groups)) {
+      panel.style.inlineSize = 'min(15rem, calc(100% - 1rem))';
+      compactSelection = {id: state.selected, width, height: visibleHeight};
+      selectionPlacement = null;
+      queueSelectionEdge();
+      return;
+    }
     // When the panel and selected pin cannot both fit, keep the pin reachable.
-    if (!phone.matches && coversSelected(candidate)) {
+    if (!phone.matches && (coversSelected(candidate) || compactSelection && overlaps(candidate, groups))) {
       if (panel.parentElement === viewport) {
         panel.style.width = panelWidth + 'px';
         panel.dataset.selectionLayout = 'docked';
@@ -230,6 +249,14 @@ export function createMapSession({
     else mapView.focusPin(row.id);
   }
 
+  function scrollResultIntoView(id) {
+    const list = $('results'), card = document.getElementById('card-' + id);
+    if (!card || !list.contains(card)) return;
+    const item = card.getBoundingClientRect(), frame = list.getBoundingClientRect();
+    if (item.top < frame.top || item.height > frame.height) list.scrollTop += item.top - frame.top;
+    else if (item.bottom > frame.bottom) list.scrollTop += item.bottom - frame.bottom;
+  }
+
   function pick(id, fromMap = false, keepList = false) {
     const row = state.visible.find(item => item.id === id && item.coords);
     const restoredSelection = Boolean(row && state.selected === row.id);
@@ -295,7 +322,7 @@ export function createMapSession({
     if (mapView) mapInitialized = true;
     queueSelectionEdge();
     queuePhoneSelectionRoom();
-    if (fromMap && row && !phone.matches && !state.fullMap) document.getElementById('card-' + row.id)?.scrollIntoView({block: 'nearest'});
+    if (fromMap && row && !phone.matches && !state.fullMap) scrollResultIntoView(row.id);
     if (fromMap && row) detail.querySelector('a')?.focus({preventScroll: true});
   }
 

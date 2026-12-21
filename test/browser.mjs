@@ -14,7 +14,7 @@ import {checkRound7} from './round7.mjs';
 import {checkPhoneBar} from './phone-bar.mjs';
 import {checkVenueReview, checkUnitReview} from './venue-browser.mjs';
 import {checkCategoryChips} from './category-chips.mjs';
-import {checkCameraRegression,checkDevAnnotations} from './transit-browser.mjs';
+import {checkCameraRegression,checkDevAnnotations,checkGroupClearance} from './transit-browser.mjs';
 import {checkReachInteraction} from './reach-interaction.mjs';
 const executable=process.env.CHROME_PATH;
 // ML-V14 phrase filters, ML-V11 pin groups and ML-V12 phone sheet, on the sample edition.
@@ -75,6 +75,9 @@ async function checkWiring(browser,url,width) {
   assert.match(await toggle.getAttribute('aria-label'),/^\d+ businesses here$/);
   const pin=page.locator('.agentic-map-marker[data-id="'+memberIds[0]+'"]');
   const position=()=>pin.evaluate(node=>node.style.transform.match(/translate\(([-.\d]+)px,\s*([-.\d]+)px\)/).slice(1).map(Number));
+  await toggle.focus();
+  await toggle.press('Shift');
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const before=await position();
   await toggle.click();
   const choice=group.locator('.agentic-map-group-list button').first();
@@ -169,6 +172,7 @@ try {
   await checkVenueReview(browser);
   await checkDevAnnotations(browser);
   await checkCameraRegression(browser);
+  await checkGroupClearance(browser);
   await checkReachInteraction();
   if (process.argv.length > 2) await checkUnitReview(browser, process.argv.slice(2));
   await checkEditionUpdate(browser);
