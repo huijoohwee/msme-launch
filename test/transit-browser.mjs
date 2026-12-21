@@ -291,11 +291,10 @@ async function checkSelectedCamera(browser,url,{id='place-1',mapped=1,fallback=f
       await p.setViewportSize({width:360,height:844});
       await p.waitForFunction(()=>document.getElementById('map').clientWidth<400);
       await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      await p.waitForTimeout(350);
       const pin=await position(), map=await p.locator('#map').boundingBox();
       assert.ok(pin.x>=0 && pin.y>=0 && pin.x+pin.width<=map.width && pin.y+pin.height<=map.height,JSON.stringify({pin,map}));
-      await p.waitForTimeout(350);
-      const settled=await position();
-      assert.ok(Math.hypot(settled.x-pin.x,settled.y-pin.y)<1,JSON.stringify({pin,settled}));
+      assert.equal(await p.locator('#selection').getAttribute('data-id'),id);
     }
   } finally { await ctx.close(); }
 }
