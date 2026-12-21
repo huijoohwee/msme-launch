@@ -28,7 +28,7 @@ npm run dev -- --configure /private/centres.geojson --stalls=/private/acra.json 
 npm run dev -- --sample
 ```
 
-Use `--gtfs=/private/feed/manifest.json` in place of `--rail` for a service-day feed. The sample is explicit and never replaces the configured transit review. Set `PORT` for a second server. `npm run preview` serves the public edition.
+Use `--gtfs=/private/feed/manifest.json` in place of `--rail` for a service-day feed. The sample is explicit and never replaces the configured transit review. After canonical sync, END verifies the configured transit edition through `npm run dev` and requires its port to be free for the check. `npm run preview` serves the public edition on port 4188.
 
 `npm run build` generates the real static site under `dist/live`. `npm run build -- --sample` writes separately to `dist/sample`. The date boundary is midnight in Asia/Singapore. Rebuild each day and following an approved source change. Offline devices retain the last successfully installed edition and its date. The map loads on first use. A cold offline map falls back to the list. Credits are included in each build.
 
@@ -72,17 +72,18 @@ The optional `agentic-database` operator command `npm run import:directory -- /p
 
 ### Reach a venue by transit
 
-Use the same private review with either a Singapore rail model or one local service day.
+Configure the private review with either a Singapore rail model or one local service day.
+After configuration, `npm run dev` reopens it from the current checkout.
 The optional build reads six exact content pins from the owner checkouts in [the importer](scripts/transit.mjs).
 Set `MSME_TRANSIT_OWNERS` to the directory containing the matching Geo, Gateway, Sheets and Design System
 checkouts if they are outside the usual sibling paths. A missing or changed module fails the transit build.
 No feed, transit service or private path is required to build the public board.
 
 ```sh
-npm run preview:venues -- /private/centres.geojson --stalls=/private/acra.json --rail=/private/exits.geojson
+npm run dev -- --configure /private/centres.geojson --stalls=/private/acra.json --rail=/private/exits.geojson
 npm run --silent import:venues -- /private/centres.geojson --stalls=/private/acra.json --rail=/private/exits.geojson > /private/linked-transit.geojson
 npm run --silent import:venues -- /private/centres.geojson --rail=/private/exits.geojson --stops > /private/stops.geojson
-npm run preview:venues -- /private/venues.geojson /private/manifest.json --gtfs=/private/feed/manifest.json
+npm run dev -- --configure /private/venues.geojson /private/manifest.json --gtfs=/private/feed/manifest.json
 npm run check:transit
 ```
 
@@ -108,7 +109,7 @@ The map and list work offline once the local service worker finishes installing.
   to import it into a new private database. The separate `--stops` output carries stop points, source credit and
   ordered routes in `transit-stops/v1`. Graph resolves route segments. Commerce searches direct distances for up to
   250 stops in a 64 KiB file. Neither output includes the raw timetable. Keep all local data outside Git.
-- **Replay.** With the linked rail review open, run `node test/transit-browser.mjs http://127.0.0.1:4189` using
+- **Replay.** With the linked rail review open, run `node test/transit-browser.mjs http://127.0.0.1:4179` using
   the actual loopback port. The default `check:transit` uses a fictional local service day and private test venues.
 
 ## Publish a concierge listing

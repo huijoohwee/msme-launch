@@ -42,6 +42,7 @@ export async function serve({sample=false,port=4179,dev=false,venues=null}={}) {
 }
 if(process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url) {
   const venues=process.argv[2]==='--venues' ? process.argv.slice(3) : null;
-  if (venues && (venues.length < 1 || venues.length > 3)) throw Error('Use preview:venues -- file.geojson [manifest.json | --stalls=file.json] [--rail=exits.geojson | --gtfs=manifest.json]');
-  await serve({venues,sample:process.argv.includes('--sample'),dev:process.argv.includes('--sample'),port:Number(process.env.PORT ?? (venues ? 4189 : 4179))});
+  if (venues?.some(arg => /^--(?:rail|gtfs)=/.test(arg))) throw Error('Use npm run dev for local transit previews.');
+  if (venues && (venues.length < 1 || venues.length > 2)) throw Error('Use preview:venues -- file.geojson [manifest.json | --stalls=file.json]');
+  await serve({venues,sample:process.argv.includes('--sample'),dev:process.argv.includes('--sample'),port:Number(process.env.PORT ?? (venues ? 4189 : 4188))});
 }
