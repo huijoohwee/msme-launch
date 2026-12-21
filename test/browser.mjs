@@ -142,12 +142,11 @@ try {
     });
     const selectedPin=selectionPage.locator('.agentic-map-marker[data-id="second-stitch"]');
     await selectionPage.locator('.maplibregl-canvas').scrollIntoViewIfNeeded();
-    await selectionPage.waitForFunction(()=>{
-      const pin=document.querySelector('.agentic-map-marker[data-id="second-stitch"]');
-      const rect=pin?.getBoundingClientRect();
-      return rect && pin.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2));
-    });
-    assert.equal(await selectedPin.getAttribute('data-selection-target') !== null,true);
+    const audit=await import(ownerFile('agentic-design-system','site/annotation-targets.js'));
+    const target=await selectedPin.getAttribute('data-selection-target');
+    assert.ok(target);
+    await selectionPage.waitForFunction(()=>document.querySelector('#selection')?.dataset.selectionLayout==='docked');
+    assert.equal((await selectedPin.evaluate(audit.assertAnnotationTargets,{requiredTargets:[target]})).ok,true);
   } finally { await selectionContext.close(); }
   await checkSavedWalks(snapshot.listings);
   await checkVenueReview(browser);
