@@ -268,8 +268,12 @@ async function checkSelectedVenue(browser,url,width,{id='place-1',origin='002'}=
   assert.deepEqual(errors,[]); await ctx.close();
 }
 
-async function checkSelectedCamera(browser,url,{id='place-1',mapped=1,fallback=false,mobile=false,travel=true}={}) {
+async function checkSelectedCamera(browser,url,{id='place-1',mapped=1,fallback=false,mobile=false,travel=true,slow=false}={}) {
   const ctx=await browser.newContext({viewport:{width:mobile?360:1280,height:mobile?844:900},hasTouch:mobile,reducedMotion:'reduce'});
+  if (slow) await ctx.addInitScript(()=>{
+    const frame=window.requestAnimationFrame;
+    window.requestAnimationFrame=callback=>frame(time=>setTimeout(()=>callback(time),120));
+  });
   if (fallback) await ctx.addInitScript(()=>{
     const get=HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext=function(kind,...args) {return /^webgl/i.test(kind)?null:get.call(this,kind,...args)};
@@ -280,6 +284,8 @@ async function checkSelectedCamera(browser,url,{id='place-1',mapped=1,fallback=f
     await p.locator('#card-'+id).getByRole('button',{name:'Locate on map'}).click();
     await p.locator('#selection[data-id="'+id+'"]').waitFor({state:'visible'});
     if (travel) await p.locator('.reach-settings > summary').click();
+    // Selection placement is scheduled in animation frames; measure only after the initial layout.
+    await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     const position=()=>p.locator(fallback?'[data-place-id="'+id+'"]':'.agentic-map-marker[data-id="'+id+'"]').evaluate(marker=>{
       const pin=marker.getBoundingClientRect(), map=document.getElementById('map').getBoundingClientRect();
       return {x:pin.x-map.x,y:pin.y-map.y,width:pin.width,height:pin.height};
@@ -344,7 +350,7 @@ export async function checkCameraRegression(browser,url) {
   const sample=url?null:fixture(); let host;
   try {
     if (sample) host=await serve({venues:sample.venues.slice(0,2),port:0});
-    for (const options of [{},{mobile:true},{fallback:true},{fallback:true,mobile:true}])
+    for (const options of [{},{mobile:true},{fallback:true},{fallback:true,mobile:true},...(sample?[{slow:true}]:[])])
       await checkSelectedCamera(browser,url ?? host.url,{...options,travel:!sample});
   } finally {
     if (host) { host.server.closeAllConnections(); await new Promise(resolve=>host.server.close(resolve)); }
