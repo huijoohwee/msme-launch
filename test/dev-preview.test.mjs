@@ -15,6 +15,9 @@ test('transit preview inputs round trip through the shared local configuration',
     saveDevConfig(path, options.venues);
     assert.deepEqual(loadDevConfig(path).venues, options.venues);
     assert.deepEqual(parseDevArgs(['--sample']), {sample: true});
+    const gtfs = parseDevArgs(['--configure', 'venues.geojson', 'source.json', '--gtfs=feed.json'], dir);
+    saveDevConfig(path, gtfs.venues);
+    assert.deepEqual(loadDevConfig(path).venues, [join(dir, 'venues.geojson'), join(dir, 'source.json'), '--gtfs=' + join(dir, 'feed.json')]);
     assert.throws(() => parseDevArgs(['centres.geojson', '--stalls=acra.json'], dir), /transit source/);
     assert.throws(() => loadDevConfig(join(dir, 'missing.json')), /No local transit preview/);
   } finally { rmSync(dir, {recursive: true, force: true}); }

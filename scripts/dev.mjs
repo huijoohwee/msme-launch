@@ -9,16 +9,16 @@ export function parseDevArgs(args, cwd = process.cwd()) {
   const configure = args[0] === '--configure';
   const input = configure ? args.slice(1) : args;
   if (!input.length && !configure) return {};
-  if (input.length < 2 || input.length > 3 || input[0].startsWith('--') ||
-      !/^--(stalls|rail|gtfs)=.+/.test(input[1]) ||
-      (input.length === 3 && (!input[1].startsWith('--stalls=') || !/^--(rail|gtfs)=.+/.test(input[2]))))
-    throw Error('Use npm run dev -- --configure centres.geojson --stalls=acra.json --rail=exits.geojson, or --sample.');
-  const venues = [resolve(cwd, input[0]), ...input.slice(1).map(arg => {
+  const [centre, ...options] = input;
+  const transit = options.at(-1);
+  if (!centre || centre.startsWith('--') || options.length > 2 || !/^--(rail|gtfs)=.+$/.test(transit ?? '') ||
+      (options.length === 2 && options[0].startsWith('--') && !/^--stalls=.+$/.test(options[0])))
+    throw Error('A transit source is required. Run npm run dev -- --configure centres.geojson [manifest.json | --stalls=acra.json] --rail=exits.geojson, or use --gtfs=feed.json.');
+  const venues = [centre, ...options].map(arg => {
+    if (!arg.startsWith('--')) return resolve(cwd, arg);
     const split = arg.indexOf('=');
     return arg.slice(0, split + 1) + resolve(cwd, arg.slice(split + 1));
-  })];
-  if (!venues.some(arg => /^--(rail|gtfs)=/.test(arg)))
-    throw Error('A transit source is required for the dev preview.');
+  });
   return {venues, configure};
 }
 
