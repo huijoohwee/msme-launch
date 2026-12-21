@@ -9,7 +9,7 @@ import {serve} from '../scripts/serve.mjs';
 import {serveDev} from '../scripts/dev.mjs';
 import {ownerFile} from '../scripts/owners.mjs';
 
-export function fixture() {
+export function fixture({includeRemote=false} = {}) {
   const dir=mkdtempSync(join(tmpdir(),'feed-'));
   const write=(name,text)=>{
     writeFileSync(join(dir,name),text);
@@ -27,9 +27,9 @@ export function fixture() {
   const hashes=Object.fromEntries(Object.entries(tables).map(([key,text])=>[key,write(key+'.txt',text)]));
   write('feed.json',JSON.stringify({...credit,serviceDate:'20200102',tables:hashes}));
   const inputSha256=write('places.geojson',JSON.stringify({type:'FeatureCollection',
-    features:['Studio','Museum'].map((category,i)=>({type:'Feature',id:'place-'+i,
+    features:['Studio','Museum',...(includeRemote?['Remote']:[])].map((category,i)=>({type:'Feature',id:'place-'+i,
       properties:{name:category,category,summary:'Local place',internal:'private-column'},
-      geometry:{type:'Point',coordinates:[i?103.86:103.82,1.3]}}))}));
+      geometry:{type:'Point',coordinates:i===2?[103.70,1.34]:[i?103.86:103.82,1.3]}}))}));
   write('source.json',JSON.stringify({...credit,profile:'directory',inputSha256}));
   return {dir,venues:[join(dir,'places.geojson'),join(dir,'source.json'),'--gtfs='+join(dir,'feed.json')],
     dispose:()=>rmSync(dir,{recursive:true,force:true})};
@@ -186,6 +186,65 @@ async function checkTravelFilter(browser,url) {
   await ctx.close();
 }
 
+async function checkSelectedVenue(browser,url,width,{id='place-1',origin='002'}={}) {
+  const mobile=width<500, ctx=await browser.newContext({viewport:{width,height:mobile?844:900},hasTouch:mobile,reducedMotion:'reduce'});
+  const p=await ctx.newPage(); p.setDefaultTimeout(10000);
+  const errors=[]; p.on('pageerror',error=>errors.push(error.message));
+  await p.goto(url+'/#map?listing='+id);
+  const selection=p.locator('#selection');
+  await selection.waitFor({state:'visible'});
+  assert.equal(await selection.getAttribute('data-id'),id);
+  await selection.getByRole('button',{name:'Close',exact:true}).click();
+  await p.waitForFunction(()=>getComputedStyle(document.querySelector('.agentic-map-selection-edge')).visibility==='hidden');
+  if (mobile) await p.goto(url+'/#map?listing='+id);
+  else await p.locator('.agentic-map-marker[data-id="'+id+'"]').click();
+  await selection.waitFor({state:'visible'});
+  if (mobile) {
+    const list=p.getByRole('button',{name:'List',exact:true});
+    if (await list.getAttribute('aria-expanded')==='false') await list.tap();
+  }
+  await p.locator('.reach-settings > summary').click();
+  await p.getByRole('checkbox',{name:'Show only reachable venues'}).check();
+  assert.equal(await p.getByLabel('Starting stop',{exact:true}).inputValue(),origin);
+  assert.equal(await selection.getAttribute('data-id'),id);
+  assert.ok(await selection.isVisible());
+  assert.equal(new URLSearchParams(new URL(p.url()).hash.split('?')[1]).get('from'),origin);
+  assert.equal(new URLSearchParams(new URL(p.url()).hash.split('?')[1]).get('listing'),id);
+  assert.equal(await p.locator('#card-'+id).count(),1);
+  if (mobile && await p.getByRole('button',{name:'List',exact:true}).getAttribute('aria-expanded')==='false')
+    await p.getByRole('button',{name:'List',exact:true}).tap();
+  await p.locator('.reach-info > summary').click();
+  await p.getByText('Journeys start at the chosen stop; the walk to that stop is not included.').waitFor();
+  await p.waitForFunction(()=>navigator.serviceWorker.controller);
+  const bookmark=p.url(); await ctx.setOffline(true); await p.reload();
+  await p.getByLabel('Starting stop',{exact:true}).waitFor();
+  assert.equal(await p.getByLabel('Starting stop',{exact:true}).inputValue(),origin);
+  await p.locator('#selection[data-id="'+id+'"]').waitFor({state:'attached'});
+  assert.equal(await selection.getAttribute('data-id'),id); assert.equal(p.url(),bookmark);
+  assert.deepEqual(errors,[]); await ctx.close();
+}
+
+async function checkUnavailableStop(browser) {
+  const sample=fixture({includeRemote:true}); let host;
+  const ctx=await browser.newContext({viewport:{width:1280,height:900}});
+  try {
+    host=await serve({venues:sample.venues,port:0});
+    const p=await ctx.newPage(); p.setDefaultTimeout(10000);
+    await p.goto(host.url+'/#map?listing=place-2');
+    const selection=p.locator('#selection'); await selection.waitFor({state:'visible'});
+    await p.locator('.reach-settings > summary').click();
+    const enabled=p.getByRole('checkbox',{name:'Show only reachable venues'});
+    await enabled.click();
+    assert.equal(await enabled.isChecked(),false);
+    await p.getByText(/No stop is available within 1.5 km of Remote/).waitFor();
+    assert.equal(await selection.getAttribute('data-id'),'place-2');
+    assert.match(p.url(),/listing=place-2/); assert.doesNotMatch(p.url(),/from=/);
+    await selection.getByRole('button',{name:'Close',exact:true}).click();
+    await enabled.check();
+    assert.equal(await p.getByLabel('Starting stop',{exact:true}).inputValue(),'001');
+  } finally { await ctx.close(); host?.server.close(); sample.dispose(); }
+}
+
 async function checkSvgFallback(browser,url) {
   const ctx=await browser.newContext({viewport:{width:1280,height:900}});
   await ctx.addInitScript(() => {
@@ -202,6 +261,13 @@ async function checkSvgFallback(browser,url) {
   await stop.focus(); await p.keyboard.press('Enter');
   assert.equal(await p.getByLabel('Starting stop',{exact:true}).inputValue(),'002');
   assert.equal(await p.locator('#results .row').count(),1);
+  await p.goto(url+'/#map?listing=place-1');
+  await p.locator('#selection[data-id="place-1"]').waitFor({state:'visible'});
+  if (await p.locator('.reach-settings').getAttribute('open')===null)
+    await p.locator('.reach-settings > summary').click();
+  await p.getByRole('checkbox',{name:'Show only reachable venues'}).check();
+  assert.equal(await p.getByLabel('Starting stop',{exact:true}).inputValue(),'002');
+  assert.equal(await p.locator('#selection').getAttribute('data-id'),'place-1');
   await ctx.close();
 }
 
@@ -220,8 +286,9 @@ async function checkFirstOfflineMap(browser,url) {
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href) {
-  const url=process.argv[2];
+  const url=process.argv[2], selectedId=process.argv[3], selectedOrigin=process.argv[4];
   if (url && !/^http:\/\/127\.0\.0\.1:\d+$/.test(url)) throw Error('Local preview URL only');
+  if (Boolean(selectedId)!==Boolean(selectedOrigin)) throw Error('Provide both a selected venue and its nearest stop');
   const sample=url?null:fixture();
   let host,browser;
   try {
@@ -229,7 +296,12 @@ if (process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1]))
     browser=await chromium.launch({channel:'chrome',headless:true});
     if (sample) await checkDevAnnotations(browser,{withTransit:true});
     for (const width of [360,1280]) await check(browser,url || host.url,width,!!url);
-    if (sample) { await checkTravelFilter(browser,host.url); await checkSvgFallback(browser,host.url); await checkFirstOfflineMap(browser,host.url); }
+    if (sample) {
+      await checkTravelFilter(browser,host.url);
+      for (const width of [360,1280]) await checkSelectedVenue(browser,host.url,width);
+      await checkUnavailableStop(browser); await checkSvgFallback(browser,host.url); await checkFirstOfflineMap(browser,host.url);
+    } else if (selectedId) for (const width of [360,1280])
+      await checkSelectedVenue(browser,url,width,{id:selectedId,origin:selectedOrigin});
   } finally {
     await browser?.close();
     host?.server.close();

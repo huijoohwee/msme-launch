@@ -14,7 +14,7 @@ const make=(tag,cls,text)=>{
 };
 
 // The directory owns the only result list, search and map; this controller supplies one optional filter.
-export function mountReach(host,rows,onChange) {
+export function mountReach(host,rows,onChange,selectedVenue = () => null) {
   const {stops,credit}=network, scheduled=network.kind==='schedule';
   const graph=indexTransit(network), stations=new Map(stops.map(stop=>[stop.id,stop]));
   const routes=new Map(network.routes.map(route=>[route.id,route]));
@@ -25,6 +25,7 @@ export function mountReach(host,rows,onChange) {
   const label=make('label','reach-enabled');
   const enabled=make('input'); enabled.type='checkbox';
   label.append(enabled,' Show only reachable venues');
+  const notice=make('p','reach-notice'); notice.setAttribute('role','status'); notice.hidden=true;
   const content=make('div','reach-content');
   const mode=make('p','reach-mode',scheduled?'Scheduled service':'Estimated rail times');
   const controls=make('div');
@@ -34,6 +35,7 @@ export function mountReach(host,rows,onChange) {
   info.append(make('p',null,scheduled
     ? 'Scheduled departures in Singapore time with a '+model.scheduledChangeSeconds/60+' min change at the same stop. No live updates.'
     : 'Planning estimates include '+model.waitSeconds/60+' min to board, '+model.transferSeconds/60+' min per change and '+model.stopSeconds+' seconds per stop. Assumed speeds are '+model.railMetersPerSecond+' m/s on MRT and '+model.lightRailMetersPerSecond+' m/s on LRT. No timetable or disruptions.'));
+  info.append(make('p',null,'Journeys start at the chosen stop; the walk to that stop is not included.'));
   info.append(make('p',null,'Shading shows remaining walking time at '+model.walkMetersPerMinute+' m/min up to '+model.maxWalkMeters/1000+' km from each stop, measured in a straight line. Roads, water and barriers can change actual access.'));
   const source=make('p','reach-source');
   const originLink=make(credit.sourceUrl?'a':'span',null,credit.source);
@@ -42,7 +44,7 @@ export function mountReach(host,rows,onChange) {
   if (credit.licenceUrl) { licence.href=credit.licenceUrl; licence.rel='noopener noreferrer'; licence.target='_blank'; }
   source.append(originLink,' · Accessed '+credit.accessedOn+' · ',licence,' · '+stops.length+' stops · ',
     scheduled?'Service day '+network.serviceDate:'Network as of '+credit.asOf);
-  content.append(mode,controls,status,info,source); details.append(label,content); host.replaceChildren(details);
+  content.append(mode,controls,status,info,source); details.append(label,notice,content); host.replaceChildren(details);
   const update=mountTransitControl(controls,{stops,scheduled,onChange:patch=>set({...state,...patch},true)});
   function valid(value) {
     return Boolean(value && stations.has(value.origin) && [15,30,45,60,75,90].includes(value.minutes)
@@ -51,6 +53,7 @@ export function mountReach(host,rows,onChange) {
   function set(value,notify=false) {
     if (value && !valid(value)) return false;
     state=value ? {...value} : null;
+    notice.hidden=true;
     enabled.checked=Boolean(state); content.hidden=!state;
     if (state) {
       details.open=true; update(state);
@@ -62,7 +65,17 @@ export function mountReach(host,rows,onChange) {
     if (notify) onChange();
     return true;
   }
-  enabled.addEventListener('change',()=>set(enabled.checked ? defaults : null,true));
+  enabled.addEventListener('change',()=>{
+    if (!enabled.checked) return void set(null,true);
+    const venue=selectedVenue();
+    if (venue && !stations.has(venue.access?.id)) {
+      enabled.checked=false;
+      notice.textContent='No stop is available within 1.5 km of '+venue.name+'. Select another venue or clear the selection to choose a stop.';
+      notice.hidden=false;
+      return;
+    }
+    set(venue ? {...defaults,origin:venue.access.id} : defaults,true);
+  });
   set(null);
   return {
     set, valid, get state() {return state;}, get result() {return result;}, get overlay() {return overlay;},
