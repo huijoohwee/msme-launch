@@ -227,7 +227,7 @@ async function checkSelectedVenue(browser,url,width,{id='place-1',origin='002'}=
   assert.deepEqual(errors,[]); await ctx.close();
 }
 
-async function checkSelectedCamera(browser,url,{id='place-1',mapped=1,fallback=false,mobile=false}={}) {
+async function checkSelectedCamera(browser,url,{id='place-1',mapped=1,fallback=false,mobile=false,travel=true}={}) {
   const ctx=await browser.newContext({viewport:{width:mobile?360:1280,height:mobile?844:900},hasTouch:mobile,reducedMotion:'reduce'});
   if (fallback) await ctx.addInitScript(()=>{
     const get=HTMLCanvasElement.prototype.getContext;
@@ -238,7 +238,7 @@ async function checkSelectedCamera(browser,url,{id='place-1',mapped=1,fallback=f
     await p.goto(url+'/#map');
     await p.locator('#card-'+id).getByRole('button',{name:'Locate on map'}).click();
     await p.locator('#selection[data-id="'+id+'"]').waitFor({state:'visible'});
-    await p.locator('.reach-settings > summary').click();
+    if (travel) await p.locator('.reach-settings > summary').click();
     const position=()=>p.locator(fallback?'[data-place-id="'+id+'"]':'.agentic-map-marker[data-id="'+id+'"]').evaluate(marker=>{
       const pin=marker.getBoundingClientRect(), map=document.getElementById('map').getBoundingClientRect();
       return {x:pin.x-map.x,y:pin.y-map.y,width:pin.width,height:pin.height};
@@ -249,13 +249,18 @@ async function checkSelectedCamera(browser,url,{id='place-1',mapped=1,fallback=f
     });
     const auto=p.getByRole('button',{name:'Automatic map fitting',exact:true});
     assert.equal(await auto.getAttribute('aria-pressed'),'false');
-    const before=await position(), enabled=p.getByRole('checkbox',{name:'Show only reachable venues'});
+    const before=await position(), initialStatus=await p.locator('#map-state').innerText();
     const openList=async()=>{
       const list=p.getByRole('button',{name:'List',exact:true});
       if (mobile && await list.getAttribute('aria-expanded')==='false') await list.tap();
     };
+    const filter=async enabled=>{
+      await openList();
+      if (travel) await p.getByRole('checkbox',{name:'Show only reachable venues'}).setChecked(enabled);
+      else await p.getByRole('button',{name:enabled?'Museum (1)':'All (2)',exact:true}).click();
+    };
     const cardBefore=await cardPosition();
-    await enabled.check();
+    await filter(true);
     await p.waitForFunction(count=>document.getElementById('map-state').textContent.startsWith(count+' mapped venue'),mapped);
     await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     const after=await position();
@@ -263,24 +268,24 @@ async function checkSelectedCamera(browser,url,{id='place-1',mapped=1,fallback=f
     assert.ok(Math.abs(after.width-before.width)<1 && Math.abs(after.height-before.height)<1,JSON.stringify({before,after}));
     const cardAfter=await cardPosition();
     if (!mobile) assert.ok(Math.hypot(cardAfter.x-cardBefore.x,cardAfter.y-cardBefore.y)<1,JSON.stringify({cardBefore,cardAfter}));
-    await openList(); await enabled.uncheck();
-    await p.waitForFunction(()=>document.getElementById('results-title').textContent.startsWith('Venues'));
+    await filter(false);
+    await p.waitForFunction(status=>document.getElementById('map-state').textContent===status,initialStatus);
     await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     const restored=await position();
     assert.ok(Math.hypot(restored.x-before.x,restored.y-before.y)<1,JSON.stringify({before,restored}));
-    await openList(); await enabled.check();
+    await filter(true);
     await p.waitForFunction(count=>document.getElementById('map-state').textContent.startsWith(count+' mapped venue'),mapped);
     await p.getByRole('button',{name:'Fit locations',exact:true}).click();
     assert.equal(await auto.getAttribute('aria-pressed'),'false');
     await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     const fitted=await position();
-    if (!fallback || mapped>1) assert.ok(Math.hypot(fitted.x-before.x,fitted.y-before.y)>1,JSON.stringify({before,fitted}));
+    if (!fallback || mapped>1 || !travel) assert.ok(Math.hypot(fitted.x-before.x,fitted.y-before.y)>1,JSON.stringify({before,fitted}));
     await auto.click(); assert.equal(await auto.getAttribute('aria-pressed'),'true');
-    await openList(); await enabled.uncheck();
-    await p.waitForFunction(()=>document.getElementById('results-title').textContent.startsWith('Venues'));
+    await filter(false);
+    await p.waitForFunction(status=>document.getElementById('map-state').textContent===status,initialStatus);
     await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     const automatic=await position();
-    if (!fallback || mapped>1) assert.ok(Math.hypot(automatic.x-fitted.x,automatic.y-fitted.y)>1,JSON.stringify({fitted,automatic}));
+    if (!fallback || mapped>1 || !travel) assert.ok(Math.hypot(automatic.x-fitted.x,automatic.y-fitted.y)>1,JSON.stringify({fitted,automatic}));
     await auto.click(); assert.equal(await auto.getAttribute('aria-pressed'),'false');
     if (!mobile) {
       await p.setViewportSize({width:360,height:844});
@@ -298,9 +303,9 @@ async function checkSelectedCamera(browser,url,{id='place-1',mapped=1,fallback=f
 export async function checkCameraRegression(browser,url) {
   const sample=url?null:fixture(); let host;
   try {
-    if (sample) host=await serve({venues:sample.venues,port:0});
+    if (sample) host=await serve({venues:sample.venues.slice(0,2),port:0});
     for (const options of [{},{mobile:true},{fallback:true},{fallback:true,mobile:true}])
-      await checkSelectedCamera(browser,url ?? host.url,options);
+      await checkSelectedCamera(browser,url ?? host.url,{...options,travel:!sample});
   } finally {
     if (host) { host.server.closeAllConnections(); await new Promise(resolve=>host.server.close(resolve)); }
     sample?.dispose();
