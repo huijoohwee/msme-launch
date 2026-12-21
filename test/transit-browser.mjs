@@ -9,7 +9,7 @@ import {serve} from '../scripts/serve.mjs';
 import {serveDev} from '../scripts/dev.mjs';
 import {ownerFile} from '../scripts/owners.mjs';
 
-export function fixture({includeRemote=false,includeClose=false} = {}) {
+export function fixture({includeRemote=false,includeClose=false,includeBounds=false} = {}) {
   const dir=mkdtempSync(join(tmpdir(),'feed-'));
   const write=(name,text)=>{
     writeFileSync(join(dir,name),text);
@@ -27,9 +27,11 @@ export function fixture({includeRemote=false,includeClose=false} = {}) {
   const hashes=Object.fromEntries(Object.entries(tables).map(([key,text])=>[key,write(key+'.txt',text)]));
   write('feed.json',JSON.stringify({...credit,serviceDate:'20200102',tables:hashes}));
   const inputSha256=write('places.geojson',JSON.stringify({type:'FeatureCollection',
-    features:['Studio','Museum',...(includeRemote?['Remote']:includeClose?['Gallery','Library','Market','Hall']:[])].map((category,i)=>({type:'Feature',id:'place-'+i,
+    features:['Studio','Museum',...(includeRemote?['Remote']:[]),...(includeClose?['Gallery','Library','Market','Hall']:[]),
+      ...(includeBounds?['West','East']:[])].map((category,i)=>({type:'Feature',id:'place-'+i,
       properties:{name:category,category,summary:'Local place',internal:'private-column'},
-      geometry:{type:'Point',coordinates:i>=2?(includeRemote?[103.70,1.34]:[103.85998+(i-2)*0.000001,1.3]):[i?103.86:103.82,1.3]}}))}));
+      geometry:{type:'Point',coordinates:category==='Remote'||category==='West'?[103.70,1.34]:category==='East'?[103.95,1.34]:
+        i>=2?[103.85998+(i-2)*0.000001,1.3]:[i?103.86:103.82,1.3]}}))}));
   write('source.json',JSON.stringify({...credit,profile:'directory',inputSha256}));
   return {dir,venues:[join(dir,'places.geojson'),join(dir,'source.json'),'--gtfs='+join(dir,'feed.json')],
     dispose:()=>rmSync(dir,{recursive:true,force:true})};
@@ -198,6 +200,9 @@ async function checkReachSelection(browser,url,width,{grouped=false}={}) {
     await p.locator('#map-panel .reach-origin').waitFor();
     if (mobile) await p.getByRole('button',{name:'List',exact:true}).tap();
     const position=()=>pin.evaluate(node=>node.style.transform.match(/translate\(([-.\d]+)px,\s*([-.\d]+)px\)/).slice(1).map(Number));
+    const target=grouped?p.locator('.agentic-map-group[data-member-ids*="place-1"] .agentic-map-marker--group'):pin;
+    await target.focus(); await target.press('Shift');
+    await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     const before=await position();
     if (grouped) {
       const group=p.locator('.agentic-map-group[data-member-ids*="place-1"]');
@@ -355,6 +360,44 @@ export async function checkCameraRegression(browser,url) {
   } finally {
     if (host) { host.server.closeAllConnections(); await new Promise(resolve=>host.server.close(resolve)); }
     sample?.dispose();
+  }
+}
+
+export async function checkGroupClearance(browser) {
+  const sample=fixture({includeClose:true,includeBounds:true}); let host;
+  const ctx=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:'block',reducedMotion:'reduce'});
+  try {
+    host=await serve({venues:sample.venues.slice(0,2),port:0});
+    const p=await ctx.newPage(); p.setDefaultTimeout(10000);
+    await p.goto(host.url+'/#map');
+    const pin=p.locator('.agentic-map-marker[data-id="place-0"]:not([hidden])');
+    await pin.waitFor();
+    // A tall card models a venue with a roster, next to a cluster of other venues.
+    await p.locator('#selection').evaluate(node=>{node.style.minHeight='276px';});
+    await pin.focus(); await p.evaluate(()=>window.scrollTo(0,0));
+    const before=await p.evaluate(()=>window.scrollY);
+    await p.keyboard.press('Enter');
+    await p.locator('#selection[data-id="place-0"]').waitFor({state:'visible'});
+    const group=p.locator('.agentic-map-group[data-member-ids*="place-1"]');
+    const clear=()=>p.waitForFunction(()=>{
+      const card=document.getElementById('selection').getBoundingClientRect();
+      const marker=document.querySelector('.agentic-map-group[data-member-ids*="place-1"] .agentic-map-marker--group')?.getBoundingClientRect();
+      return marker && (card.right<=marker.left || card.left>=marker.right || card.bottom<=marker.top || card.top>=marker.bottom);
+    });
+    await clear();
+    assert.equal(await p.evaluate(()=>window.scrollY),before,'Selecting a venue must keep the map in view');
+    await p.getByRole('button',{name:'Studio (1)',exact:true}).click();
+    await p.waitForFunction(()=>!document.querySelector('.agentic-map-group') && !document.getElementById('selection').style.inlineSize);
+    await p.getByRole('button',{name:'All (8)',exact:true}).click();
+    await clear();
+    await group.locator('.agentic-map-marker--group').click();
+    await group.getByRole('button',{name:'Hall',exact:true}).click();
+    await p.locator('#selection[data-id="place-5"]').waitFor({state:'visible'});
+    assert.equal(await p.evaluate(()=>window.scrollY),before);
+  } finally {
+    await ctx.close();
+    if (host) { host.server.closeAllConnections(); await new Promise(resolve=>host.server.close(resolve)); }
+    sample.dispose();
   }
 }
 
