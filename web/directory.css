@@ -66,6 +66,17 @@
 #selection[data-agentic-map-selection-overlay="true"]:has(.unit-roster) { inline-size:min(21rem, calc(100% - 1rem)) }
 #selection .unit-roster ul { max-block-size:9rem; overflow:auto }
 #selection[data-selection-layout="docked"] { position:static; max-block-size:22rem; margin:0; }
+.directory-area-targets { position:absolute; inset:0; width:100%; z-index:1; pointer-events:none }
+.directory-area-targets path { fill:transparent; pointer-events:all }
+#map .maplibregl-marker { z-index:2 }
+#map .directory-area-label { position:absolute; top:0; left:0; z-index:2 }
+#map .maplibregl-ctrl-top-right, #map .maplibregl-ctrl-bottom-right,
+#map .maplibregl-ctrl-top-left, #map .maplibregl-ctrl-bottom-left { z-index:3 }
+.directory-area-label {
+  border:0; padding:2px 4px; background:transparent; color:var(--kg-text-secondary);
+  font:500 12px/16px var(--agentic-font-sans); white-space:nowrap;
+  text-shadow:0 0 3px var(--kg-surface-bg), 0 0 3px var(--kg-surface-bg);
+}
 #listing .unit-parent h2 { margin:0; color:var(--kg-text-secondary); font-size:var(--kg-text-sm); font-weight:500 }
 .unit-parent .row-title { color:var(--agentic-control-selected-foreground); font-size:var(--kg-text-lg); text-decoration:underline; text-underline-offset:.18em }
 .unit-parent button { background:var(--kg-accent-soft-bg); color:var(--agentic-control-selected-foreground); border:var(--agentic-control-border); border-radius:var(--agentic-control-radius); padding:.5rem .8rem }

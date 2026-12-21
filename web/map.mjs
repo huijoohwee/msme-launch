@@ -11,6 +11,7 @@ import {
 import directory from 'singapore-directory';
 import walks from 'edition-walks';
 import {formatWalkSummary} from './compare.mjs';
+import {mountMapAreas} from './map-areas.mjs';
 import 'map-panel-style';
 import 'map-style';
 
@@ -60,6 +61,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
   const markers = new Map(), rowsById = new Map();
   const callout = createMapRouteCallout(container.ownerDocument, {label: 'Active walking route'});
   let edgeMarker = null;
+  let unmountAreas = null;
   let located = [], selectedId = null, previewId = null, groups = [], groupOf = new Map(), loaded = false;
   let activeWalk = null, activeOverlay = null, showBadges = false, onFail;
   // Pixel distances change only with zoom, so groups are rebuilt on zoom and not on every pan frame.
@@ -112,7 +114,11 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
     map.on('zoom', () => { layoutGroups(); syncCallout(); });
     map.on('move', queueViewport);
     map.on('resize', queueViewport);
-    if (!online) map.once('style.load', () => { loaded = true; updateTheme(); drawWalk(); });
+    if (!online) map.once('style.load', () => {
+      loaded = true; updateTheme(); drawWalk();
+      map.setLayoutProperty('district-label', 'visibility', 'none');
+      unmountAreas = mountMapAreas(map, directory.areas.features);
+    });
     for (const marker of markers.values()) marker.addTo(map);
     container.append(callout.element);
     syncCallout();
@@ -154,6 +160,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
   function setOnline(on, fail) {
     if (on === online) return;
     const camera = {center: map.getCenter().toArray(), zoom: map.getZoom()};
+    unmountAreas?.(); unmountAreas = null;
     map.remove();
     edgeMarker = null;
     online = on; if (on) onFail = fail; activeWalk = null; activeOverlay = null;
