@@ -108,6 +108,25 @@ test('browse links encode public map and directory filters and reject device-loc
   // A listing whose own area differs from the link's area opens on the listing's area.
   assert.equal(open('#map?area=Joo+Chiat+%26+East&listing=common-loaf').area,'Tiong Bahru');
 });
+test('travel-time bookmarks share directory filters and reject incomplete state',async()=>{
+  prepareOwners();
+  const {createRecordLinkCodec}=await ownerImport('agentic-base','src/record-links.mjs');
+  const {createSelectionLinks,migrateTransitHash}=await import('../web/selection-link.mjs');
+  const links=createSelectionLinks(createRecordLinkCodec);
+  const rows=[{id:'one',name:'Studio',area:'Tanglin',category:'Studio',summary:'Place'}];
+  for (const view of ['map','directory']) {
+    const href=links.href({view,area:'Tanglin',category:'Studio',q:'Stu',from:'001',minutes:30,at:'08:00'});
+    const parsed=links.resolve(href,rows);
+    assert.equal(parsed.status,'ok'); assert.equal(parsed.view,view); assert.equal(parsed.query,'Stu');
+    assert.deepEqual(parsed.reach,{origin:'001',minutes:30,time:'08:00'});
+  }
+  for (const bad of ['#map?from=001','#map?minutes=30','#map?from=001&minutes=17','#map?from=001&minutes=30&at=25%3A00'])
+    assert.equal(links.resolve(bad,rows).status,'invalid',bad);
+  const reach={legacy:hash=>hash==='#transit' ? {state:{origin:'001',minutes:30,time:'08:00'},query:''} : null};
+  const migrated=migrateTransitHash('#transit?bad',reach,links);
+  assert.equal(migrated.invalid,true);
+  assert.equal(migrated.hash,'#map?from=001&minutes=30&at=08%3A00');
+});
 test('alternatives never include a listing without coordinates',()=>{
   const origin={id:'o',coords:[0,0],category:'Retail'};
   const rows=[origin,{...origin,id:'near',coords:[0,0.001]},{...origin,id:'nowhere',coords:null}];

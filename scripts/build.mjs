@@ -114,31 +114,41 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
     if(oversize.length) throw Error('chunk-budget: '+oversize.map(([n,b])=>n+' '+b.length));
     const template=await readFile(join(root,'web/index.html'),'utf8');
     const swSource=await readFile(join(root,'web/sw.js'),'utf8');
-    // The offline cache stores HTML response headers along with the page.
-    const id=hash([template,swSource,...(dev?['local-dev']:[]),...(venues?[editionPolicy(venues)]:[]),
-      ...chunks.map(([n,b])=>n+':'+hash(b))].join('\n')).slice(0,20);
-    const base='assets/'+id+'/';
-    const html=template.replace('./app.js','./'+base+'app.js').replace('./style.css','./'+base+'style.css');
     const outputs=result.metafile.outputs;
     const initial=new Set();
     function add(path) {
       if(initial.has(path)) return;
       initial.add(path);
-      for(const dep of outputs[path]?.imports ?? []) if(dep.kind!=='dynamic-import') add(dep.path);
+      for(const dep of outputs[path]?.imports ?? []) if(dep.kind!=='dynamic-import' && !dep.external) add(dep.path);
     }
-    add(relative(root,join(tmp,'app.js'))); add(relative(root,join(tmp,'style.css')));
-    const core=[base+'index.html',...Array.from(initial,path=>base+relative(tmp,resolve(root,path)))];
+    const appEntry=relative(root,join(tmp,'app.js'));
+    add(appEntry); add(relative(root,join(tmp,'style.css')));
+    const offline=new Set(initial);
+    if (transit) {
+      if (!Object.values(outputs).some(output=>output.entryPoint==='web/transit.mjs')) throw Error('Missing offline transit entry');
+      // A transit bookmark opens the shared directory, map and controls on a first offline visit.
+      const visited=new Set();
+      function addOffline(path) {
+        if (visited.has(path) || !outputs[path]) return;
+        visited.add(path); offline.add(path);
+        for (const dep of outputs[path].imports ?? []) if (!dep.external) addOffline(dep.path);
+      }
+      addOffline(appEntry);
+      for (const [path,output] of Object.entries(outputs)) {
+        if (output.entryPoint==='web/map.mjs' ||
+            /\/(map-view\.css|maplibre-gl-worker\.js)$/.test(path)) addOffline(path);
+      }
+      offline.add(relative(root,join(tmp,'planning-area-table.css')));
+    }
+    const cached=Array.from(offline,path=>relative(tmp,resolve(root,path))).sort();
+    // Cache membership and the HTML response headers are part of the build identity.
+    const id=hash([template,swSource,...(dev?['local-dev']:[]),...(venues?[editionPolicy(venues)]:[]),
+      ...chunks.map(([n,b])=>n+':'+hash(b)),...cached].join('\n')).slice(0,20);
+    const base='assets/'+id+'/';
+    const html=template.replace('./app.js','./'+base+'app.js').replace('./style.css','./'+base+'style.css');
+    const core=[base+'index.html',...cached.map(name=>base+name)];
     const initialBytes=gzipSync(html).length+Array.from(initial,path=>gzipSync(chunks.find(([n])=>n===relative(tmp,resolve(root,path)))[1]).length).reduce((a,b)=>a+b,0);
     if(initialBytes>200000) throw Error('initial-load-budget');
-    if (transit) {
-      const entry=Object.keys(outputs).find(key=>outputs[key].entryPoint==='web/transit.mjs');
-      if (!entry) throw Error('Missing offline transit entry');
-      add(entry);
-      for (const name of initial) {
-        const url=base+relative(tmp,resolve(root,name));
-        if (!core.includes(url)) core.push(url);
-      }
-    }
     const packageNames=new Set(['maplibre-gl']);
     for (const path of Object.keys(result.metafile.inputs)) {
       const match=path.match(/(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)/); if(match) packageNames.add(match[1]);

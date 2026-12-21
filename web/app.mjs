@@ -7,7 +7,7 @@ import {enhanceSelect} from 'dropdown-owner';
 import {board, filterListings, sortListings, validDay} from '../src/launches.mjs';
 import {examplePhrases, phraseFilters} from '../src/phrase.mjs';
 import {createRecordLinkCodec} from 'record-links-owner';
-import {createSelectionLinks} from './selection-link.mjs';
+import {createSelectionLinks, migrateTransitHash} from './selection-link.mjs';
 import {mountCategoryChips} from './category-chips.mjs';
 import {mountFilterChips} from './filter-chips.mjs';
 import {mountPhoneSheet} from './phone-sheet.mjs';
@@ -31,9 +31,16 @@ const rows = snapshot.listings, links = createSelectionLinks(createRecordLinkCod
 const review = snapshot.review;
 const units = review?.attribution.units;
 const landingVenue = review && !location.hash ? rows.find(row => row.coords && row.name.startsWith('Maxwell Food Centre')) : null;
-const reachPanel = Object.assign(el('section', undefined, 'transit-view'), {hidden: true});
+const reachPanel = Object.assign(el('div', undefined, 'transit-filter'), {hidden: !review?.transit});
 let reachView;
-$('nav-transit').hidden = !review?.transit;
+if (review?.transit) $('filters').after(reachPanel);
+const reachReady = review?.transit ? import('transit-preview').then(({mountReach}) => {
+  reachView = mountReach(reachPanel, rows, () => { render(); syncBrowseUrl(); });
+  reachView.bindNavigation(currentFilters);
+}).catch(error => {
+  reachPanel.textContent = 'Travel-time filter unavailable. The directory remains available.';
+  console.error(error);
+}) : Promise.resolve();
 const edition = review ? 'Local venue review' : snapshot.sample ? 'Sample edition' : 'Local edition';
 let boardDay = snapshot.day, sinceDay = '';
 const boardCalendar = createCalendarNavigator(document, {
@@ -56,7 +63,6 @@ function selectBoardDay(day) {
 }
 const updateDashboard = mountDashboard(snapshot, selectBoardDay);
 if (review) {
-  $('workspace').before(reachPanel);
   $('edition').textContent = 'Review';
   $('edition-date').firstChild.textContent = 'As of ';
   document.querySelector('.skip').textContent = 'Skip to venues';
@@ -87,7 +93,6 @@ const state = {
   selected: null, mapMode: false, dirMode: false, visible: [], route: 'board',
   followMap: false, savedOnly: false, fullMap: false, linkArea: false,
 };
-
 // Each skip link moves focus itself: a plain #hash link would change the route (ML-F29).
 skipMain.addEventListener('click', event => { event.preventDefault(); $('main').focus(); });
 skipList.addEventListener('click', event => {
@@ -157,7 +162,9 @@ function currentBrowseHash() {
   const row = state.mapMode ? rows.find(item => item.id === state.selected) : null;
   const filters = currentFilters();
   const area = row ? row.area : (state.linkArea ? '' : filters.area);
-  return links.href({view, listing: row?.id, area, category: filters.category, since: filters.since, q: filters.query});
+  const reach = reachView?.state;
+  return links.href({view, listing: row?.id, area, category: filters.category, since: filters.since, q: filters.query,
+    from: reach?.origin, minutes: reach?.minutes, at: reach?.time});
 }
 function syncBrowseUrl(push = false) {
   if (!state.mapMode && !state.dirMode) return;
@@ -170,7 +177,7 @@ function stationLink({access}) {
   if (!access) return el('p','No stop within 1.5 km in this network.','unit-note');
   const at=review.attribution.transit.kind==='schedule'?'08:00':undefined;
   const walk=access.meters+' m direct · about '+access.minutes+' min on foot';
-  return link('Start at '+access.name+' ('+access.id+') · '+walk,links.transit(access.id,30,at),'transit-link');
+  return link('Start at '+access.name+' ('+access.id+') · '+walk,links.href({view:'map',from:access.id,minutes:30,at}),'transit-link');
 }
 function profileLink(row, cls) {
   const anchor = link(row.name, '#listing/' + encodeURIComponent(row.id), cls);
@@ -193,7 +200,7 @@ function profileLink(row, cls) {
 function browseReturnLink() {
   const {browse, listingDepth} = history.state ?? {};
   if (!browse || !listingDepth) return link('← Back to directory', '#directory');
-  const name = browse.hash.startsWith('#transit') ? 'transit' : browse.hash.startsWith('#map') ? 'map' : browse.hash.startsWith('#directory') ? 'directory' : 'launch board';
+  const name = browse.hash.startsWith('#map') ? 'map' : browse.hash.startsWith('#directory') ? 'directory' : 'launch board';
   const anchor = link('← Back to ' + name, browse.hash);
   anchor.addEventListener('click', event => {
     if (!primaryClick(event)) return;
@@ -227,21 +234,21 @@ const mapSession = createMapSession({
   $, el, button, rows, phone, shortlist, metadata, saveButton, review,
   walkingActions, profileLink, state, onDrawResults: drawResults, onSyncBrowseUrl: syncBrowseUrl,
 });
-
 let resultKey = '';
 function drawResults() {
   const limited = Boolean(state.mapMode && state.followMap && mapSession.canFilterByView());
   const useSaved = state.route !== 'board' && state.savedOnly;
   const filters = currentFilters();
-  $('clear-filters').hidden = !(limited || useSaved || filters.query || filters.category || filters.area || (state.route !== 'board' && filters.since));
+  $('clear-filters').hidden = !(limited || useSaved || reachView?.state || filters.query || filters.category || filters.area || (state.route !== 'board' && filters.since));
   const shown = limited ? state.visible.filter(row => mapSession.inView(row.coords)) : state.visible;
   if (limited && state.selected && !mapSession.hasActiveWalk() && !shown.some(row => row.id === state.selected)) mapSession.pick(null);
   const empty = limited && state.visible.length && state.visible.every(row => !row.coords) ? 'Matching businesses have no published locations. Turn off the map-area filter to see them.' :
     limited && state.visible.length ? 'No businesses in this map area. Move the map, fit locations, or turn off the map-area filter.' :
     useSaved ? (shortlist.list().length ? 'No saved businesses match these filters.' : 'No saved businesses yet. Save a business to find it here.') :
+    review && reachView?.state ? 'No venues match these filters within this travel time. Try another stop or a longer time.' :
     review ? 'No venues match these filters.' : rows.length ? 'No launches match this date and these filters.' : 'The first approved launch will appear here.';
-  if (review) $('results-title').textContent = 'Venues · ' + shown.length + ' of ' + rows.length;
-  const key = JSON.stringify([state.mapMode, review?.stalls ? filters.query : '', shown.map(row => row.id), shown.length ? '' : empty]);
+  if (review) $('results-title').textContent = reachView?.state ? 'Reachable venues · ' + shown.length : 'Venues · ' + shown.length + ' of ' + rows.length;
+  const key = JSON.stringify([state.mapMode, reachView?.state, review?.stalls ? filters.query : '', shown.map(row => row.id), shown.length ? '' : empty]);
   if (key !== resultKey) {
     resultKey = key;
     mapSession.syncResultCards(shown);
@@ -259,6 +266,7 @@ function resultRow(row) {
   mark.setAttribute('aria-hidden', 'true');
   const info = el('div');
   info.append(metadata(row), profileLink(row, 'row-title'), el('p', row.summary));
+  if (reachView?.state) info.append(el('p', reachView.detail(row.id), 'reach-time'));
   if (review?.transit) info.append(stationLink(row));
   if (row.units) info.append(unitRoster(row, profileLink, {query:$('search').value}));
   info.append(saveButton(shortlist, row));
@@ -280,30 +288,6 @@ function areaIndex() {
   }
 }
 function render() {
-  const transit=review?.transit && /^#transit(?:\?|$)/.test(location.hash);
-  reachPanel.hidden=!transit;
-  if (review?.transit) (transit ? reachPanel : $('intro')).after(document.querySelector('.venue-credit'));
-  if (transit) {
-    state.mapMode = state.dirMode = false;
-    phoneSheet.setActive(false);
-    listingView.clear();
-    updateDashboard(null);
-    for (const id of ['workspace','listing','pack']) $(id).hidden=true;
-    skipList.hidden=true;
-    for (const node of document.querySelectorAll('nav [aria-current]')) node.removeAttribute('aria-current');
-    $('nav-transit').setAttribute('aria-current','page');
-    $('heading').textContent='Transit reach';
-    $('intro').textContent='Journeys start at the stop and include up to 1.5 km of direct walking.';
-    return import('transit-preview').then(({mountReach})=>{
-      if (reachPanel.hidden) return;
-      reachView ??= mountReach(reachPanel,rows,profileLink);
-      reachView.show(location.hash);
-    }).catch(error=>{
-      reachPanel.textContent='Transit unavailable. Return to the directory or reconnect to the local preview.';
-      console.error(error);
-    });
-  }
-  $('nav-transit').removeAttribute('aria-current');
   if (review && !/^#(?:(?:directory|map)(?:\?|$)|listing\/)/.test(location.hash))
     history.replaceState(null, '', location.hash ? '#directory' : '#map');
   const hash = location.hash.slice(1);
@@ -356,6 +340,11 @@ function render() {
   if (daily) filters.since = '';
   else if (state.savedOnly) filters.savedIds = new Set(shortlist.list());
   state.visible = filterListings(ordered, filters);
+  if (reachView?.result) {
+    const rank = new Map(reachView.result.results.map((item, index) => [item.id, index]));
+    state.visible = state.visible.filter(row => rank.has(row.id)).sort((a, b) => rank.get(a.id) - rank.get(b.id));
+  }
+  mapSession.setReach(reachView?.overlay ?? null);
   if (!state.visible.some(r => r.id === state.selected)) state.selected = null;
   for (const choice of $('overview').querySelectorAll('button')) {
     if (choice.dataset.area === $('area').value) choice.setAttribute('aria-current', 'true');
@@ -371,6 +360,10 @@ function applySelectionLink(oldHash = '') {
   const onMap = h === '#map' || h.startsWith('#map?'), onDir = h === '#directory' || h.startsWith('#directory?');
   if (!onMap && !onDir) return;
   const found = links.resolve(h, rows, snapshot.day);
+  if (reachView && !reachView.set(found.status === 'ok' ? found.reach : null)) {
+    reachView.set(null);
+    notice.textContent = 'Unknown travel-time link. Showing all venues.'; notice.hidden = false;
+  }
   if (found.status !== 'ok') {
     const bare = found.status === 'none';
     const defaultVenue = bare && !oldHash && h === '#map' ? landingVenue : null;
@@ -394,8 +387,14 @@ function applySelectionLink(oldHash = '') {
   mapSession.setPending(walkTo ? null : (found.row?.coords ? {center: found.row.coords, zoom: 14, bearing: 0, pitch: 0} : null), walkTo);
 }
 async function enterRoute(returning = false, browse = history.state?.browse, oldHash = '') {
+  await reachReady;
+  const migration = review?.transit && migrateTransitHash(location.hash, reachView, links);
+  if (migration) history.replaceState(history.state, '', migration.hash);
   const restore = browse && browse.hash === browseHash();
   if (restore) {
+    const found = links.resolve(browseHash(), rows, snapshot.day);
+    const reach = found.status === 'ok' ? found.reach : null;
+    if (reachView && !reachView.set(reach)) reachView.set(null);
     state.linkArea = false;
     setFilters(browse.filters); state.selected = browse.selected; state.followMap = browse.followMap === true;
     state.savedOnly = browse.savedOnly === true; state.fullMap = browse.fullMap === true; syncSavedToggle();
@@ -403,10 +402,10 @@ async function enterRoute(returning = false, browse = history.state?.browse, old
     const onMap = browse.hash.startsWith('#map');
     mapSession.setPending(onMap ? browse.camera : null, onMap ? browse.walkTo : null);
   } else applySelectionLink(oldHash);
+  if (migration?.invalid) { $('link-notice').textContent = 'Unknown transit link. Showing the default starting stop.'; $('link-notice').hidden = false; }
   await render();
   if (!restore) syncBrowseUrl();
   if (!returning || !restore || browse.hash !== browseHash()) return;
-  if (browse.hash.startsWith('#transit')) { reachView?.focus(browse.card); return; }
   const card = $('card-' + browse.card)?.querySelector('.row-title');
   const pinLink = browse.inPanel && mapSession.panelFocusLink();
   (pinLink || card || $('search')).focus();
@@ -417,6 +416,7 @@ $('map-area-filter').addEventListener('click', () => { state.followMap = !state.
 $('clear-filters').addEventListener('click', () => {
   if (state.mapMode) state.followMap = false;
   state.savedOnly = false; state.linkArea = false; syncSavedToggle();
+  reachView?.set(null);
   browseBrief?.reset(); mapSession.resetBadges();
   $('sort').value = 'launch';
   setFilters({since: state.route === 'board' ? sinceDay : ''});

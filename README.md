@@ -19,7 +19,7 @@ npm ci
 npm run dev
 ```
 
-Open the printed loopback URL. Dev prints the configured local transit review link on port 4179. Open the printed `/#transit` link to start in Transit. The configuration is shared by this checkout and its worktrees under the primary checkout’s ignored `.cache/msme-dev.json`. Each run builds the current checkout and prints its Git revision. Managed reviews reject a different checkout, revision or sample edition.
+Open the printed loopback URL. Dev prints the configured local venue review link on port 4179. Open the printed `/#map` link to use the directory and map. The configuration is shared by this checkout and its worktrees under the primary checkout’s ignored `.cache/msme-dev.json`. Each run builds the current checkout and prints its Git revision. Managed reviews reject a different checkout, revision or sample edition.
 
 Configure once with reviewed local inputs, then run `npm run dev` without arguments.
 
@@ -87,10 +87,8 @@ npm run dev -- --configure /private/venues.geojson /private/manifest.json --gtfs
 npm run check:transit
 ```
 
-In Transit, search by station name or code, select a stop or move the origin on the map.
-Change the time limit from 15 to 90 minutes. For example, open `#transit?minutes=30&from=EW1`.
-The search covers the resulting venues and linked registrations. A stall uses its venue’s position.
-Back restores the search. A link from a venue starts at its nearest stop and excludes the initial walk.
+In Directory or Map, open **Travel time**, select **Show only reachable venues**, then search by station name or code, select a stop or move the origin on the map. Change the time limit from 15 to 90 minutes. For example, open `#map?from=EW1&minutes=30`.
+The existing search and filters narrow the reachable venues and linked registrations. A stall uses its venue’s position. Back restores the filters. A link from a venue starts at its nearest stop and excludes the initial walk. Older `#transit` links open the same map.
 The map and list work offline once the local service worker finishes installing.
 
 - **Rail estimates.** Use the [LTA station exit file](https://data.gov.sg/datasets/d_b39d3a0871985372d7e1637193335da5/view)
