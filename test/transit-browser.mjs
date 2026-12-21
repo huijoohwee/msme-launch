@@ -6,6 +6,8 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {serve} from '../scripts/serve.mjs';
+import {serveDev} from '../scripts/dev.mjs';
+import {ownerFile} from '../scripts/owners.mjs';
 
 export function fixture() {
   const dir=mkdtempSync(join(tmpdir(),'feed-'));
@@ -31,6 +33,52 @@ export function fixture() {
   write('source.json',JSON.stringify({...credit,profile:'directory',inputSha256}));
   return {dir,venues:[join(dir,'places.geojson'),join(dir,'source.json'),'--gtfs='+join(dir,'feed.json')],
     dispose:()=>rmSync(dir,{recursive:true,force:true})};
+}
+
+export async function checkTransitDevAnnotations(browser) {
+  const sample = fixture();
+  const context = await browser.newContext({viewport:{width:1197,height:953}});
+  let host;
+  async function stop() {
+    if (!host) return;
+    const {server} = host;
+    host = null;
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  }
+  try {
+    host = await serve({venues:sample.venues,port:0});
+    const {assertAnnotationTargets} = await import(ownerFile('agentic-design-system','site/annotation-targets.js'));
+    const {port} = host.server.address();
+    const page = await context.newPage();
+    const pin = page.getByRole('button',{name:'Select Studio',exact:true});
+    const route = '/#map?area=Tanglin&listing=place-0';
+    const response = await page.goto(host.url+route);
+    assert.ok(response.headers()['content-security-policy']);
+    const target = await pin.getAttribute('data-selection-target');
+    assert.ok(target);
+    const options = {requiredTargets:[target],scrollIntoView:true,checkOverlayStylesheet:true};
+    await page.waitForFunction(() => navigator.serviceWorker.controller);
+    await assert.rejects(pin.evaluate(assertAnnotationTargets,options), /overlay-stylesheet-blocked/u);
+    const previousBuild = await (await fetch(host.url+'/health.json')).json();
+    await stop();
+
+    host = await serveDev({venues:sample.venues},port);
+    const headers = (await fetch(host.url)).headers;
+    assert.ok(headers.has('content-security-policy-report-only'));
+    assert.equal(headers.has('content-security-policy'),false);
+    const build = await (await fetch(host.url+'/health.json')).json();
+    assert.notEqual(build.id,previousBuild.id,'Dev HTML needs a fresh offline cache');
+    await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
+    await page.waitForFunction(id => document.querySelector('script[type="module"]')?.src.includes('/assets/'+id+'/'),build.id);
+    assert.equal((await pin.evaluate(assertAnnotationTargets,options)).ok,true);
+    assert.equal(page.url(),host.url+route);
+    console.log('Configured Transit Dev: cached map upgrades and accepts the shared annotation overlay');
+  } finally {
+    await context.close();
+    await stop();
+    sample.dispose();
+  }
 }
 
 async function check(browser,url,width,rail) {
