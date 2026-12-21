@@ -43,6 +43,11 @@ export function saveDevConfig(path, venues) {
   renameSync(temp, path);
 }
 
+export async function serveDev({sample = false, venues = null} = {}, port = 4179) {
+  const {serve} = await import('./serve.mjs');
+  return serve({sample, venues, port, dev: true});
+}
+
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const checkout = assertDevCheckout(root);
@@ -51,9 +56,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   if (process.env.AGENTIC_OS_DEV_ROOT && requested.sample) throw Error('Managed Dev requires the configured transit edition.');
   console.log('Dev checkout: ' + checkout.path + ' @ ' + checkout.revision + (checkout.dirty ? ' (modified)' : ''));
   const options = requested.sample || requested.venues ? requested : loadDevConfig(path);
-  const {serve} = await import('./serve.mjs');
-  const {url} = await serve({sample: Boolean(options.sample), dev: Boolean(options.sample),
-    venues: options.venues ?? null, port: Number(process.env.PORT ?? 4179)});
+  const {url} = await serveDev(options, Number(process.env.PORT ?? 4179));
   if (options.configure) saveDevConfig(path, options.venues);
   if (options.venues) console.log('Open transit preview: ' + url + '/#transit');
 }

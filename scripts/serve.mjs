@@ -9,7 +9,7 @@ import {buildEdition,editionPolicy} from './build.mjs';
 
 export async function serve({sample=false,port=4179,dev=false,venues=null}={}) {
   const revisionHeaders=previewRevisionHeaders(root);
-  const directory=await buildEdition(sample,venues);
+  const directory=await buildEdition(sample,venues,{dev});
   if (JSON.stringify(revisionHeaders)!==JSON.stringify(previewRevisionHeaders(root))) throw Error('Dev source changed during build');
   const reviewInstance=process.env.AGENTIC_OS_REVIEW_INSTANCE;
   const policy=editionPolicy(venues);

@@ -21,7 +21,7 @@ export function editionPolicy(venues) {
   return `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'${tiles}; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`;
 }
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-export async function buildEdition(sample=false, venues=null) {
+export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
   if (sample && venues) throw Error('conflicting-editions');
   prepareOwners();
   const areas=planningPack();
@@ -53,7 +53,8 @@ export async function buildEdition(sample=false, venues=null) {
      graph.dependencies?.['maplibre-gl']!==require('maplibre-gl/package.json').version) throw Error('graph-map-engine-pin-mismatch');
   const directory = {...JSON.parse(await readFile(ownerFile('agentic-geo','data/land/singapore.json'))),
     areas};
-  const dist=join(root,venues?'.cache/venue-review/'+staged.provenance.outputSha256:sample?'dist/sample':'dist/live');
+  const editionPath=venues ? ['venue-review',staged.provenance.outputSha256] : [sample?'sample':'live'];
+  const dist=join(root,dev?'.cache/dev':venues?'.cache':'dist',...editionPath);
   await mkdir(join(dist,'assets'),{recursive:true});
   const tmp=await mkdtemp(join(dist,'assets','.building-'));
   try {
@@ -113,7 +114,9 @@ export async function buildEdition(sample=false, venues=null) {
     if(oversize.length) throw Error('chunk-budget: '+oversize.map(([n,b])=>n+' '+b.length));
     const template=await readFile(join(root,'web/index.html'),'utf8');
     const swSource=await readFile(join(root,'web/sw.js'),'utf8');
-    const id=hash([template,swSource,...(venues?[editionPolicy(venues)]:[]),...chunks.map(([n,b])=>n+':'+hash(b))].join('\n')).slice(0,20);
+    // The offline cache stores HTML response headers along with the page.
+    const id=hash([template,swSource,...(dev?['local-dev']:[]),...(venues?[editionPolicy(venues)]:[]),
+      ...chunks.map(([n,b])=>n+':'+hash(b))].join('\n')).slice(0,20);
     const base='assets/'+id+'/';
     const html=template.replace('./app.js','./'+base+'app.js').replace('./style.css','./'+base+'style.css');
     const outputs=result.metafile.outputs;
