@@ -15,6 +15,7 @@ import {checkPhoneBar} from './phone-bar.mjs';
 import {checkVenueReview, checkUnitReview} from './venue-browser.mjs';
 import {checkCategoryChips} from './category-chips.mjs';
 import {checkCameraRegression,checkDevAnnotations} from './transit-browser.mjs';
+import {checkReachInteraction} from './reach-interaction.mjs';
 const executable=process.env.CHROME_PATH;
 // ML-V14 phrase filters, ML-V11 pin groups and ML-V12 phone sheet, on the sample edition.
 async function checkWiring(browser,url,width) {
@@ -66,17 +67,23 @@ async function checkWiring(browser,url,width) {
     assert.equal(await handle.isVisible(),false);
     assert.equal(await listToggle.isVisible(),false);
   }
-  // ML-V11: overlapping pins form one group; distinct coordinates zoom to separate and keep members reachable.
+  // ML-V11: overlapping pins open a member list without changing the map camera.
   const group=page.locator('.agentic-map-group').first();
   await group.waitFor({timeout:20000});
   const memberIds=(await group.getAttribute('data-member-ids')).split(' ');
   const toggle=group.locator('.agentic-map-marker--group');
   assert.match(await toggle.getAttribute('aria-label'),/^\d+ businesses here$/);
+  const pin=page.locator('.agentic-map-marker[data-id="'+memberIds[0]+'"]');
+  const position=()=>pin.evaluate(node=>node.style.transform.match(/translate\(([-.\d]+)px,\s*([-.\d]+)px\)/).slice(1).map(Number));
+  const before=await position();
   await toggle.click();
-  const separated=page.locator('.agentic-map-marker[data-id="'+memberIds[0]+'"]:not([hidden])');
-  await separated.waitFor();
-  const memberName=(await separated.getAttribute('aria-label')).replace(/^Select /,'');
-  await separated.click();
+  const choice=group.locator('.agentic-map-group-list button').first();
+  await choice.waitFor();
+  const memberName=await choice.innerText();
+  await choice.click();
+  await pin.waitFor({state:'visible'});
+  const after=await position();
+  assert.ok(Math.hypot(after[0]-before[0],after[1]-before[1])<1,JSON.stringify({before,after}));
   assert.ok((await page.getByRole('region',{name:'Selected business'}).textContent()).includes(memberName));
   await page.getByRole('link',{name:'Board',exact:true}).click();
   await page.waitForFunction(()=>!document.querySelector('.feed').dataset.agenticSheetPosition);
@@ -162,6 +169,7 @@ try {
   await checkVenueReview(browser);
   await checkDevAnnotations(browser);
   await checkCameraRegression(browser);
+  await checkReachInteraction();
   if (process.argv.length > 2) await checkUnitReview(browser, process.argv.slice(2));
   await checkEditionUpdate(browser);
   if (process.env.MSME_LEGACY_EDITION) await checkLegacyMigration(browser,process.env.MSME_LEGACY_EDITION);
