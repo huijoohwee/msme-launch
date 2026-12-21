@@ -335,7 +335,6 @@ export function createMapSession({
       mapPanel.viewport.id = 'map';
       mapPanel.selection.id = 'selection';
       mapPanel.selection.setAttribute('aria-label', 'Selected business');
-      mapPanel.selection.setAttribute('data-selection-target', 'directory.selection');
       mountSelectionOverlay();
       mapPanel.status.id = 'map-state';
       mapPanel.status.textContent = 'Loading the neighbourhood map…';
