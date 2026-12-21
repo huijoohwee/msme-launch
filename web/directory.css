@@ -65,6 +65,7 @@
 .unit-number { flex:none; color:var(--agentic-control-selected-foreground); font-variant-numeric:tabular-nums; font-weight:600 }
 #selection[data-agentic-map-selection-overlay="true"]:has(.unit-roster) { inline-size:min(21rem, calc(100% - 1rem)) }
 #selection .unit-roster ul { max-block-size:9rem; overflow:auto }
+#selection[data-selection-layout="docked"] { position:static; max-block-size:22rem; margin:0; }
 #listing .unit-parent h2 { margin:0; color:var(--kg-text-secondary); font-size:var(--kg-text-sm); font-weight:500 }
 .unit-parent .row-title { color:var(--agentic-control-selected-foreground); font-size:var(--kg-text-lg); text-decoration:underline; text-underline-offset:.18em }
 .unit-parent button { background:var(--kg-accent-soft-bg); color:var(--agentic-control-selected-foreground); border:var(--agentic-control-border); border-radius:var(--agentic-control-radius); padding:.5rem .8rem }

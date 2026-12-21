@@ -130,6 +130,24 @@ try {
   browser=await chromium.launch({...executable?{executablePath:executable}:{channel:'chrome'},headless:true,
     args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
   const snapshot=await snapshotFor(true);
+  // A selected pin must remain a real hit target when its detail panel is open.
+  const selectionContext=await browser.newContext({viewport:{width:1104,height:900}});
+  try {
+    const selectionPage=await selectionContext.newPage();
+    await selectionPage.goto(url+'/#map?listing=second-stitch');
+    await selectionPage.locator('#selection').waitFor();
+    // Match the larger panel produced by a centre with a stall roster.
+    await selectionPage.locator('#selection').evaluate(panel=>{
+      panel.style.width='336px'; panel.style.minHeight='276px';
+    });
+    const selectedPin=selectionPage.locator('.agentic-map-marker[data-id="second-stitch"]');
+    await selectionPage.locator('.maplibregl-canvas').scrollIntoViewIfNeeded();
+    const audit=await import(ownerFile('agentic-design-system','site/annotation-targets.js'));
+    const target=await selectedPin.getAttribute('data-selection-target');
+    assert.ok(target);
+    await selectionPage.waitForFunction(()=>document.querySelector('#selection')?.dataset.selectionLayout==='docked');
+    assert.equal((await selectedPin.evaluate(audit.assertAnnotationTargets,{requiredTargets:[target]})).ok,true);
+  } finally { await selectionContext.close(); }
   await checkSavedWalks(snapshot.listings);
   await checkVenueReview(browser);
   if (process.argv.length > 2) await checkUnitReview(browser, process.argv.slice(2));
