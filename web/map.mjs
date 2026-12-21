@@ -153,7 +153,6 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
         map.fitBounds(geographicBounds(activeWalk.coordinates), {padding: pad, maxZoom: 16, duration: 0});
       },
     });
-    target.setAttribute('data-selection-target', selectionTarget);
     edgeMarker = new Marker({element: target}).setLngLat(polylineMidpoint(activeWalk.coordinates)).addTo(map);
   }
   // Same markers, groups, selection and camera on the other map. Nothing is kept for the next visit.
@@ -255,7 +254,6 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
           selectionTarget,
           onSelect: () => onPick(row.id, true),
         });
-        pin.setAttribute('data-selection-target', selectionTarget);
         pin.dataset.id = row.id;
         pin.addEventListener('pointerenter', () => previewTarget(row.id));
         pin.addEventListener('pointerleave', () => previewTarget(null));
@@ -311,7 +309,6 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
           return true;
         },
       });
-      wrap.querySelector('button')?.setAttribute('data-selection-target', selectionTarget);
       wrap.dataset.memberIds = group.ids.join(' ');
       const focusedChoice = openGroups.get(wrap.dataset.memberIds);
       if (focusedChoice !== undefined) {
