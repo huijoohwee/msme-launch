@@ -11,7 +11,7 @@ export function createMapSession({
   let hoveredCardId = null, focusedCardId = null, pinPreviewId = null, wasOffline = false;
   let phoneFitTimer = 0, phoneSelectionRoomTimer = 0, phoneFitDone = false, autoFit = false, mapInitialized = false;
   let selectionEdge = null, selectionFrame = 0, selectionPlacement = null, compactSelection = null;
-  let viewChoices = null, viewNotice = '', malaysiaExplorer = null;
+  let viewChoices = null, viewNotice = '', malaysiaRequest = 0, malaysiaExplorer = null;
   let needsPhoneSelectionRoom = false;
   document.querySelector('.feed').addEventListener('click', event => {
     if (!event.isTrusted || !event.target.closest('.phone-bar, .transit-filter')) return;
@@ -22,11 +22,9 @@ export function createMapSession({
   function cancelPhoneFit() {
     if (!autoFit && phoneFitTimer) { clearTimeout(phoneFitTimer); phoneFitTimer = 0; phoneFitDone = true; }
   }
-
   function setSelectionEdgeVisible(visible) {
     selectionEdge?.svg.setAttribute('visibility', visible ? 'visible' : 'hidden');
   }
-
   function syncSelectionEdge() {
     selectionFrame = 0;
     setSelectionEdgeVisible(false);
@@ -173,11 +171,9 @@ export function createMapSession({
     for (const marker of viewport.querySelectorAll('.maplibregl-marker')) marker.style.zIndex = '';
     if (selectedMarker) selectedMarker.style.zIndex = '4';
   }
-
   function queueSelectionEdge() {
     if (!selectionFrame) selectionFrame = window.requestAnimationFrame(syncSelectionEdge);
   }
-
   function makeSelectionRoom() {
     if (!needsPhoneSelectionRoom) return;
     if (!phone.matches || !mapPanel || mapPanel.selection.hidden) { needsPhoneSelectionRoom = false; return; }
@@ -193,7 +189,6 @@ export function createMapSession({
     const listToggle = document.querySelector('.phone-bar > button[aria-expanded="true"]');
     if (listToggle) { listToggle.click(); needsPhoneSelectionRoom = false; }
   }
-
   function queuePhoneSelectionRoom() {
     if (!needsPhoneSelectionRoom || phoneSelectionRoomTimer) return;
     phoneSelectionRoomTimer = window.setTimeout(() => {
@@ -202,7 +197,6 @@ export function createMapSession({
       queueSelectionEdge();
     }, 0);
   }
-
   function mountSelectionOverlay() {
     if (!mapPanel || selectionEdge) return;
     const doc = mapPanel.viewport.ownerDocument;
@@ -225,7 +219,6 @@ export function createMapSession({
       if (sheet) observer.observe(sheet);
     }
   }
-
   function fitPhoneMap() {
     if (!phone.matches || !state.mapMode || !mapView || phoneFitDone) return;
     clearTimeout(phoneFitTimer);
@@ -236,15 +229,12 @@ export function createMapSession({
       phoneFitDone = true;
     }, 250);
   }
-
   badgesToggle?.addEventListener('click', () => {
     showBadges = !showBadges;
     badgesToggle.setAttribute('aria-pressed', String(showBadges));
     mapView?.setBadges?.(showBadges);
   });
-
   const syncCardPreview = () => mapView?.preview?.(state.mapMode ? (hoveredCardId ?? focusedCardId) : null);
-
   function setPinPreview(id) {
     pinPreviewId = id || null;
     for (const card of $('results').children) {
@@ -532,7 +522,25 @@ export function createMapSession({
     }
   }
 
+  async function focusMalaysia(stateName, districtName) {
+    const token = ++malaysiaRequest;
+    try {
+      const [{loadMalaysiaRegion}, view] = await Promise.all([
+        import('./malaysia-explorer.mjs'), loading ??= loadMap().catch(error => { loading = null; throw error; }),
+      ]);
+      const region = await loadMalaysiaRegion(stateName, districtName);
+      if (token !== malaysiaRequest || !state.mapMode) return;
+      if (view.online) selectView('offline-directory');
+      malaysiaExplorer?.setSelection(stateName, districtName);
+      cancelPhoneFit(); phoneFitDone = true; view.focusRegion(region);
+    } catch (error) {
+      console.error('Malaysia boundaries unavailable', error);
+      if (token === malaysiaRequest) (mapPanel?.status ?? $('map-loading')).textContent = 'Malaysia boundaries unavailable. Try again.';
+    }
+  }
+
   return {
+    focusMalaysia,
     pick, choose, refreshMap, syncFullMap, setFullMap, syncOnline, positionMap,
     notePanelVisible(open) { state.fullMap = !open; syncFullMap(); },
     setReach(value) {

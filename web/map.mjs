@@ -11,7 +11,8 @@ import {
 import directory from 'singapore-directory';
 import walks from 'edition-walks';
 import {formatWalkSummary} from './compare.mjs';
-import {mountMapAreas} from './map-areas.mjs';
+import {mountMapAreas, labelSvgAreas} from './map-areas.mjs';
+import {mountMalaysiaLayers} from './malaysia-layers.mjs';
 import {createReachLayer} from './transit-map.mjs';
 import 'map-panel-style';
 import 'map-style';
@@ -110,8 +111,8 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
   container.dataset.view = 'offline-directory';
   const markers = new Map(), rowsById = new Map();
   const callout = createMapRouteCallout(container.ownerDocument, {label: 'Active walking route'});
-  let edgeMarker = null, regionMarker = null, regionAreas = null;
-  let unmountAreas = null;
+  let edgeMarker = null, regionMarker = null, regionState = null;
+  let unmountAreas = null, malaysiaLayers = null;
   let located = [], selectedId = null, previewId = null, groups = [], groupOf = new Map(), loaded = false;
   let activeWalk = null, showBadges = false, onFail, reachOverlay = null, reachLayer;
   let viewportWidth = container.clientWidth, viewportHeight = container.clientHeight;
@@ -172,8 +173,9 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     if (!online) map.once('style.load', () => {
       loaded = true; updateTheme(); drawWalk();
       map.setLayoutProperty('district-label', 'visibility', 'none');
-      if (regionAreas) map.getSource('areas').setData(regionAreas).catch(onError);
       unmountAreas = mountMapAreas(map, directory.areas.features);
+      malaysiaLayers = mountMalaysiaLayers(map, palette, onError);
+      malaysiaLayers.focus(regionState);
       reachLayer.set(reachOverlay);
     });
     for (const marker of markers.values()) marker.addTo(map);
@@ -181,7 +183,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     syncCallout();
   }
   function updateTheme() {
-    if (loaded) applyDirectoryPalette(map, pack, palette());
+    if (loaded) { applyDirectoryPalette(map, pack, palette()); malaysiaLayers?.updateTheme(); }
   }
   function drawWalk() {
     if (!loaded) return;
@@ -214,11 +216,12 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     if (id === viewId) return;
     let camera = {center: map.getCenter().toArray(), zoom: map.getZoom()};
     if (viewId === 'offline-directory') offlineCamera = regionMarker ? home : camera;
-    regionMarker?.remove(); regionMarker = null; regionAreas = null;
+    regionMarker?.remove(); regionMarker = null; regionState = null;
     if (id === 'offline-directory' && offlineCamera) { camera = offlineCamera; offlineCamera = null; flatCamera = null; }
     else if (id === '3d-modern') { flatCamera = camera; camera = {...camera, zoom: 6}; }
     else if (viewId === '3d-modern' && flatCamera) { camera = flatCamera; flatCamera = null; }
     unmountAreas?.(); unmountAreas = null;
+    malaysiaLayers?.remove(); malaysiaLayers = null;
     map.remove();
     edgeMarker = null;
     viewId = id; online = id !== 'offline-directory'; if (online) onFail = fail; activeWalk = null;
@@ -377,8 +380,8 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
   }
   function focusRegion(region) {
     regionMarker?.remove(); regionMarker = null;
-    regionAreas = region?.areas ?? null;
-    if (loaded && !online) map.getSource('areas').setData(regionAreas ?? directory.areas).catch(onError);
+    regionState = region?.state ?? null;
+    malaysiaLayers?.focus(regionState);
     if (!region) {
       map.setMinZoom(common.minZoom); map.setMaxBounds(directory.bounds); map.jumpTo(home); return;
     }
@@ -456,7 +459,9 @@ function svgDirectory(container, onPick, palette, onPreview) {
     const previous = preserve && !regionFocus ? frame(renderedSvg) : null;
     const anchor = preserve && lastAnchor?.id === selectedId ? lastAnchor : null;
     const places = regionFocus
-      ? [{id:'malaysia-focus', label:regionFocus.label, point:regionFocus.point, selectable:false}]
+      ? [{id:'malaysia-focus', label:regionFocus.label, point:regionFocus.point, selectable:false},
+        ...regionFocus.labels.filter(item => item.name !== regionFocus.label).map(item => ({
+          id:'malaysia-area:'+item.name, label:item.name, point:item.point, selectable:false}))]
       : currentRows.map(row => ({id: row.id, label: 'Select ' + row.name, point: row.coords}));
     if (reachOverlay && !regionFocus) places.push(...reachOverlay.stops.map(stop => ({id:'reach-stop:'+stop.id, label:'Start at '+stop.name, point:stop.coords})));
     const colors = palette();
@@ -526,6 +531,7 @@ function svgDirectory(container, onPick, palette, onPreview) {
     if (renderedSvg?.parentElement === container) renderedSvg.replaceWith(svg);
     else container.prepend(svg);
     renderedSvg = svg;
+    if (regionFocus) labelSvgAreas(svg, colors);
     restoreFrame(svg, previous);
     if (regionFocus && container.clientWidth && container.clientHeight) {
       const {padding, occluded} = regionPadding(container);

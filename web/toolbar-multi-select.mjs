@@ -4,7 +4,7 @@ import {readFilter, setFilter} from './filter-values.mjs';
 import {bindToolbarPopover} from './toolbar-popover.mjs';
 
 // Shared menu behavior with the native multiple select as the only filter state.
-export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, planning}) {
+export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, planning, onMalaysia}) {
   const field = select.closest('label');
   for (const node of [...field.childNodes]) if (node.nodeType === Node.TEXT_NODE) node.remove();
   field.classList.add('toolbar-filter-field'); searchTrigger.before(field);
@@ -31,7 +31,8 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
   compact.addEventListener('change', syncChevron); syncChevron();
   trigger.append(createDesignIcon(icon), text, chevron);
   select.after(trigger);
-  let menu = null, release, showAllPlanning = false;
+  let menu = null, release, showAllPlanning = false, showMalaysia = false;
+  let malaysiaStates, malaysiaState = null, malaysiaError = false;
   function close(focus = false) {
     release?.(); release = undefined; menu?.remove(); menu = null;
     trigger.setAttribute('aria-expanded', 'false'); trigger.removeAttribute('aria-controls');
@@ -59,6 +60,56 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
     container.setAttribute('role', 'none'); options.className = 'toolbar-multi-options'; options.setAttribute('role', 'none');
     function populate() {
       options.replaceChildren();
+      function action(name, tag, activate, attributes = {}) {
+        const item = document.createElement('li'), choice = document.createElement('button');
+        const title = document.createElement('span');
+        item.setAttribute('role', 'none'); choice.type = 'button'; choice.tabIndex = -1;
+        choice.setAttribute('role', 'menuitem'); choice.setAttribute('aria-label', name);
+        choice.className = menuOptionClassName(false) + ' touch-action';
+        title.className = 'agentic-menu-label'; title.textContent = name; choice.append(title);
+        for (const [key, value] of Object.entries(attributes)) choice.setAttribute(key, value);
+        if (tag) {
+          const badge = document.createElement('span'); badge.className = 'planning-area-tag';
+          badge.textContent = tag; choice.append(badge);
+        }
+        choice.addEventListener('click', activate); item.append(choice); options.append(item);
+        return choice;
+      }
+      if (onMalaysia) {
+        action('Malaysia', 'States and districts', async () => {
+          showMalaysia = !showMalaysia; malaysiaState = null;
+          if (showMalaysia && !malaysiaStates) {
+            const opened = menu;
+            try { malaysiaStates = (await import('./malaysia-explorer.mjs')).malaysiaStates; }
+            catch (error) { console.error('Malaysia areas unavailable', error); malaysiaError = true; }
+            if (menu !== opened) return;
+          }
+          populate(); refresh(); options.querySelector('[data-malaysia-toggle]')?.focus({preventScroll:true});
+        }, {'data-malaysia-toggle':'', 'aria-expanded':String(showMalaysia)});
+        if (showMalaysia && malaysiaError) action('Retry Malaysia areas', '', () => {
+          malaysiaError = false; showMalaysia = false; options.querySelector('[data-malaysia-toggle]')?.click();
+        });
+        if (showMalaysia && malaysiaStates) {
+          action('All Malaysia', '', () => { malaysiaState = null; onMalaysia(); close(true); });
+          const selected = malaysiaStates.find(item => item.name === malaysiaState);
+          if (selected) {
+            action('Back to Malaysia states', '', () => {
+              malaysiaState = null; populate(); refresh();
+              options.querySelector('[data-malaysia-toggle]')?.focus({preventScroll:true});
+            });
+            for (const district of selected.districts) action(district.name, selected.name, () => {
+              onMalaysia(selected.name, district.name); close(true);
+            });
+          } else {
+            for (const state of [...malaysiaStates].sort((a,b) => a.name.localeCompare(b.name))) {
+              action(state.name, 'State or territory', () => {
+                malaysiaState = state.name; onMalaysia(state.name); populate(); refresh();
+                options.querySelector('[data-malaysia-toggle]')?.focus({preventScroll:true});
+              });
+            }
+          }
+        }
+      }
       if (planning?.length) {
         const row = document.createElement('li'), toggle = document.createElement('button'), title = document.createElement('span');
         row.setAttribute('role', 'none'); toggle.type = 'button'; toggle.tabIndex = -1;
