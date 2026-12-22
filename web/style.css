@@ -144,6 +144,7 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
 .phone-bar > button[data-active]::after { content:"\2022"; margin-inline-start:4px }
 /* ML-F26: the online map control sits above the panel. Its notes are small print. */
 #online-map { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; padding:4px 8px; border-bottom:var(--kg-surface-border); background:var(--kg-surface-bg) }
+#map-view-choices select { inline-size:auto; max-inline-size:100% }
 #online-map > p { flex:1 1 12rem; margin:0; font-size:var(--kg-text-xs); color:var(--kg-text-secondary) }
 #online-map > p:empty, #online-map > [hidden] { display:none }
 #map { position:relative }
@@ -189,7 +190,7 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
   #nav-board, #nav-directory, #browse-map, .row-title, .comparison-link, .text-button, #shortlist li a, .pack-link a, footer a, .profile-links a, #brief-form button { display:inline-flex; align-items:center; min-block-size:var(--agentic-control-height-touch); min-inline-size:var(--agentic-control-height-touch) }
   #board-brief-input, #browse-brief-input, .search-field input, .radius-field button, .touch-action, .comparison-pill,
   .save-button:not(.agentic-toolbar-item), .compare-button:not(.agentic-toolbar-item), .preview-button:not(.agentic-toolbar-item),
-  .filters button, #theme, #clear-filters, #online-map-toggle, .filter-chip { min-block-size:var(--agentic-control-height-touch); min-inline-size:var(--agentic-control-height-touch) }
+  .filters button, #theme, #clear-filters, #map-view-choices button, .filter-chip { min-block-size:var(--agentic-control-height-touch); min-inline-size:var(--agentic-control-height-touch) }
   #selection.agentic-map-selection[data-agentic-map-selection-overlay="true"] .agentic-map-selection-actions > .agentic-toolbar-item { min-block-size:var(--agentic-control-height-touch); min-inline-size:var(--agentic-control-height-touch) }
   summary { padding-block:12px }
 }

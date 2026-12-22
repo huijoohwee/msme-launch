@@ -17,7 +17,6 @@ import {createListingView, metadata, mountBriefForm, mountTheme, walkingActions}
 import {mountBrowseBrief} from './browse-brief.mjs';
 import {createMapSession} from './map-session.mjs';
 import {mountTravel} from './travel.mjs';
-
 const $ = id => document.getElementById(id);
 const el = (tag, text, cls) => {
   const node = document.createElement(tag);
@@ -34,7 +33,7 @@ const review = snapshot.review;
 const units = review?.attribution.units;
 const landingVenue = review && !location.hash ? rows.find(row => row.coords && row.name.startsWith('Maxwell Food Centre')) : null;
 const reachPanel = Object.assign(el('div', 'Loading travel-time controls…', 'transit-filter'), {hidden: true});
-let reachView;
+let reachView, routeRevision = 0;
 $('filters').after(reachPanel);
 const reachReady = (review?.transit ? import('transit-preview') : Promise.resolve(null)).then(module => {
   const rail = module?.createRailReach(rows, next => reachView?.set(next, true));
@@ -89,7 +88,8 @@ if (review) {
     content.append(note);
   }
   const mapCredit = el('div', undefined, 'source-map-credit agentic-panel-section-description'); mapCredit.id = 'info-map-credit';
-  const mapRendererInfo = el('div', 'Both choices use bundled data. Offline Map uses MapLibre GL when available, with an SVG fallback.', 'agentic-panel-section-description');
+  const mapRendererInfo = el('div', $('online-map-note').textContent, 'agentic-panel-section-description');
+  mapRendererInfo.append(' ', ...[...$('online-credit').childNodes].map(node => node.cloneNode(true)));
   content.append(mapRendererInfo);
   mapCredit.append($('map-credit').content.cloneNode(true)); const credits = document.querySelector('footer a'); credits.classList.add('agentic-panel-section-description'); content.append(mapCredit, credits); document.querySelector('footer').remove(); $('heading').closest('.agentic-dashboard-header').remove(); $('main').setAttribute('aria-label', 'Singapore venue directory'); $('detail-drawer').append(notice);
 }
@@ -393,11 +393,12 @@ function applySelectionLink(oldHash = '') {
   mapSession.setPending(walkTo ? null : (found.row?.coords ? {center: found.row.coords, zoom: 14, bearing: 0, pitch: 0} : null), walkTo);
 }
 async function enterRoute(returning = false, browse = history.state?.browse, oldHash = '') {
-  await reachReady;
+  const revision = ++routeRevision, requestedHash = location.hash; await reachReady;
+  if (revision !== routeRevision || location.hash !== requestedHash) return;
   if (review && /^#directory(?:\?|$)/.test(location.hash)) history.replaceState(history.state, '', location.hash.replace(/^#directory(?=\?|$)/, '#map'));
   const migration = review?.transit && migrateTransitHash(location.hash, reachView, links);
   if (migration) history.replaceState(history.state, '', migration.hash);
-  const restore = browse && browse.hash === browseHash();
+  const routeHash = location.hash, restore = browse && browse.hash === browseHash();
   if (restore) {
     const found = links.resolve(browseHash(), rows, snapshot.day, review?.planningAreas);
     const reach = found.status === 'ok' ? found.reach : null;
@@ -411,6 +412,7 @@ async function enterRoute(returning = false, browse = history.state?.browse, old
   } else applySelectionLink(oldHash);
   if (migration?.invalid) { $('link-notice').textContent = 'Unknown transit link. Showing the default starting stop.'; $('link-notice').hidden = false; }
   await render();
+  if (revision !== routeRevision || location.hash !== routeHash) return;
   if (!restore) syncBrowseUrl();
   if (!returning || !restore || browse.hash !== browseHash()) return;
   const card = $('card-' + browse.card)?.querySelector('.row-title');
@@ -493,6 +495,5 @@ async function connection() {
   mapSession.syncOnline();
 }
 window.addEventListener('online', connection); window.addEventListener('offline', connection); void connection();
-
 const toolHost = document.modelContext ?? navigator.modelContext;
 if (!review && toolHost?.registerTool) import('./tools.mjs').then(m => m.register(toolHost, snapshot)).catch(error => console.error('WebMCP registration unavailable', error));
