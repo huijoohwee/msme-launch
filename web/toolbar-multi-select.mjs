@@ -133,7 +133,7 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
         }
         choice.append(createMenuIndicator('check', 'Selected'));
         choice.addEventListener('click', () => {
-          onSingapore?.();
+          onSingapore?.(option.value, option.dataset.region);
           if (single) {
             setFilter(select, option.value);
             select.dispatchEvent(new Event('input', {bubbles:true}));

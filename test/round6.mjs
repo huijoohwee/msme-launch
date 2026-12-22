@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {checkBoundaryHighlights} from './boundary-highlights.mjs';
 // Browse round 6 consumer checks: ML-V24 (a) the offline default, (b) the opt-in online map, with the tile host routed here.
 // The real tile host is never contacted: every request to it is answered by this file.
 const HOST='https://tiles.openfreemap.org';
@@ -326,6 +327,11 @@ export async function checkRound6(browser,url,width) {
   if (width === 360) await checkMalaysiaOffline(browser,url);
   await checkMalaysiaExplorer(browser,url,width,false);
   await checkMalaysiaExplorer(browser,url,width,true);
+  if (width === 1280) for (const noWebgl of [false,true]) {
+    const {ctx,page,errors}=await open(browser,url,width,{noWebgl});
+    try { await checkBoundaryHighlights(page,url,noWebgl); assert.deepEqual(errors,[]); }
+    finally { await ctx.close(); }
+  }
   await checkDefault(browser,url,width,false);
   await checkDefault(browser,url,width,true);
   await checkDefaultOffline(browser,url,width);

@@ -104,7 +104,7 @@ export function mountBrowseFilters({review, state, mapSession, render, reachPane
     if (!state.mapMode) { location.hash = 'map'; render(); }
     void mapSession().focusMalaysia(area, district);
   };
-  const onSingapore = () => mapSession().focusSingapore();
+  const onSingapore = (name, region) => mapSession().focusSingapore(name, region);
   if (!review) controls.push(mountToolbarMultiSelect($('travel-toggle'), {
     label:'Area', icon:'Pin', select:$('area'), onMalaysia, onSingapore, single:true,
   }));
