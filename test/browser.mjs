@@ -556,7 +556,7 @@ try {
   const edge=svg.getByRole('button',{name:'Select Walking route to Paper Harbour',exact:true});
   await edge.click();
   assert.equal(await svg.getByRole('button',{name:'Select Walking route to Paper Harbour',exact:true}).getAttribute('aria-pressed'),'true');
-  const street=svg.locator('polyline.agentic-geo-line');
+  const street=svg.locator('polyline.agentic-geo-line[aria-pressed]');
   await plain.evaluate(()=>navigator.serviceWorker.ready);
   assert.ok((await street.getAttribute('points')).split(' ').length>30);
   await fallback.setOffline(true);

@@ -12,7 +12,8 @@ import directory from 'singapore-directory';
 import walks from 'edition-walks';
 import {formatWalkSummary} from './compare.mjs';
 import {mountMapAreas, labelSvgAreas} from './map-areas.mjs';
-import {mountMalaysiaLayers} from './malaysia-layers.mjs';
+import {mountMalaysiaLayers, svgMalaysiaBoundary} from './malaysia-layers.mjs';
+import {loadMalaysiaStateBoundary} from 'malaysia-admin-owner';
 import {createReachLayer} from './transit-map.mjs';
 import 'map-panel-style';
 import 'map-style';
@@ -418,7 +419,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
 }
 
 function svgDirectory(container, onPick, palette, onPreview) {
-  let regionFocus = null;
+  let regionFocus = null, stateBoundary = null;
   let currentRows = [], ids = null, activeWalk = null, previewId = null, selectedEdgeId = null, reachOverlay = null, selectedId, lastAnchor = null;
   const targets = new Map(), callout = createMapRouteCallout(container.ownerDocument, {label: 'Active walking route'});
   let renderedSvg = null;
@@ -466,7 +467,9 @@ function svgDirectory(container, onPick, palette, onPreview) {
       : currentRows.map(row => ({id: row.id, label: 'Select ' + row.name, point: row.coords}));
     if (reachOverlay && !regionFocus) places.push(...reachOverlay.stops.map(stop => ({id:'reach-stop:'+stop.id, label:'Start at '+stop.name, point:stop.coords})));
     const colors = palette();
-    const layers = directorySvgLayers({...pack, areas:regionFocus?.areas ?? pack.areas}, colors);
+    const layers = directorySvgLayers(pack, colors);
+    if (stateBoundary) layers.push(svgMalaysiaBoundary(stateBoundary, colors));
+    if (regionFocus?.boundary) layers.push(svgMalaysiaBoundary(regionFocus.boundary, colors));
     if (regionFocus) {
       // A non-painted extent gives the SVG renderer the same regional zoom scale.
       const [lng, lat] = regionFocus.point, world = 512 * 2 ** regionFocus.zoom;
@@ -578,6 +581,8 @@ function svgDirectory(container, onPick, palette, onPreview) {
     previewId = id || null;
     syncSelection();
   }
+  loadMalaysiaStateBoundary().then(boundary => { stateBoundary = boundary; fit(true); syncSelection(); })
+    .catch(error => console.error('Malaysia boundaries could not be loaded', error));
   return {
     renderer: 'svg', update, focusRegion(region) { regionFocus = region; fit(); syncSelection(); }, fit() { regionFocus = null; fit(); syncSelection(); }, updateTheme() { fit(true); syncSelection(); },
     focusPin: id => targets.get(id)?.focus(), preview, walks,
