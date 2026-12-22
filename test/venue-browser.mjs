@@ -221,8 +221,20 @@ export async function checkVenueReview(browser) {
         assert.equal(await page.locator('#map-panel [data-agentic-map-toggle], #map-panel .agentic-map-actions button').count(),0);
         assert.equal(await page.locator('#map-panel .agentic-map-attribution').count(),0);
         if (!await page.locator('#map-options-popup').isVisible()) await page.locator('#browse-map').click();
-        assert.equal(await page.getByRole('menu',{name:'Map options'}).locator('button').count(),2);
-        assert.equal(await page.getByRole('menu',{name:'Map options'}).locator('button svg').count(),2);
+        assert.equal(await page.getByRole('menu',{name:'Map options'}).locator('button').count(),4);
+        assert.equal(await page.getByRole('menu',{name:'Map options'}).locator('button svg:not(.agentic-menu-mark)').count(),4);
+        const offlineMap=page.getByRole('menuitemradio',{name:'Offline Map (Default)'});
+        const mapLibre=page.getByRole('menuitemradio',{name:'MapLibre GL'});
+        assert.equal(await offlineMap.getAttribute('aria-checked'),'true');
+        assert.equal(await mapLibre.getAttribute('aria-checked'),'false');
+        if (await mapLibre.isEnabled()) {
+          await mapLibre.click();
+          assert.equal(await mapLibre.getAttribute('aria-checked'),'true');
+          assert.equal(await offlineMap.getAttribute('aria-checked'),'false');
+          assert.equal(await page.locator('#map').getAttribute('data-view'),'offline-directory');
+          await offlineMap.click();
+          assert.equal(await offlineMap.getAttribute('aria-checked'),'true');
+        }
         const toolbarBox=await page.locator('.app-bar nav').boundingBox();
         const menuEdge=await page.locator('#map-options-popup').evaluate(node=>{
           const gap=getComputedStyle(node).getPropertyValue('--agentic-menu-edge-gap').trim();
