@@ -236,7 +236,31 @@ async function checkUnavailable(browser,url,width) {
   await ctx.close();
 }
 
+async function checkMalaysiaExplorer(browser,url,width,noWebgl) {
+  const {ctx,page,errors,seen}=await open(browser,url,width,{noWebgl});
+  await page.goto(url+'/#map'); await mapReady(page);
+  const explorer=page.locator('.malaysia-explorer');
+  await explorer.locator('summary').click();
+  const state=explorer.getByLabel('State or territory'), district=explorer.getByLabel('District');
+  assert.equal(await state.locator('option').count(),17);
+  await state.selectOption('Sabah');
+  await district.selectOption('Sandakan');
+  if (noWebgl) {
+    assert.equal(await page.locator('[data-place-id="malaysia-focus"][aria-label="Sandakan · Sabah"]').count(),1);
+  } else {
+    await page.getByRole('img',{name:'Sandakan · Sabah'}).waitFor();
+  }
+  await explorer.getByRole('button',{name:'Return to Singapore'}).click();
+  assert.equal(await state.inputValue(),'');
+  assert.equal(await page.locator('.malaysia-focus-marker, [data-place-id="malaysia-focus"]').count(),0);
+  assert.deepEqual(seen,[],'exploration makes no tile requests');
+  assert.deepEqual(errors,[]);
+  await ctx.close();
+}
+
 export async function checkRound6(browser,url,width) {
+  await checkMalaysiaExplorer(browser,url,width,false);
+  await checkMalaysiaExplorer(browser,url,width,true);
   await checkDefault(browser,url,width,false);
   await checkDefault(browser,url,width,true);
   await checkDefaultOffline(browser,url,width);

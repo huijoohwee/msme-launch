@@ -53,6 +53,7 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
   const graph=JSON.parse(await readFile(ownerFile('agentic-graph','canvas/package.json')));
   if(graph.devDependencies?.['maplibre-gl']!==require('maplibre-gl/package.json').version &&
      graph.dependencies?.['maplibre-gl']!==require('maplibre-gl/package.json').version) throw Error('graph-map-engine-pin-mismatch');
+  const malaysiaExplorer=JSON.parse(await readFile(ownerFile('agentic-geo','data/my/explorer.json')));
   const singapore=JSON.parse(await readFile(ownerFile('agentic-geo','data/land/singapore.json')));
   const malaysia=JSON.parse(await readFile(ownerFile('agentic-geo','data/land/malaysia.json')));
   const land={type:'FeatureCollection',features:[singapore.land,malaysia]};
@@ -103,8 +104,8 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
           ctx.onLoad({filter:/.*/,namespace:'disabled'},args=>args.path==='transit-theme'
             ? {loader:'css',contents:''} : {loader:'js',contents:'export function createRailReach(){throw Error("No transit source")}'} );
         }
-        const generated={'transit-network':transit,'edition-data':{...snapshot,reviewCodes},'edition-walks':paths,'route-identity':identity,'singapore-directory':directory};
-        ctx.onResolve({filter:/^(transit-network|edition-data|edition-walks|singapore-directory|route-identity)$/},args=>({path:args.path,namespace:'generated'}));
+        const generated={'transit-network':transit,'edition-data':{...snapshot,reviewCodes},'edition-walks':paths,'route-identity':identity,'singapore-directory':directory,'malaysia-explorer-data':malaysiaExplorer};
+        ctx.onResolve({filter:/^(transit-network|edition-data|edition-walks|singapore-directory|malaysia-explorer-data|route-identity)$/},args=>({path:args.path,namespace:'generated'}));
         ctx.onLoad({filter:/.*/,namespace:'generated'},args=>({loader:'json',contents:JSON.stringify(generated[args.path])}));
       }}]};
     // Give the bundler shared entry points for the renderer, style and painter instead of shipping a monolith.
@@ -167,7 +168,7 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
     for (const path of Object.keys(result.metafile.inputs)) {
       const match=path.match(/(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)/); if(match) packageNames.add(match[1]);
     }
-    const notices=['Singapore and Malaysia land geometry: Natural Earth (public domain). Singapore distributed in world-atlas 2.0.2; Malaysia from Natural Earth v5.1.2.',
+    const notices=['Singapore land geometry: Natural Earth (public domain), distributed in world-atlas 2.0.2. Malaysia outline: native schematic, not for boundary decisions.',
       'Contains simplified Master Plan 2019 Planning Area Boundary (No Sea), Urban Redevelopment Authority, accessed 2026-12-03. Source https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view · Singapore Open Data Licence https://data.gov.sg/open-data-licence'];
     if (venues) {
       const {source,sourceUrl,licence,licenceUrl,accessedOn}=snapshot.review.attribution;
