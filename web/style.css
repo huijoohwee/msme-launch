@@ -38,8 +38,10 @@ button:where(:not(.agentic-form-control, .agentic-toolbar-item)) { font:inherit;
 .map-options-popup { min-inline-size:12rem; padding:4px }
 .map-options-popup button { display:flex; align-items:center; justify-content:flex-start; width:100%; text-align:start }
 .map-options-popup .agentic-menu-mark { margin-inline-start:auto }
+@media (max-width:768px) {
+  .app-bar nav:has(.toolbar-filter-control) { flex-wrap:wrap; justify-content:center; gap:0; padding-inline:0; overflow:visible; max-inline-size:100% }
+}
 @media (max-width:600px) {
-  .app-bar nav[data-venue-navigation] { flex-wrap:wrap; justify-content:center; gap:0; padding-inline:0; overflow:visible }
   .app-bar nav[data-venue-navigation] #site-home { min-block-size:var(--agentic-control-height-touch) }
   #travel-toggle svg { display:none }
   .toolbar-filter-control, #travel-toggle { padding-inline:2px }
@@ -195,19 +197,4 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
   summary { padding-block:12px }
 }
 
-/* Keep the map canvas free for touch and pointer navigation. */
-.agentic-panel-header:has(.malaysia-explorer) { position:relative; z-index:5 }
-.malaysia-explorer { position:relative; color:var(--kg-text-primary) }
-.malaysia-explorer[hidden] { display:none }
-.malaysia-explorer summary { display:flex; align-items:center; box-sizing:border-box; min-block-size:var(--agentic-control-height-touch, 44px); cursor:pointer; padding:8px; font-weight:600; white-space:nowrap }
-.malaysia-explorer-content { position:absolute; inset-block-start:100%; inset-inline-start:0; display:grid; gap:8px; padding:12px; inline-size:min(17rem, calc(100vw - 32px)); color:var(--kg-text-primary); background:var(--kg-surface-bg); border:var(--kg-surface-border); border-radius:var(--agentic-control-radius); box-shadow:var(--kg-surface-shadow, 0 2px 8px #0002) }
-.malaysia-explorer-content[popover]:not(:popover-open) { display:none }
-.malaysia-explorer-content[popover] { position:fixed; inset:auto; margin:0; max-block-size:min(60dvh, 26rem); overflow:auto; overscroll-behavior:contain }
-.malaysia-explorer-content label { display:grid; gap:4px; font-size:var(--kg-text-xs) }
-.malaysia-explorer-content select { inline-size:100%; min-inline-size:0 }
-.malaysia-explorer-content p:empty { display:none }
-.malaysia-explorer-content p { margin:0; font-size:var(--kg-text-xs); color:var(--kg-text-secondary) }
 .malaysia-focus-marker { pointer-events:none; max-inline-size:15rem; padding:4px 8px; background:var(--kg-surface-bg); color:var(--kg-text-primary); border:2px solid var(--kg-accent); border-radius:var(--agentic-control-radius); font-size:var(--kg-text-xs); font-weight:650; white-space:nowrap }
-@media (max-width:768px) {
-  .malaysia-explorer-content:not([popover]) { max-block-size:15dvh; overflow:auto; overscroll-behavior:contain }
-}

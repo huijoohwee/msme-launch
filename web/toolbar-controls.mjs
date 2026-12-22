@@ -1,3 +1,4 @@
+import {enhanceSelect} from 'dropdown-owner';
 import {MENU_CLASS_NAME} from 'menu-owner';
 import {createDesignIcon} from 'design-icons';
 import {mountToolbarMultiSelect} from './toolbar-multi-select.mjs';
@@ -29,7 +30,7 @@ function mountPopup(trigger, popup, {onOpen, onClose, focus, recoverFocus} = {})
 }
 
 // The original selects and search input remain the authoritative filter controls.
-export function mountToolbarControls(searchTrigger, search, fields, travel, travelAvailable, onMalaysia) {
+export function mountToolbarControls(searchTrigger, search, fields, travel, travelAvailable, onMalaysia, onSingapore) {
   const nav = searchTrigger.closest('nav');
   nav.dataset.venueNavigation = '';
   const mapTrigger = document.getElementById('browse-map');
@@ -45,7 +46,7 @@ export function mountToolbarControls(searchTrigger, search, fields, travel, trav
     focus: () => mapPopup.querySelector('button:not(:disabled)')?.focus({preventScroll:true}),
   });
   const travelTrigger = document.getElementById('travel-toggle');
-  const controls = fields.map(field => mountToolbarMultiSelect(travelTrigger, {...field, onMalaysia:field.select.id === 'area' ? onMalaysia : null}));
+  const controls = fields.map(field => mountToolbarMultiSelect(travelTrigger, {...field, onMalaysia:field.select.id === 'area' ? onMalaysia : null, onSingapore:field.select.id === 'area' ? onSingapore : null}));
 
   const travelPopup = document.createElement('section');
   travelPopup.id = 'travel-popup'; travelPopup.className = MENU_CLASS_NAME + ' agentic-menu-popup travel-popup';
@@ -94,4 +95,22 @@ export function mountToolbarControls(searchTrigger, search, fields, travel, trav
   else window.addEventListener('resize', updateOffset);
   updateOffset();
   return [...controls, {refresh}, {refresh: () => travelTrigger.toggleAttribute('data-active', Boolean(document.getElementById('travel-enabled')?.checked))}];
+}
+
+export function mountBrowseFilters({review, state, mapSession, render, reachPanel, hasCoordinates}) {
+  const $ = id => document.getElementById(id);
+  const controls = (review ? ['sort'] : ['category', 'sort']).map(id => enhanceSelect($(id)));
+  const onMalaysia = (area, district) => {
+    if (!state.mapMode) { location.hash = 'map'; render(); }
+    void mapSession().focusMalaysia(area, district);
+  };
+  const onSingapore = () => mapSession().focusSingapore();
+  if (!review) controls.push(mountToolbarMultiSelect($('travel-toggle'), {
+    label:'Area', icon:'Pin', select:$('area'), onMalaysia, onSingapore, single:true,
+  }));
+  else controls.push(...mountToolbarControls($('venue-search-toggle'), $('search'), [
+    {label:'Area', icon:'Pin', select:$('area'), planning:review.planningAreas},
+    {label:'Category', icon:'LayoutGrid', select:$('category')},
+  ], reachPanel, hasCoordinates, onMalaysia, onSingapore));
+  return controls;
 }

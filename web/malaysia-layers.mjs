@@ -1,4 +1,4 @@
-import {states} from 'malaysia-explorer-data';
+import {states} from 'malaysia-area-data';
 import {loadMalaysiaStates, loadMalaysiaDistricts} from 'malaysia-admin-owner';
 import {geographicBounds} from 'geo-owner';
 import {mountMapAreas} from './map-areas.mjs';

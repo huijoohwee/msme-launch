@@ -11,7 +11,7 @@ export function createMapSession({
   let hoveredCardId = null, focusedCardId = null, pinPreviewId = null, wasOffline = false;
   let phoneFitTimer = 0, phoneSelectionRoomTimer = 0, phoneFitDone = false, autoFit = false, mapInitialized = false;
   let selectionEdge = null, selectionFrame = 0, selectionPlacement = null, compactSelection = null;
-  let viewChoices = null, viewNotice = '', malaysiaRequest = 0, malaysiaExplorer = null;
+  let viewChoices = null, viewNotice = '', malaysiaRequest = 0, malaysiaFocused = false;
   let needsPhoneSelectionRoom = false;
   document.querySelector('.feed').addEventListener('click', event => {
     if (!event.isTrusted || !event.target.closest('.phone-bar, .transit-filter')) return;
@@ -362,7 +362,6 @@ export function createMapSession({
     const off = !navigator.onLine || !$('connection').hidden;
     $('online-map').hidden = Boolean(review) || !mapView?.setView || Boolean(mapIssue);
     viewChoices?.sync(mapView?.viewId ?? 'offline-directory', Boolean(mapView?.setView && !off && !mapIssue));
-    malaysiaExplorer?.sync(!mapView?.online && !mapIssue);
     if (off !== wasOffline) { wasOffline = off; onlineState.textContent = off ? 'Unavailable while you are offline.' : ''; }
   }
 
@@ -454,11 +453,6 @@ export function createMapSession({
         onDrawResults();
       }
     }, setPinPreview, onGroup);
-    const {mountMalaysiaExplorer} = await import('./malaysia-explorer.mjs');
-    malaysiaExplorer = mountMalaysiaExplorer(mapPanel.element.querySelector('.agentic-panel-header'), region => {
-      cancelPhoneFit(); phoneFitDone = true; view.focusRegion(region);
-    });
-    malaysiaExplorer.sync(!view.online);
     if (showBadges) view.setBadges?.(true);
     view.setReach?.(reachOverlay);
     if (view.walks.length) (review ? $('info-map-credit') : mapPanel.element.querySelector('.agentic-map-attribution')).append($('walk-credit').content.cloneNode(true));
@@ -526,21 +520,25 @@ export function createMapSession({
     const token = ++malaysiaRequest;
     try {
       const [{loadMalaysiaRegion}, view] = await Promise.all([
-        import('./malaysia-explorer.mjs'), loading ??= loadMap().catch(error => { loading = null; throw error; }),
+        import('./malaysia-areas.mjs'), loading ??= loadMap().catch(error => { loading = null; throw error; }),
       ]);
       const region = await loadMalaysiaRegion(stateName, districtName);
       if (token !== malaysiaRequest || !state.mapMode) return;
       if (view.online) selectView('offline-directory');
-      malaysiaExplorer?.setSelection(stateName, districtName);
-      cancelPhoneFit(); phoneFitDone = true; view.focusRegion(region);
+      cancelPhoneFit(); phoneFitDone = true; view.focusRegion(region); malaysiaFocused = true;
     } catch (error) {
       console.error('Malaysia boundaries unavailable', error);
       if (token === malaysiaRequest) (mapPanel?.status ?? $('map-loading')).textContent = 'Malaysia boundaries unavailable. Try again.';
     }
   }
 
+  function focusSingapore() {
+    ++malaysiaRequest;
+    if (malaysiaFocused) { mapView?.focusRegion(null); malaysiaFocused = false; }
+  }
+
   return {
-    focusMalaysia,
+    focusMalaysia, focusSingapore,
     pick, choose, refreshMap, syncFullMap, setFullMap, syncOnline, positionMap,
     notePanelVisible(open) { state.fullMap = !open; syncFullMap(); },
     setReach(value) {

@@ -53,7 +53,7 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
   const graph=JSON.parse(await readFile(ownerFile('agentic-graph','canvas/package.json')));
   if(graph.devDependencies?.['maplibre-gl']!==require('maplibre-gl/package.json').version &&
      graph.dependencies?.['maplibre-gl']!==require('maplibre-gl/package.json').version) throw Error('graph-map-engine-pin-mismatch');
-  const malaysiaExplorer=JSON.parse(await readFile(ownerFile('agentic-geo','data/my/explorer.json')));
+  const malaysiaAreas=JSON.parse(await readFile(ownerFile('agentic-geo','data/my/explorer.json')));
   const singapore=JSON.parse(await readFile(ownerFile('agentic-geo','data/land/singapore.json')));
   const malaysia=JSON.parse(await readFile(ownerFile('agentic-geo','data/land/malaysia.json')));
   const land={type:'FeatureCollection',features:[singapore.land,malaysia]};
@@ -105,8 +105,8 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
           ctx.onLoad({filter:/.*/,namespace:'disabled'},args=>args.path==='transit-theme'
             ? {loader:'css',contents:''} : {loader:'js',contents:'export function createRailReach(){throw Error("No transit source")}'} );
         }
-        const generated={'transit-network':transit,'edition-data':{...snapshot,reviewCodes},'edition-walks':paths,'route-identity':identity,'singapore-directory':directory,'malaysia-explorer-data':malaysiaExplorer};
-        ctx.onResolve({filter:/^(transit-network|edition-data|edition-walks|singapore-directory|malaysia-explorer-data|route-identity)$/},args=>({path:args.path,namespace:'generated'}));
+        const generated={'transit-network':transit,'edition-data':{...snapshot,reviewCodes},'edition-walks':paths,'route-identity':identity,'singapore-directory':directory,'malaysia-area-data':malaysiaAreas};
+        ctx.onResolve({filter:/^(transit-network|edition-data|edition-walks|singapore-directory|malaysia-area-data|route-identity)$/},args=>({path:args.path,namespace:'generated'}));
         ctx.onLoad({filter:/.*/,namespace:'generated'},args=>({loader:'json',contents:JSON.stringify(generated[args.path])}));
       }}]};
     // Give the bundler shared entry points for the renderer, style and painter instead of shipping a monolith.
@@ -147,7 +147,7 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
     if (!walksEntry) throw Error('Missing offline saved-walk entry');
     addOffline(walksEntry[0]);
     // Offline map browsing must work on the first visit, including lazy Malaysia district packs.
-    for (const entry of ['web/map.mjs','web/malaysia-explorer.mjs']) {
+    for (const entry of ['web/map.mjs','web/malaysia-areas.mjs']) {
       const output = Object.entries(outputs).find(([, item]) => item.entryPoint === entry);
       if (!output) throw Error('Missing offline map entry: ' + entry);
       addOffline(output[0]);

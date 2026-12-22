@@ -286,6 +286,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     onPreview?.(id);
   }
   function fit() {
+    if (regionMarker) focusRegion(null);
     resizeMap(null);
     const points = [...markers.values()].map(marker => marker.getLngLat().toArray());
     if (!points.length) { map.jumpTo(home); return; }
