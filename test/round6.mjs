@@ -243,10 +243,13 @@ async function checkMalaysiaExplorer(browser,url,width,noWebgl) {
   await explorer.locator('summary').click();
   const state=explorer.getByLabel('State or territory'), district=explorer.getByLabel('District');
   assert.equal(await state.locator('option').count(),17);
+  if (noWebgl) await until(async()=>await page.locator('.agentic-geo-svg .agentic-geo-area').count() >= 16,'Malaysia state boundaries');
   await state.selectOption('Sabah');
+  assert.equal(await district.locator('option').count(),28);
   await district.selectOption('Sandakan');
   if (noWebgl) {
-    assert.equal(await page.locator('[data-place-id="malaysia-focus"][aria-label="Sandakan · Sabah"]').count(),1);
+    await page.locator('[data-place-id="malaysia-focus"][aria-label="Sandakan · Sabah"]').waitFor();
+    await until(async()=>await page.locator('.agentic-geo-svg .agentic-geo-area').count() >= 27,'Sabah district boundaries');
   } else {
     await page.getByRole('img',{name:'Sandakan · Sabah'}).waitFor();
   }
@@ -258,7 +261,26 @@ async function checkMalaysiaExplorer(browser,url,width,noWebgl) {
   await ctx.close();
 }
 
+async function checkMalaysiaOffline(browser, url) {
+  const ctx=await browser.newContext({serviceWorkers:'allow',viewport:{width:360,height:850},hasTouch:true});
+  try {
+    const page=await ctx.newPage();
+    await page.goto(url + '/');
+    await page.evaluate(()=>navigator.serviceWorker.ready);
+    await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
+    await ctx.setOffline(true);
+    await page.goto(url + '/#map');
+    const explorer=page.locator('.malaysia-explorer');
+    await explorer.locator('summary').click();
+    await explorer.getByLabel('State or territory').selectOption('Sabah');
+    await explorer.getByLabel('District').selectOption('Sandakan');
+    await page.getByRole('img',{name:'Sandakan · Sabah'}).waitFor();
+    await explorer.getByRole('button',{name:'Return to Singapore'}).click();
+  } finally { await ctx.close(); }
+}
+
 export async function checkRound6(browser,url,width) {
+  if (width === 360) await checkMalaysiaOffline(browser,url);
   await checkMalaysiaExplorer(browser,url,width,false);
   await checkMalaysiaExplorer(browser,url,width,true);
   await checkDefault(browser,url,width,false);

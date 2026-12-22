@@ -91,6 +91,7 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
         'map-panel-style':ownerFile('agentic-design-system','site/map-panel.css'),
         'collection-layout-owner':ownerFile('agentic-design-system','site/collection-layout.js'),
         'geo-views':ownerFile('agentic-geo','src/views.mjs'),
+        'malaysia-admin-owner':ownerFile('agentic-geo','src/malaysia-administrative.mjs'),
         'svg-view':ownerFile('agentic-geo','src/svg-view.mjs'),
         'directory-style':ownerFile('agentic-geo','src/directory-view.mjs'),
         'geo-owner':ownerFile('agentic-geo','src/core.mjs'),
@@ -145,14 +146,26 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
     const walksEntry=Object.entries(outputs).find(([,output])=>output.entryPoint==='generated:edition-walks');
     if (!walksEntry) throw Error('Missing offline saved-walk entry');
     addOffline(walksEntry[0]);
+    // Offline map browsing must work on the first visit, including lazy Malaysia district packs.
+    for (const entry of ['web/map.mjs','web/malaysia-explorer.mjs']) {
+      const output = Object.entries(outputs).find(([, item]) => item.entryPoint === entry);
+      if (!output) throw Error('Missing offline map entry: ' + entry);
+      addOffline(output[0]);
+    }
+    for (const file of ['site/map-panel.js','site/bottom-sheet.js']) {
+      const entry = ownerFile('agentic-design-system', file);
+      const output = Object.entries(outputs).find(([, item]) =>
+        item.entryPoint && resolve(root, item.entryPoint) === resolve(entry));
+      if (!output) throw Error('Missing offline map control: ' + file);
+      addOffline(output[0]);
+    }
+    for (const path of Object.keys(outputs)) {
+      if (/\/(map-view\.css|maplibre-gl-worker\.js)$/.test(path)) addOffline(path);
+    }
     if (transit) {
       if (!Object.values(outputs).some(output=>output.entryPoint==='web/transit.mjs')) throw Error('Missing offline transit entry');
       // A transit bookmark opens the shared directory, map and controls on a first offline visit.
       addOffline(appEntry);
-      for (const [path,output] of Object.entries(outputs)) {
-        if (output.entryPoint==='web/map.mjs' ||
-            /\/(map-view\.css|maplibre-gl-worker\.js)$/.test(path)) addOffline(path);
-      }
       offline.add(relative(root,join(tmp,'planning-area-table.css')));
     }
     const cached=Array.from(offline,path=>relative(tmp,resolve(root,path))).sort();
@@ -168,7 +181,8 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
     for (const path of Object.keys(result.metafile.inputs)) {
       const match=path.match(/(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)/); if(match) packageNames.add(match[1]);
     }
-    const notices=['Singapore land geometry: Natural Earth (public domain), distributed in world-atlas 2.0.2. Malaysia outline: native schematic, not for boundary decisions.',
+    const notices=['Singapore land geometry: Natural Earth (public domain), distributed in world-atlas 2.0.2.',
+      'Malaysia boundaries: generalized from Department of Statistics Malaysia (DOSM) geodata under the DOSM Open Data License. Reference and limitations: https://github.com/huijoohwee/agentic-geo/blob/4d7c409535ada8a7bf1017d857673657fb1c6ddc/docs/malaysia-administrative.md',
       'Contains simplified Master Plan 2019 Planning Area Boundary (No Sea), Urban Redevelopment Authority, accessed 2026-12-03. Source https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view · Singapore Open Data Licence https://data.gov.sg/open-data-licence'];
     if (venues) {
       const {source,sourceUrl,licence,licenceUrl,accessedOn}=snapshot.review.attribution;

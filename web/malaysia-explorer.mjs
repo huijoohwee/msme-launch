@@ -1,20 +1,27 @@
 import {states} from 'malaysia-explorer-data';
+import {loadMalaysiaStates, loadMalaysiaDistricts} from 'malaysia-admin-owner';
+import {geographicBounds} from 'geo-owner';
 
-// Navigation uses locally curated anchors. District coverage is deliberately partial.
+function bounds(features) {
+  return geographicBounds(features.flatMap(({geometry}) =>
+    geometry.type === 'Polygon' ? geometry.coordinates.flat(1) : geometry.coordinates.flat(2)));
+}
+
+// The same local hierarchy supplies navigation and the map's administrative outlines.
 export function mountMalaysiaExplorer(host, onFocus) {
   const doc = host.ownerDocument;
   const details = doc.createElement('details');
   details.className = 'malaysia-explorer';
-  const summary = doc.createElement('summary'); summary.textContent = 'Malaysia'; summary.setAttribute('aria-label', 'Explore Malaysia · schematic');
+  const summary = doc.createElement('summary'); summary.textContent = 'Malaysia';
+  summary.setAttribute('aria-label', 'Explore Malaysia administrative boundaries');
   const content = doc.createElement('div'); content.className = 'malaysia-explorer-content';
-  const note = doc.createElement('p');
-  note.textContent = 'Schematic outline and approximate navigation points. District coverage is partial.';
+  const nativePopover = typeof content.showPopover === 'function';
+  if (nativePopover) content.setAttribute('popover', 'auto');
+  const status = doc.createElement('p'); status.setAttribute('role', 'status');
   const field = (name, placeholder) => {
     const label = doc.createElement('label'), select = doc.createElement('select');
     select.className = 'agentic-form-control';
-    label.append(name, select);
-    select.add(new Option(placeholder, ''));
-    content.append(label);
+    label.append(name, select); select.add(new Option(placeholder, '')); content.append(label);
     return select;
   };
   const state = field('State or territory', 'Choose a state');
@@ -22,28 +29,76 @@ export function mountMalaysiaExplorer(host, onFocus) {
   for (const item of [...states].sort((a,b) => a.name.localeCompare(b.name))) state.add(new Option(item.name, item.name));
   const reset = doc.createElement('button'); reset.type = 'button'; reset.textContent = 'Return to Singapore';
   reset.className = 'agentic-form-control';
-  content.append(note, reset); details.append(summary, content);
+  content.append(status, reset); details.append(summary, content);
   host.insertBefore(details, host.querySelector('.agentic-map-actions'));
   for (const type of ['pointerdown', 'wheel', 'dblclick']) details.addEventListener(type, event => event.stopPropagation());
+
+  let request = 0, statePack, districtPack, enabled = true;
   const selected = () => states.find(item => item.name === state.value);
   function fillDistricts() {
     district.replaceChildren(new Option('Choose a district', ''));
     for (const item of selected()?.districts ?? []) district.add(new Option(item.name, item.name));
     district.disabled = !selected()?.districts.length;
   }
-  function clear() { state.value = ''; fillDistricts(); }
-  state.addEventListener('change', () => {
-    fillDistricts();
-    const item = selected();
-    if (item) onFocus({point:item.center, zoom:item.zoom, label:item.name});
-    else onFocus(null);
+  function clear() { request++; state.value = ''; districtPack = null; status.textContent = ''; fillDistricts(); }
+  function failure(token, error) {
+    console.error('Malaysia boundaries failed to load', error);
+    if (token === request) status.textContent = 'Could not load local boundaries. Select the area again to retry.';
+  }
+  async function country() {
+    const token = ++request;
+    try {
+      statePack ??= await loadMalaysiaStates();
+      if (token !== request || !enabled) return;
+      status.textContent = '';
+      onFocus({point:[101.7,3.15], zoom:7, label:'Malaysia', areas:statePack, bounds:bounds(statePack.features)});
+    } catch (error) { failure(token, error); }
+  }
+  function positionPopover() {
+    if (!nativePopover || !content.matches(':popover-open')) return;
+    const anchor = summary.getBoundingClientRect(), box = content.getBoundingClientRect(), win = doc.defaultView;
+    content.style.left = Math.max(8, Math.min(anchor.left, win.innerWidth - box.width - 8)) + 'px';
+    content.style.top = Math.max(8, Math.min(anchor.bottom, win.innerHeight - box.height - 8)) + 'px';
+  }
+  details.addEventListener('toggle', () => {
+    if (details.open && enabled) {
+      if (nativePopover && !content.matches(':popover-open')) content.showPopover();
+      positionPopover();
+      if (!state.value) country();
+    } else if (nativePopover && content.matches(':popover-open')) content.hidePopover();
   });
-  district.addEventListener('change', () => {
-    const item = selected(), place = item?.districts.find(d => d.name === district.value);
-    if (place) onFocus({point:place.point, zoom:10, label:place.name + ' · ' + item.name});
-    else if (item) onFocus({point:item.center, zoom:item.zoom, label:item.name});
+  if (nativePopover) {
+    content.addEventListener('toggle', event => { if (event.newState === 'closed') details.open = false; });
+    doc.defaultView.addEventListener('resize', positionPopover);
+    doc.defaultView.addEventListener('scroll', positionPopover, true);
+  }
+  state.addEventListener('change', async () => {
+    const token = ++request, item = selected(); districtPack = null; fillDistricts(); status.textContent = '';
+    if (!item) { country(); return; }
+    try {
+      const [areas, allStates] = await Promise.all([loadMalaysiaDistricts(item.name), loadMalaysiaStates()]);
+      if (token !== request || !enabled) return;
+      districtPack = areas; statePack = allStates;
+      const feature = allStates.features.find(f => f.properties.name === item.name);
+      if (!feature) throw new Error('Missing state boundary');
+      onFocus({point:item.center, zoom:item.zoom, label:item.name, areas, bounds:bounds([feature])});
+    } catch (error) { failure(token, error); }
+  });
+  district.addEventListener('change', async () => {
+    const token = ++request, item = selected();
+    if (!item) return;
+    try {
+      const areas = districtPack ?? await loadMalaysiaDistricts(item.name);
+      if (token !== request || !enabled) return;
+      districtPack = areas;
+      const place = item.districts.find(d => d.name === district.value);
+      if (!place) { state.dispatchEvent(new Event('change')); return; }
+      const feature = areas.features.find(f => f.properties.name === place.name);
+      if (!feature) throw new Error('Missing district boundary');
+      onFocus({point:place.point, zoom:12, label:place.name + ' · ' + item.name, areas, bounds:bounds([feature])});
+    } catch (error) { failure(token, error); }
   });
   reset.addEventListener('click', () => { clear(); onFocus(null); details.open = false; });
   clear();
-  return {sync(enabled) { details.hidden = !enabled; if (!enabled) { clear(); details.open = false; } }};
+  return {sync(value) { enabled = value; details.hidden = !value; if (!value) { clear(); details.open = false; } }};
 }
