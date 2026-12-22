@@ -35,8 +35,7 @@
   .row { grid-template-columns:2rem minmax(0,1fr) }
   .map-workspace .side { position:static }
 }
-#detail-drawer { --agentic-floating-panel-layer:20; --agentic-floating-panel-block-start-offset:calc(var(--app-bar-height,3.5rem) + var(--agentic-menu-edge-gap)) }
-#detail-drawer .agentic-floating-panel-tab > span { font-size:var(--agentic-font-size-body); line-height:var(--agentic-line-height-body) }
+#detail-drawer { --agentic-floating-panel-block-start-offset:calc(var(--app-bar-height,3.5rem) + var(--agentic-menu-edge-gap)) }
 .detail-drawer-body { display:grid; align-content:start; gap:10px }
 .detail-drawer-body[hidden] { display:none }
 .row .detail-drawer-body { padding:0; margin-top:.5rem }

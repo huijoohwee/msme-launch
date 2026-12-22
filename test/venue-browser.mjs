@@ -224,7 +224,11 @@ export async function checkVenueReview(browser) {
         assert.equal(await page.getByRole('menu',{name:'Map options'}).locator('button').count(),2);
         assert.equal(await page.getByRole('menu',{name:'Map options'}).locator('button svg').count(),2);
         const toolbarBox=await page.locator('.app-bar nav').boundingBox();
-        assert.ok(Math.abs((await page.locator('#map-options-popup').boundingBox()).y-toolbarBox.y-toolbarBox.height)<=4,'Menu aligns below the toolbar');
+        const menuEdge=await page.locator('#map-options-popup').evaluate(node=>{
+          const gap=getComputedStyle(node).getPropertyValue('--agentic-menu-edge-gap').trim();
+          return parseFloat(gap)*(gap.endsWith('rem')?parseFloat(getComputedStyle(document.documentElement).fontSize):1);
+        });
+        assert.ok(Math.abs((await page.locator('#map-options-popup').boundingBox()).y-toolbarBox.y-toolbarBox.height-menuEdge)<=1,'Menu aligns below the toolbar with the shared gap');
         const autoFit=page.getByRole('menuitemcheckbox',{name:'Automatic map fitting'});
         assert.equal(await autoFit.getAttribute('aria-checked'),'false');
         assert.equal(await autoFit.evaluate(node=>{const style=getComputedStyle(node);return style.borderTopWidth==='0px' || style.borderTopColor==='rgba(0, 0, 0, 0)';}),true);

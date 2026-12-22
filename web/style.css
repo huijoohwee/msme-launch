@@ -20,23 +20,22 @@ button:where(:not(.agentic-form-control, .agentic-toolbar-item)) { font:inherit;
 .skip:focus { transform:none }
 .app-bar { position:sticky; z-index:var(--agentic-toolbar-overlay-layer); top:0; display:flex; align-items:center; justify-content:space-between; gap:8px; padding-inline:var(--agentic-dashboard-inset); border-bottom:var(--kg-surface-border); background:var(--kg-app-bg) }
 .app-bar:has(nav[data-venue-navigation]) { display:flex; justify-content:center; padding:0; border:0; background:transparent; pointer-events:none }
-.agentic-menu-popup { --agentic-menu-edge-gap:2px }
 .toolbar-filter-field { display:contents }
 .toolbar-filter-control { inline-size:auto; white-space:nowrap }
 .toolbar-menu-anchor { position:fixed; block-size:1px; pointer-events:none }
 .toolbar-multi-options { list-style:none; margin:0; padding:0; overflow:auto; overscroll-behavior:contain; max-block-size:max(var(--agentic-control-height-touch), calc(100dvh - var(--app-bar-height, 3.5rem) - 2 * var(--agentic-menu-edge-gap) - 16px)) }
-.toolbar-area-menu { --agentic-menu-min-width:min(26rem, calc(100vw - 16px)) }
+.toolbar-area-menu { min-inline-size:min(26rem, calc(100vw - 2 * var(--agentic-menu-edge-gap))) }
 .planning-area-tag { flex:none; padding:1px 4px; border:var(--kg-surface-border); border-radius:var(--agentic-control-radius); color:var(--kg-text-secondary); font-size:var(--kg-text-xs); white-space:nowrap }
 :is(.toolbar-filter-control, #venue-search-toggle, #travel-toggle)[data-active] { color:var(--agentic-control-selected-foreground); background:var(--kg-accent-soft-bg) }
-.venue-search-popup { --agentic-menu-min-width:min(22rem, calc(100vw - 16px)) }
+.venue-search-popup { min-inline-size:min(22rem, calc(100vw - 2 * var(--agentic-menu-edge-gap))) }
 .venue-search-popup .search-field { display:block; flex:none; padding:4px }
 .venue-search-popup input { width:100% }
-.shortlist-popup { --agentic-menu-min-width:min(22rem, calc(100vw - 16px)); padding:12px }
+.shortlist-popup { min-inline-size:min(22rem, calc(100vw - 2 * var(--agentic-menu-edge-gap))); padding:12px }
 .shortlist-popup #shortlist { margin:0 }
-.travel-popup { --agentic-menu-min-width:min(24rem, calc(100vw - 16px)) }
+.travel-popup { min-inline-size:min(24rem, calc(100vw - 2 * var(--agentic-menu-edge-gap))) }
 .travel-popup .transit-filter { overflow:auto; overscroll-behavior:contain; max-block-size:max(var(--agentic-control-height-touch), calc(100dvh - var(--app-bar-height, 3.5rem) - 2 * var(--agentic-menu-edge-gap) - 16px)) }
 .travel-popup .reach-settings { border:0 }
-.map-options-popup { --agentic-menu-min-width:12rem; padding:4px }
+.map-options-popup { min-inline-size:12rem; padding:4px }
 .map-options-popup button { display:flex; align-items:center; justify-content:flex-start; width:100%; text-align:start }
 @media (max-width:600px) {
   .app-bar nav[data-venue-navigation] { flex-wrap:wrap; justify-content:center; gap:0; padding-inline:0; overflow:visible }
