@@ -4,12 +4,12 @@ import {readFilter, setFilter} from './filter-values.mjs';
 import {bindToolbarPopover} from './toolbar-popover.mjs';
 
 // Shared menu behavior with the native multiple select as the only filter state.
-export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, planning, onMalaysia}) {
+export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, planning, onMalaysia, onSingapore, single = false}) {
   const field = select.closest('label');
   for (const node of [...field.childNodes]) if (node.nodeType === Node.TEXT_NODE) node.remove();
   field.classList.add('toolbar-filter-field'); searchTrigger.before(field);
   const initial = select.value;
-  select.multiple = true; select.classList.add('agentic-select-source'); select.tabIndex = -1;
+  select.multiple = !single; select.classList.add('agentic-select-source'); select.tabIndex = -1;
   select.setAttribute('aria-hidden', 'true');
   if (planning?.length) {
     const existing = new Map([...select.options].map(option => [option.value, option]));
@@ -26,10 +26,12 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
   trigger.dataset.filterControl = select.id;
   trigger.setAttribute('aria-haspopup', 'menu'); trigger.setAttribute('aria-expanded', 'false');
   text.textContent = label; text.setAttribute('aria-hidden', 'true');
+  if (single) text.className = 'agentic-menu-label';
   const chevron = createMenuIndicator('chevron', 'Show choices'), compact = matchMedia('(max-width:600px)');
   const syncChevron = () => chevron.toggleAttribute('hidden', compact.matches);
   compact.addEventListener('change', syncChevron); syncChevron();
-  trigger.append(createDesignIcon(icon), text, chevron);
+  trigger.append(createDesignIcon(icon), text);
+  if (!single) trigger.append(chevron);
   select.after(trigger);
   let menu = null, release, showAllPlanning = false, showMalaysia = false;
   let malaysiaStates, malaysiaError = false;
@@ -42,10 +44,11 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
   function refresh() {
     const value = readFilter(select), values = Array.isArray(value) ? value : value ? [value] : [];
     trigger.toggleAttribute('data-active', values.length > 0);
-    trigger.setAttribute('aria-label', label + (values.length ? ': ' + values.join(', ') : ''));
+    if (single) text.textContent = select.selectedOptions[0]?.label ?? label;
+    trigger.setAttribute('aria-label', label + (!single && values.length ? ': ' + values.join(', ') : ''));
     trigger.title = label + ': ' + (values.join(', ') || 'All');
     if (!menu) return;
-    for (const choice of menu.querySelectorAll('[role="menuitemcheckbox"]')) {
+    for (const choice of menu.querySelectorAll('[role="menuitemcheckbox"], [role="menuitemradio"]')) {
       const checked = choice.hasAttribute('data-planning-toggle') ? showAllPlanning : choice.value ? values.includes(choice.value) : !values.length;
       choice.setAttribute('aria-checked', String(checked));
       choice.className = menuOptionClassName(checked) + ' touch-action';
@@ -97,7 +100,7 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
         async function fillMalaysia() {
           if (!malaysiaStates) {
             const opened = menu;
-            try { malaysiaStates = (await import('./malaysia-explorer.mjs')).malaysiaStates; malaysiaError = false; }
+            try { malaysiaStates = (await import('./malaysia-areas.mjs')).malaysiaStates; malaysiaError = false; }
             catch (error) { console.error('Malaysia areas unavailable', error); malaysiaError = true; }
             if (menu !== opened || !country.element.isConnected) return;
           }
@@ -121,7 +124,7 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
         if (option.hidden || (option.dataset.noVenues && !showAllPlanning && !option.selected)) continue;
         const item = document.createElement('li'), choice = document.createElement('button'), title = document.createElement('span');
         item.setAttribute('role', 'none'); choice.type = 'button'; choice.tabIndex = -1; choice.value = option.value;
-        choice.setAttribute('role', 'menuitemcheckbox'); choice.setAttribute('aria-label', option.label); choice.disabled = option.disabled;
+        choice.setAttribute('role', single ? 'menuitemradio' : 'menuitemcheckbox'); choice.setAttribute('aria-label', option.label); choice.disabled = option.disabled;
         if (option.value && planning?.length) choice.setAttribute('aria-description', (option.dataset.region || 'Region unavailable') + (option.dataset.noVenues ? ', no venues' : ''));
         title.className = 'agentic-menu-label'; title.textContent = option.label; choice.append(title);
         if (option.value && planning?.length) {
@@ -130,6 +133,13 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
         }
         choice.append(createMenuIndicator('check', 'Selected'));
         choice.addEventListener('click', () => {
+          onSingapore?.();
+          if (single) {
+            setFilter(select, option.value);
+            select.dispatchEvent(new Event('input', {bubbles:true}));
+            select.dispatchEvent(new Event('change', {bubbles:true}));
+            close(true); return;
+          }
           const current = readFilter(select), values = new Set(Array.isArray(current) ? current : current ? [current] : []);
           if (!option.value) values.clear(); else if (values.has(option.value)) values.delete(option.value); else values.add(option.value);
           setFilter(select, [...values]);

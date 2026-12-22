@@ -39,13 +39,7 @@ export async function checkVenueReview(browser) {
         assert.equal(await page.locator('#nav-board').isVisible(),false);
         const venuesPanel=page.getByRole('dialog',{name:'Listings'});
         await venuesPanel.waitFor({state:'visible'});
-        if (width === 1280) {
-          const explorer=page.locator('.malaysia-explorer');
-          await explorer.locator('summary').click();
-          await explorer.getByLabel('State or territory').selectOption('Sarawak');
-          await explorer.getByLabel('District').selectOption('Kuching');
-          await explorer.getByRole('button',{name:'Return to Singapore'}).click();
-        }
+        assert.equal(await page.locator('.malaysia-explorer').count(),0);
         await page.goto(host.url+'/#directory?q=Studio');
         await page.waitForFunction(()=>location.hash==='#map?q=Studio');
         await venuesPanel.waitFor({state:'visible'});
@@ -80,13 +74,10 @@ export async function checkVenueReview(browser) {
         await state.press('Enter');
         await geographyMenu.getByRole('menuitem',{name:'Sandakan',exact:true}).click();
         await page.getByRole('img',{name:'Sandakan · Sabah'}).waitFor();
-        const malaysia=page.locator('.malaysia-explorer');
-        await page.getByRole('button',{name:'Listings',exact:true}).click();
-        await malaysia.locator('summary').click();
-        assert.equal(await malaysia.getByLabel('State or territory').inputValue(),'Sabah');
-        assert.equal(await malaysia.getByLabel('District').inputValue(),'Sandakan');
-        await malaysia.getByRole('button',{name:'Return to Singapore'}).click();
-        await page.getByRole('button',{name:'Listings',exact:true}).click();
+        await areaButton.click();
+        await page.getByRole('menu',{name:'Area',exact:true}).getByRole('menuitemcheckbox',{name:'All areas',exact:true}).click();
+        await page.keyboard.press('Escape');
+        assert.equal(await page.locator('.malaysia-focus-marker').count(),0);
         await venuesPanel.waitFor({state:'visible'});
         const travelButton=page.getByRole('button',{name:'Travel time',exact:true});
         const searchButton=page.getByRole('button',{name:'Search venues',exact:true}), search=page.locator('#search');

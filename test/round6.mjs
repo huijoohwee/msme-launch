@@ -236,20 +236,26 @@ async function checkUnavailable(browser,url,width) {
   await ctx.close();
 }
 
+async function openMalaysiaMenu(page) {
+  await page.getByRole('button',{name:/^Area(?:\:|$)/}).click();
+  const menu=page.getByRole('menu',{name:'Area',exact:true});
+  const country=menu.getByRole('menuitem',{name:'Malaysia',exact:true});
+  if (await country.getAttribute('aria-expanded') !== 'true') await country.click();
+  return menu;
+}
+
 async function checkMalaysiaExplorer(browser,url,width,noWebgl) {
   const {ctx,page,errors,seen}=await open(browser,url,width,{noWebgl});
   await page.goto(url+'/#map'); await mapReady(page);
-  const explorer=page.locator('.malaysia-explorer');
-  await explorer.locator('summary').click();
-  await explorer.getByText('16 states and territories · 160 districts').waitFor();
+  assert.equal(await page.locator('.malaysia-explorer').count(),0);
+  const menu=await openMalaysiaMenu(page);
+  await menu.getByRole('menuitem',{name:'All Malaysia',exact:true}).click();
   const labels=noWebgl ? page.locator('.agentic-geo-svg [data-place-id^="malaysia-area:"]')
     : page.locator('.malaysia-area-label');
   const visibleLabels=noWebgl ? page.locator('.agentic-geo-svg [data-place-id^="malaysia-area:"]:visible')
     : page.locator('.malaysia-area-label:visible');
   await until(async()=>await labels.count() >= 16,'Malaysia state labels');
   await until(async()=>await visibleLabels.count() > 0,'visible Malaysia labels');
-  const state=explorer.getByLabel('State or territory'), district=explorer.getByLabel('District');
-  assert.equal(await state.locator('option').count(),17);
   if (width === 1280) await page.evaluate(()=>{
     const map=document.querySelector('#map').getBoundingClientRect();
     const root=document.createElement('div'), panel=document.createElement('aside');
@@ -260,11 +266,15 @@ async function checkMalaysiaExplorer(browser,url,width,noWebgl) {
     root.append(panel); document.body.append(root);
   });
   if (noWebgl) await until(async()=>await page.locator('.agentic-geo-svg .agentic-geo-area').count() >= 16,'Malaysia state boundaries');
-  await state.selectOption('Sabah');
-  assert.equal(await district.locator('option').count(),28);
+  const stateMenu=await openMalaysiaMenu(page);
+  await stateMenu.getByRole('menuitem',{name:'Sabah',exact:true}).click();
+  await stateMenu.getByRole('menuitem',{name:'All Sabah',exact:true}).click();
   await until(async()=>await labels.count() >= 27,'Malaysia district labels');
   await until(async()=>await visibleLabels.count() > 0,'visible district labels');
-  await district.selectOption('Sandakan');
+  const districtMenu=await openMalaysiaMenu(page);
+  const state=districtMenu.getByRole('menuitem',{name:'Sabah',exact:true});
+  if (await state.getAttribute('aria-expanded') !== 'true') await state.click();
+  await districtMenu.getByRole('menuitem',{name:'Sandakan',exact:true}).click();
   if (noWebgl) {
     await page.locator('[data-place-id="malaysia-focus"][aria-label="Sandakan · Sabah"]').waitFor();
     await until(async()=>await page.locator('.agentic-geo-svg .agentic-geo-area').count() >= 27,'Sabah district boundaries');
@@ -279,8 +289,9 @@ async function checkMalaysiaExplorer(browser,url,width,noWebgl) {
     }),'district to fit beside the floating panel');
     await page.locator('#test-map-overlay').evaluate(node=>node.remove());
   }
-  await explorer.getByRole('button',{name:'Return to Singapore'}).click();
-  assert.equal(await state.inputValue(),'');
+  await page.getByRole('button',{name:/^Area(?:\:|$)/}).click();
+  await page.getByRole('menu',{name:'Area',exact:true}).getByRole('menuitemradio',{name:'All areas',exact:true}).click();
+  await page.keyboard.press('Escape');
   assert.equal(await page.locator('.malaysia-focus-marker, [data-place-id="malaysia-focus"]').count(),0);
   assert.deepEqual(seen,[],'exploration makes no tile requests');
   assert.deepEqual(errors,[]);
@@ -296,12 +307,13 @@ async function checkMalaysiaOffline(browser, url) {
     await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
     await ctx.setOffline(true);
     await page.goto(url + '/#map');
-    const explorer=page.locator('.malaysia-explorer');
-    await explorer.locator('summary').click();
-    await explorer.getByLabel('State or territory').selectOption('Sabah');
-    await explorer.getByLabel('District').selectOption('Sandakan');
+    const menu=await openMalaysiaMenu(page);
+    await menu.getByRole('menuitem',{name:'Sabah',exact:true}).click();
+    await menu.getByRole('menuitem',{name:'Sandakan',exact:true}).click();
     await page.getByRole('img',{name:'Sandakan · Sabah'}).waitFor();
-    await explorer.getByRole('button',{name:'Return to Singapore'}).click();
+    await page.getByRole('button',{name:/^Area(?:\:|$)/}).click();
+    await page.getByRole('menu',{name:'Area',exact:true}).getByRole('menuitemradio',{name:'All areas',exact:true}).click();
+    await page.keyboard.press('Escape');
   } finally { await ctx.close(); }
 }
 

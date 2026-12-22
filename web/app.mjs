@@ -2,8 +2,7 @@ import snapshot from 'edition-data';
 import {mountDashboard} from './dashboard.mjs';
 import {createDesignIcon} from 'design-icons';
 import {createCalendarNavigator} from 'calendar-owner';
-import {enhanceSelect} from 'dropdown-owner';
-import {mountToolbarControls} from './toolbar-controls.mjs';
+import {mountBrowseFilters} from './toolbar-controls.mjs';
 import {board, sortListings, validDay} from '../src/launches.mjs';
 import {readFilter, setFilter, removeFilter, filterWithSelections} from './filter-values.mjs';
 import {examplePhrases, phraseFilters} from '../src/phrase.mjs';
@@ -112,10 +111,7 @@ const labelsFor = key => [...new Set(rows.map(r => r[key]))].sort();
 for (const key of ['area', 'category']) for (const value of labelsFor(key)) $(key).add(new Option(value, value));
 const shortlist = createShortlist(new Set(rows.map(row => row.id)));
 mountShortlistPanel($('shortlist'), shortlist, rows, row => profileLink(row));
-const filterMenus = (review ? ['sort'] : ['area', 'category', 'sort']).map(id => enhanceSelect($(id)));
-if (review) filterMenus.push(...mountToolbarControls($('venue-search-toggle'), $('search'), [
-  {label:'Area', icon:'Pin', select:$('area'), planning:review.planningAreas}, {label:'Category', icon:'LayoutGrid', select:$('category')},
-], reachPanel, rows.some(row => row.coords), (state, district) => void mapSession.focusMalaysia(state, district)));
+const filterMenus = mountBrowseFilters({review, state, mapSession:() => mapSession, render, reachPanel, hasCoordinates:rows.some(row => row.coords)});
 const categoryChips = mountCategoryChips($('filters'), $('category'), labelsFor('category'), review ? rows : null);
 const savedToggle = $('saved-filter');
 const syncSavedToggle = () => savedToggle.setAttribute('aria-pressed', String(state.savedOnly));
