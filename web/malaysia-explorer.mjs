@@ -8,6 +8,8 @@ function bounds(features) {
 }
 
 // The same local hierarchy supplies navigation and the map's administrative outlines.
+export const malaysiaStates = states;
+
 export function mountMalaysiaExplorer(host, onFocus) {
   const doc = host.ownerDocument;
   const details = doc.createElement('details');
@@ -18,6 +20,10 @@ export function mountMalaysiaExplorer(host, onFocus) {
   const nativePopover = typeof content.showPopover === 'function';
   if (nativePopover) content.setAttribute('popover', 'auto');
   const status = doc.createElement('p'); status.setAttribute('role', 'status');
+  const coverage = doc.createElement('p');
+  coverage.textContent = states.length + ' states and territories · ' +
+    states.reduce((count, item) => count + item.districts.length, 0) + ' districts';
+  content.append(coverage);
   const field = (name, placeholder) => {
     const label = doc.createElement('label'), select = doc.createElement('select');
     select.className = 'agentic-form-control';
@@ -33,27 +39,27 @@ export function mountMalaysiaExplorer(host, onFocus) {
   host.insertBefore(details, host.querySelector('.agentic-map-actions'));
   for (const type of ['pointerdown', 'wheel', 'dblclick']) details.addEventListener(type, event => event.stopPropagation());
 
-  let request = 0, statePack, districtPack, enabled = true;
+  let request = 0, enabled = true;
   const selected = () => states.find(item => item.name === state.value);
   function fillDistricts() {
     district.replaceChildren(new Option('Choose a district', ''));
     for (const item of selected()?.districts ?? []) district.add(new Option(item.name, item.name));
     district.disabled = !selected()?.districts.length;
   }
-  function clear() { request++; state.value = ''; districtPack = null; status.textContent = ''; fillDistricts(); }
+  function clear() { request++; state.value = ''; status.textContent = ''; fillDistricts(); }
   function failure(token, error) {
     console.error('Malaysia boundaries failed to load', error);
     if (token === request) status.textContent = 'Could not load local boundaries. Select the area again to retry.';
   }
-  async function country() {
+  async function navigate(stateName, districtName) {
     const token = ++request;
     try {
-      statePack ??= await loadMalaysiaStates();
+      const region = await loadMalaysiaRegion(stateName, districtName);
       if (token !== request || !enabled) return;
-      status.textContent = '';
-      onFocus({point:[101.7,3.15], zoom:7, label:'Malaysia', areas:statePack, bounds:bounds(statePack.features)});
+      status.textContent = ''; onFocus(region);
     } catch (error) { failure(token, error); }
   }
+  const country = () => navigate();
   function positionPopover() {
     if (!nativePopover || !content.matches(':popover-open')) return;
     const anchor = summary.getBoundingClientRect(), box = content.getBoundingClientRect(), win = doc.defaultView;
@@ -72,33 +78,35 @@ export function mountMalaysiaExplorer(host, onFocus) {
     doc.defaultView.addEventListener('resize', positionPopover);
     doc.defaultView.addEventListener('scroll', positionPopover, true);
   }
-  state.addEventListener('change', async () => {
-    const token = ++request, item = selected(); districtPack = null; fillDistricts(); status.textContent = '';
-    if (!item) { country(); return; }
-    try {
-      const [areas, allStates] = await Promise.all([loadMalaysiaDistricts(item.name), loadMalaysiaStates()]);
-      if (token !== request || !enabled) return;
-      districtPack = areas; statePack = allStates;
-      const feature = allStates.features.find(f => f.properties.name === item.name);
-      if (!feature) throw new Error('Missing state boundary');
-      onFocus({point:item.center, zoom:item.zoom, label:item.name, areas, bounds:bounds([feature])});
-    } catch (error) { failure(token, error); }
+  state.addEventListener('change', () => {
+    fillDistricts(); void navigate(state.value);
   });
-  district.addEventListener('change', async () => {
-    const token = ++request, item = selected();
-    if (!item) return;
-    try {
-      const areas = districtPack ?? await loadMalaysiaDistricts(item.name);
-      if (token !== request || !enabled) return;
-      districtPack = areas;
-      const place = item.districts.find(d => d.name === district.value);
-      if (!place) { state.dispatchEvent(new Event('change')); return; }
-      const feature = areas.features.find(f => f.properties.name === place.name);
-      if (!feature) throw new Error('Missing district boundary');
-      onFocus({point:place.point, zoom:12, label:place.name + ' · ' + item.name, areas, bounds:bounds([feature])});
-    } catch (error) { failure(token, error); }
-  });
+  district.addEventListener('change', () => { void navigate(state.value, district.value); });
   reset.addEventListener('click', () => { clear(); onFocus(null); details.open = false; });
   clear();
-  return {sync(value) { enabled = value; details.hidden = !value; if (!value) { clear(); details.open = false; } }};
+  return {
+    setSelection(stateName, districtName) {
+      request++; state.value = stateName ?? ''; fillDistricts(); district.value = districtName ?? '';
+    },
+    sync(value) { enabled = value; details.hidden = !value; if (!value) { clear(); details.open = false; } },
+  };
+}
+
+// The Area menu and map share the same local administrative hierarchy.
+export async function loadMalaysiaRegion(stateName, districtName) {
+  if (!stateName) {
+    const areas = await loadMalaysiaStates();
+    return {point:[101.7,3.15], zoom:7, label:'Malaysia', areas,
+      labels:states.map(item => ({name:item.name, point:item.center})), bounds:bounds(areas.features)};
+  }
+  const state = states.find(item => item.name === stateName);
+  if (!state) throw new RangeError('Unknown Malaysia state or territory: ' + stateName);
+  const [areas, allStates] = await Promise.all([loadMalaysiaDistricts(stateName), loadMalaysiaStates()]);
+  const district = districtName ? state.districts.find(item => item.name === districtName) : null;
+  if (districtName && !district) throw new RangeError('Unknown Malaysia district: ' + districtName);
+  const feature = (district ? areas : allStates).features.find(item => item.properties.name === (district?.name ?? stateName));
+  if (!feature) throw new Error('Missing Malaysia administrative boundary');
+  return {point:district?.point ?? state.center, zoom:district ? 12 : state.zoom,
+    label:district ? district.name + ' · ' + stateName : stateName, state:stateName, areas,
+    labels:state.districts, bounds:bounds([feature])};
 }

@@ -241,6 +241,13 @@ async function checkMalaysiaExplorer(browser,url,width,noWebgl) {
   await page.goto(url+'/#map'); await mapReady(page);
   const explorer=page.locator('.malaysia-explorer');
   await explorer.locator('summary').click();
+  await explorer.getByText('16 states and territories · 160 districts').waitFor();
+  const labels=noWebgl ? page.locator('.agentic-geo-svg [data-place-id^="malaysia-area:"]')
+    : page.locator('.malaysia-area-label');
+  const visibleLabels=noWebgl ? page.locator('.agentic-geo-svg [data-place-id^="malaysia-area:"]:visible')
+    : page.locator('.malaysia-area-label:visible');
+  await until(async()=>await labels.count() >= 16,'Malaysia state labels');
+  await until(async()=>await visibleLabels.count() > 0,'visible Malaysia labels');
   const state=explorer.getByLabel('State or territory'), district=explorer.getByLabel('District');
   assert.equal(await state.locator('option').count(),17);
   if (width === 1280) await page.evaluate(()=>{
@@ -255,6 +262,8 @@ async function checkMalaysiaExplorer(browser,url,width,noWebgl) {
   if (noWebgl) await until(async()=>await page.locator('.agentic-geo-svg .agentic-geo-area').count() >= 16,'Malaysia state boundaries');
   await state.selectOption('Sabah');
   assert.equal(await district.locator('option').count(),28);
+  await until(async()=>await labels.count() >= 27,'Malaysia district labels');
+  await until(async()=>await visibleLabels.count() > 0,'visible district labels');
   await district.selectOption('Sandakan');
   if (noWebgl) {
     await page.locator('[data-place-id="malaysia-focus"][aria-label="Sandakan · Sabah"]').waitFor();

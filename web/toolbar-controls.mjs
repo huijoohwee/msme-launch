@@ -29,7 +29,7 @@ function mountPopup(trigger, popup, {onOpen, onClose, focus, recoverFocus} = {})
 }
 
 // The original selects and search input remain the authoritative filter controls.
-export function mountToolbarControls(searchTrigger, search, fields, travel, travelAvailable) {
+export function mountToolbarControls(searchTrigger, search, fields, travel, travelAvailable, onMalaysia) {
   const nav = searchTrigger.closest('nav');
   nav.dataset.venueNavigation = '';
   const mapTrigger = document.getElementById('browse-map');
@@ -45,7 +45,7 @@ export function mountToolbarControls(searchTrigger, search, fields, travel, trav
     focus: () => mapPopup.querySelector('button:not(:disabled)')?.focus({preventScroll:true}),
   });
   const travelTrigger = document.getElementById('travel-toggle');
-  const controls = fields.map(field => mountToolbarMultiSelect(travelTrigger, field));
+  const controls = fields.map(field => mountToolbarMultiSelect(travelTrigger, {...field, onMalaysia:field.select.id === 'area' ? onMalaysia : null}));
 
   const travelPopup = document.createElement('section');
   travelPopup.id = 'travel-popup'; travelPopup.className = MENU_CLASS_NAME + ' agentic-menu-popup travel-popup';
