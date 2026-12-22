@@ -1,4 +1,4 @@
-import {createMenuIndicator, MENU_CLASS_NAME, menuOptionClassName} from 'menu-owner';
+import {createMenuIndicator, createMenuSection, MENU_CLASS_NAME, menuOptionClassName} from 'menu-owner';
 import {createDesignIcon} from 'design-icons';
 import {readFilter, setFilter} from './filter-values.mjs';
 import {bindToolbarPopover} from './toolbar-popover.mjs';
@@ -32,7 +32,8 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
   trigger.append(createDesignIcon(icon), text, chevron);
   select.after(trigger);
   let menu = null, release, showAllPlanning = false, showMalaysia = false;
-  let malaysiaStates, malaysiaState = null, malaysiaError = false;
+  let malaysiaStates, malaysiaError = false;
+  const expandedStates = new Set();
   function close(focus = false) {
     release?.(); release = undefined; menu?.remove(); menu = null;
     trigger.setAttribute('aria-expanded', 'false'); trigger.removeAttribute('aria-controls');
@@ -60,55 +61,52 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
     container.setAttribute('role', 'none'); options.className = 'toolbar-multi-options'; options.setAttribute('role', 'none');
     function populate() {
       options.replaceChildren();
-      function action(name, tag, activate, attributes = {}) {
+      function action(name, tag, activate, parent = options, description = '') {
         const item = document.createElement('li'), choice = document.createElement('button');
         const title = document.createElement('span');
         item.setAttribute('role', 'none'); choice.type = 'button'; choice.tabIndex = -1;
         choice.setAttribute('role', 'menuitem'); choice.setAttribute('aria-label', name);
         choice.className = menuOptionClassName(false) + ' touch-action';
-        title.className = 'agentic-menu-label'; title.textContent = name; choice.append(title);
-        for (const [key, value] of Object.entries(attributes)) choice.setAttribute(key, value);
+        title.className = 'agentic-menu-label'; title.textContent = name + (description ? ' · ' + description : ''); choice.append(title);
+        if (description) choice.setAttribute('aria-description', description);
         if (tag) {
           const badge = document.createElement('span'); badge.className = 'planning-area-tag';
           badge.textContent = tag; choice.append(badge);
         }
-        choice.addEventListener('click', activate); item.append(choice); options.append(item);
+        choice.addEventListener('click', activate); item.append(choice); parent.append(item);
         return choice;
       }
       if (onMalaysia) {
-        action('Malaysia', 'States and districts', async () => {
-          showMalaysia = !showMalaysia; malaysiaState = null;
-          if (showMalaysia && !malaysiaStates) {
-            const opened = menu;
-            try { malaysiaStates = (await import('./malaysia-explorer.mjs')).malaysiaStates; }
-            catch (error) { console.error('Malaysia areas unavailable', error); malaysiaError = true; }
-            if (menu !== opened) return;
-          }
-          populate(); refresh(); options.querySelector('[data-malaysia-toggle]')?.focus({preventScroll:true});
-        }, {'data-malaysia-toggle':'', 'aria-expanded':String(showMalaysia)});
-        if (showMalaysia && malaysiaError) action('Retry Malaysia areas', '', () => {
-          malaysiaError = false; showMalaysia = false; options.querySelector('[data-malaysia-toggle]')?.click();
-        });
-        if (showMalaysia && malaysiaStates) {
-          action('All Malaysia', '', () => { malaysiaState = null; onMalaysia(); close(true); });
-          const selected = malaysiaStates.find(item => item.name === malaysiaState);
-          if (selected) {
-            action('Back to Malaysia states', '', () => {
-              malaysiaState = null; populate(); refresh();
-              options.querySelector('[data-malaysia-toggle]')?.focus({preventScroll:true});
-            });
-            for (const district of selected.districts) action(district.name, selected.name, () => {
-              onMalaysia(selected.name, district.name); close(true);
-            });
-          } else {
-            for (const state of [...malaysiaStates].sort((a,b) => a.name.localeCompare(b.name))) {
-              action(state.name, 'State or territory', () => {
-                malaysiaState = state.name; onMalaysia(state.name); populate(); refresh();
-                options.querySelector('[data-malaysia-toggle]')?.focus({preventScroll:true});
-              });
-            }
+        const country = createMenuSection({id:menu.id + '-malaysia', label:'Malaysia', description:'Adm 0', expanded:showMalaysia,
+          onExpandedChange: expanded => { showMalaysia = expanded; if (expanded) void fillMalaysia(); }});
+        options.append(country.element);
+        function renderMalaysia() {
+          country.group.replaceChildren();
+          action('All Malaysia', '', () => { onMalaysia(); close(true); }, country.group);
+          for (const [index, state] of [...malaysiaStates].sort((a,b) => a.name.localeCompare(b.name)).entries()) {
+            const section = createMenuSection({id:menu.id + '-malaysia-state-' + index, label:state.name,
+              description:'Adm 1', expanded:expandedStates.has(state.name),
+              onExpandedChange: expanded => expanded ? expandedStates.add(state.name) : expandedStates.delete(state.name)});
+            action('All ' + state.name, '', () => { onMalaysia(state.name); close(true); }, section.group);
+            for (const district of state.districts) action(district.name, '', () => {
+              onMalaysia(state.name, district.name); close(true);
+            }, section.group, 'Adm 2');
+            country.group.append(section.element);
           }
         }
+        async function fillMalaysia() {
+          if (!malaysiaStates) {
+            const opened = menu;
+            try { malaysiaStates = (await import('./malaysia-explorer.mjs')).malaysiaStates; malaysiaError = false; }
+            catch (error) { console.error('Malaysia areas unavailable', error); malaysiaError = true; }
+            if (menu !== opened || !country.element.isConnected) return;
+          }
+          if (malaysiaError) {
+            country.group.replaceChildren();
+            action('Retry Malaysia areas', '', () => { void fillMalaysia(); }, country.group);
+          } else renderMalaysia();
+        }
+        if (showMalaysia) queueMicrotask(() => { if (country.element.isConnected) void fillMalaysia(); });
       }
       if (planning?.length) {
         const row = document.createElement('li'), toggle = document.createElement('button'), title = document.createElement('span');
