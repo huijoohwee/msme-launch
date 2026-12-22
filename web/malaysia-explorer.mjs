@@ -22,7 +22,8 @@ export function mountMalaysiaExplorer(host, onFocus) {
   for (const item of [...states].sort((a,b) => a.name.localeCompare(b.name))) state.add(new Option(item.name, item.name));
   const reset = doc.createElement('button'); reset.type = 'button'; reset.textContent = 'Return to Singapore';
   reset.className = 'agentic-form-control';
-  content.append(note, reset); details.append(summary, content); host.append(details);
+  content.append(note, reset); details.append(summary, content);
+  host.insertBefore(details, host.querySelector('.agentic-map-actions'));
   for (const type of ['pointerdown', 'wheel', 'dblclick']) details.addEventListener(type, event => event.stopPropagation());
   const selected = () => states.find(item => item.name === state.value);
   function fillDistricts() {
