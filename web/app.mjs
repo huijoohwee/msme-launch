@@ -89,7 +89,8 @@ if (review) {
     content.append(note);
   }
   const mapCredit = el('div', undefined, 'source-map-credit agentic-panel-section-description'); mapCredit.id = 'info-map-credit';
-  const mapRendererInfo = el('div', 'Both choices use bundled data. Offline Map uses MapLibre GL when available, with an SVG fallback.', 'agentic-panel-section-description');
+  const mapRendererInfo = el('div', $('online-map-note').textContent, 'agentic-panel-section-description');
+  mapRendererInfo.append(' ', ...[...$('online-credit').childNodes].map(node => node.cloneNode(true)));
   content.append(mapRendererInfo);
   mapCredit.append($('map-credit').content.cloneNode(true)); const credits = document.querySelector('footer a'); credits.classList.add('agentic-panel-section-description'); content.append(mapCredit, credits); document.querySelector('footer').remove(); $('heading').closest('.agentic-dashboard-header').remove(); $('main').setAttribute('aria-label', 'Singapore venue directory'); $('detail-drawer').append(notice);
 }

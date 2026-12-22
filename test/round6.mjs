@@ -8,7 +8,9 @@ const style={version:8,sources:{o:{type:'vector',tiles:[HOST+'/planet/{z}/{x}/{y
   layers:[{id:'background',type:'background',paint:{'background-color':'#dfe8dc'}},{id:'water',type:'fill',source:'o','source-layer':'water',paint:{'fill-color':'#9cc'}}]};
 const cors={'access-control-allow-origin':'*'};
 const selected=page=>page.getByRole('region',{name:'Selected business'});
-const toggle=page=>page.getByRole('button',{name:'Online map',exact:true});
+const toggle=page=>page.getByRole('radio',{name:'2D Modern',exact:true});
+const globe=page=>page.getByRole('radio',{name:'3D Modern',exact:true});
+const offline=page=>page.getByRole('radio',{name:'Offline directory',exact:true});
 const until=async(check,what,ms=20000)=>{
   const end=Date.now()+ms;
   while (Date.now()<end) { if (await check()) return; await new Promise(done=>setTimeout(done,100)); }
@@ -42,10 +44,10 @@ async function open(browser,url,width,{noWebgl=false,mode='serve'}={}) {
 const mapReady=page=>page.locator('.agentic-map-group, .agentic-map-marker[data-id]:not([hidden]), svg.agentic-geo-svg [aria-label^="Select"]').first().waitFor({timeout:20000});
 const pin=(page,id)=>page.locator('.agentic-map-marker[data-id='+id+']');
 const view=page=>page.locator('#map').getAttribute('data-view');
-// A pin's offset from the middle of the map moves only when the centre or zoom moves, not when the credit line resizes the map.
+// The selected pin keeps its viewport anchor when the credit line resizes the map.
 const offset=async(page,id)=>{
   const [pinBox,mapBox]=await Promise.all([pin(page,id).boundingBox(),page.locator('#map').boundingBox()]);
-  return {x:pinBox.x+pinBox.width/2-mapBox.x-mapBox.width/2,y:pinBox.y+pinBox.height/2-mapBox.y-mapBox.height/2};
+  return {x:pinBox.x+pinBox.width/2-mapBox.x,y:pinBox.y+pinBox.height/2-mapBox.y};
 };
 // Open one business with a saved walking path, as a visitor would from the list.
 async function selectStitch(page,url) {
@@ -110,7 +112,7 @@ async function checkOnline(browser,url,width) {
   // Disclosure beside the control: host and size, no result counts (ML-A5).
   const control=toggle(page);
   await control.waitFor();
-  assert.equal(await control.getAttribute('aria-pressed'),'false');
+  assert.equal(await control.getAttribute('aria-checked'),'false');
   assert.equal(await control.isEnabled(),true);
   const note=await page.locator('#online-map-note').textContent();
   assert.ok(note.includes('tiles.openfreemap.org') && note.includes('about 1 to 2 MB'),note);
@@ -129,7 +131,7 @@ async function checkOnline(browser,url,width) {
   await until(()=>seen.length>0,'the tile host to be asked');
   await page.waitForTimeout(500);
   assert.equal(await view(page),'2d-modern');
-  assert.equal(await control.getAttribute('aria-pressed'),'true');
+  assert.equal(await control.getAttribute('aria-checked'),'true');
   // Only that host after the tap, and it learns the page origin and nothing more.
   assert.ok(external.length>0 && external.every(item=>item.startsWith(HOST+'/')),external.join(' '));
   assert.ok(seen.every(item=>item.referer===url+'/'),JSON.stringify(seen));
@@ -152,10 +154,16 @@ async function checkOnline(browser,url,width) {
   // The choice is in no link and is not stored.
   assert.equal(/online|openfree/i.test(hash),false);
   assert.equal(await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage])),'[{},{}]');
-  // Turning it off returns to the offline map with the same selection.
-  await control.click();
+  // The globe uses Geo's modern style and returns to the same flat camera.
+  const previousRequests=seen.length;
+  await globe(page).click();
+  await until(async()=>await view(page)==='3d-modern','the modern globe');
+  await until(()=>seen.slice(previousRequests).some(item=>item.url.endsWith('/styles/liberty')),'the globe style');
+  assert.equal(await globe(page).getAttribute('aria-checked'),'true');
+  // Returning to the offline map preserves the selected business.
+  await offline(page).click();
   await until(async()=>await view(page)==='offline-directory','the offline map');
-  assert.equal(await control.getAttribute('aria-pressed'),'false');
+  assert.equal(await control.getAttribute('aria-checked'),'false');
   assert.equal(await page.locator('#online-credit').isVisible(),false);
   assert.equal(await pin(page,'second-stitch').getAttribute('aria-pressed'),'true');
   assert.ok((await selected(page).getByRole('button',{name:/Walk to/}).count())>0);
@@ -163,7 +171,7 @@ async function checkOnline(browser,url,width) {
   const fresh=await ctx.newPage();
   await fresh.goto(url+'/#map'); await mapReady(fresh);
   assert.equal(await view(fresh),'offline-directory');
-  assert.equal(await toggle(fresh).getAttribute('aria-pressed'),'false');
+  assert.equal(await toggle(fresh).getAttribute('aria-checked'),'false');
   assert.deepEqual(errors,[]);
   await ctx.close();
 }
@@ -175,7 +183,7 @@ async function checkBlocked(browser,url,width) {
   await toggle(page).click();
   await page.locator('#online-map-state').getByText('The online map could not load. Showing the offline map.').waitFor({timeout:20000});
   assert.equal(await view(page),'offline-directory');
-  assert.equal(await toggle(page).getAttribute('aria-pressed'),'false');
+  assert.equal(await toggle(page).getAttribute('aria-checked'),'false');
   assert.equal(await page.locator('#online-credit').isVisible(),false);
   assert.equal(await pin(page,'second-stitch').getAttribute('aria-pressed'),'true');
   assert.ok((await selected(page).getByRole('button',{name:/Walk to/}).count())>0);

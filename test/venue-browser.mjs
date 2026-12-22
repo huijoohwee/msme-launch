@@ -221,21 +221,15 @@ export async function checkVenueReview(browser) {
         assert.equal(await page.locator('#map-panel [data-agentic-map-toggle], #map-panel .agentic-map-actions button').count(),0);
         assert.equal(await page.locator('#map-panel .agentic-map-attribution').count(),0);
         if (!await page.locator('#map-options-popup').isVisible()) await page.locator('#browse-map').click();
-        assert.equal(await page.getByRole('menu',{name:'Map options'}).locator('button').count(),4);
-        const rendererInfo='Both choices use bundled data. Offline Map uses MapLibre GL when available, with an SVG fallback.';
-        assert.equal(await page.getByRole('menu',{name:'Map options'}).getByText(rendererInfo,{exact:true}).count(),0);
-        assert.equal(await page.getByRole('menu',{name:'Map options'}).locator('button svg:not(.agentic-menu-mark)').count(),4);
-        const offlineMap=page.getByRole('menuitemradio',{name:'Offline Map (Default)'});
-        const mapLibre=page.getByRole('menuitemradio',{name:'MapLibre GL'});
+        assert.equal(await page.getByRole('menu',{name:'Map options'}).locator('button').count(),5);
+        assert.equal(await page.getByRole('menu',{name:'Map options'}).getByText('Modern views load tiles',{exact:false}).count(),0);
+        assert.equal(await page.getByRole('menu',{name:'Map options'}).locator('button svg:not(.agentic-menu-mark)').count(),5);
+        const offlineMap=page.getByRole('menuitemradio',{name:'Offline directory'});
         assert.equal(await offlineMap.getAttribute('aria-checked'),'true');
-        assert.equal(await mapLibre.getAttribute('aria-checked'),'false');
-        if (await mapLibre.isEnabled()) {
-          await mapLibre.click();
-          assert.equal(await mapLibre.getAttribute('aria-checked'),'true');
-          assert.equal(await offlineMap.getAttribute('aria-checked'),'false');
-          assert.equal(await page.locator('#map').getAttribute('data-view'),'offline-directory');
-          await offlineMap.click();
-          assert.equal(await offlineMap.getAttribute('aria-checked'),'true');
+        for (const name of ['2D Modern','3D Modern']) {
+          const option=page.getByRole('menuitemradio',{name,exact:true});
+          assert.equal(await option.getAttribute('aria-checked'),'false');
+          assert.equal(await option.isEnabled(),await page.locator('#map canvas.maplibregl-canvas').count()>0);
         }
         const toolbarBox=await page.locator('.app-bar nav').boundingBox();
         const menuEdge=await page.locator('#map-options-popup').evaluate(node=>{
@@ -250,7 +244,7 @@ export async function checkVenueReview(browser) {
         assert.equal(await page.locator('#online-map').isVisible(),false);
         await page.getByRole('button',{name:'Listings',exact:true}).click();
         await page.getByRole('tab',{name:'Info',exact:true}).click();
-        await page.getByText(rendererInfo,{exact:true}).waitFor({state:'visible'});
+        await page.locator('#detail-drawer-info').getByText('Modern views load tiles',{exact:false}).waitFor({state:'visible'});
         await page.getByRole('tab',{name:'Listings',exact:true}).click();
         await searchButton.click(); await search.fill('012341');
         await page.evaluate(()=>navigator.serviceWorker.ready);

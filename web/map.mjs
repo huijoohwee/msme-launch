@@ -47,8 +47,7 @@ function keepVisibleAnchor(value, oldSize, newSize, inset) {
   return value >= 0 && value <= oldSize ? Math.max(inset, Math.min(value, Math.max(inset, newSize-inset))) : value;
 }
 
-// The opt-in online view (ML-F26) is Geo's 2d-modern. It skips the offline-only palette and walking-path layers.
-// shortcut: any map error returns to the offline map, even one failed tile. Upgrade if OpenFreeMap proves flaky (ML-Q21).
+// Modern views use Geo's styles and projections. Failed online views return to the local directory.
 export function openMap(container, onPick, onError, onViewport, onPreview, onGroup) {
   setWorkerUrl(new URL('./maplibre-gl-worker.js', import.meta.url).href);
   const palette = () => ({...readMapPalette(container), route: getComputedStyle(container).getPropertyValue('--kg-accent').trim()});
@@ -57,10 +56,10 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     attributionControl: false, dragRotate: false, pitchWithRotate: false, canvasContextAttributes: {antialias: true},
   };
   const create = options => new CityMap(options);
-  const open = (online, camera) => online
-    ? openMapLibreView('2d-modern', create, {...common, ...camera, style: geoView('2d-modern').styleUrl})
+  const open = (id, camera) => id !== 'offline-directory'
+    ? openMapLibreView(id, create, {...common, minZoom: 0, ...camera, style: geoView(id).styleUrl})
     : tryOpenOfflineDirectory(create, {...common, ...camera, style: directoryStyle(pack, palette())});
-  let map = open(false, home), online = false;
+  let viewId = 'offline-directory', map = open(viewId, home), online = false, flatCamera = null, offlineCamera = null;
   if (!map) return svgDirectory(container, onPick, palette, onPreview);
   container.dataset.view = 'offline-directory';
   const markers = new Map(), rowsById = new Map();
@@ -117,7 +116,9 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
       if (next !== map) return;
       if (!online) return onError(event);
       // The offline map still works, so a failed online view returns to it. Leaving waits a tick: this runs inside the map's own event.
-      setTimeout(() => { if (online) { setOnline(false); onFail(); } });
+      setTimeout(() => {
+        if (next === map && online) { const fail = onFail; setView('offline-directory'); fail?.(); }
+      });
     });
     map.on('zoom', () => { layoutGroups(); syncCallout(); });
     map.on('move', queueViewport);
@@ -161,18 +162,25 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     edgeMarker = new Marker({element: target}).setLngLat(polylineMidpoint(activeWalk.coordinates)).addTo(map);
   }
   // Same markers, groups, selection and camera on the other map. Nothing is kept for the next visit.
-  function setOnline(on, fail) {
-    if (on === online) return;
-    const camera = {center: map.getCenter().toArray(), zoom: map.getZoom()};
+  function setView(id, fail) {
+    if (!['offline-directory', '2d-modern', '3d-modern'].includes(id)) throw new RangeError('Unsupported map view: ' + id);
+    if (id === viewId) return;
+    let camera = {center: map.getCenter().toArray(), zoom: map.getZoom()};
+    if (viewId === 'offline-directory') offlineCamera = camera;
+    if (id === 'offline-directory' && offlineCamera) { camera = offlineCamera; offlineCamera = null; flatCamera = null; }
+    else if (id === '3d-modern') { flatCamera = camera; camera = {...camera, zoom: 3}; }
+    else if (viewId === '3d-modern' && flatCamera) { camera = flatCamera; flatCamera = null; }
     unmountAreas?.(); unmountAreas = null;
     map.remove();
     edgeMarker = null;
-    online = on; if (on) onFail = fail; activeWalk = null;
-    try { attach(open(on, camera)); } catch (error) {
-      if (!on) throw error;
-      online = false; attach(open(false, camera)); setTimeout(fail);
+    viewId = id; online = id !== 'offline-directory'; if (online) onFail = fail; activeWalk = null;
+    try { attach(open(id, camera)); } catch (error) {
+      if (!online) throw error;
+      viewId = 'offline-directory'; online = false;
+      attach(open(viewId, offlineCamera ?? camera)); offlineCamera = null; flatCamera = null;
+      if (fail) setTimeout(fail);
     }
-    container.dataset.view = online ? '2d-modern' : 'offline-directory';
+    container.dataset.view = viewId;
     layoutGroups(); queueViewport();
   }
   attach(map);
@@ -321,8 +329,8 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
   }
   return {
     renderer: 'maplibre', updateTheme, update, fit, focusPin, preview, walks,
-    setWalk, setBadges, restoreCamera, setOnline,
-    setReach(value) { reachOverlay = value; reachLayer.set(value); }, get online() { return online; },
+    setWalk, setBadges, restoreCamera, setView,
+    setReach(value) { reachOverlay = value; reachLayer.set(value); }, get online() { return online; }, get viewId() { return viewId; },
     inView: point => isPointInMapViewport(map, point),
     camera: () => ({center: map.getCenter().toArray(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch()}),
   };
