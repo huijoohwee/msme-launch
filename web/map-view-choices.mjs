@@ -4,11 +4,22 @@ import {createMenuIndicator, menuOptionClassName} from 'menu-owner';
 
 // The product exposes the local directory and Geo's two modern views.
 export function mountGeoViewChoices(host, {menu = false, onSelect}) {
+  const views = ['offline-directory', '2d-modern', '3d-modern'].map(geoView);
+  if (!menu) {
+    const select = document.createElement('select');
+    select.className = 'agentic-form-control'; select.setAttribute('aria-label', 'Map view');
+    for (const view of views) select.add(new Option(view.label, view.id));
+    select.addEventListener('change', () => onSelect(select.value)); host.replaceChildren(select);
+    return {sync(id, onlineAvailable) {
+      select.value = id; select.disabled = !onlineAvailable && id === 'offline-directory';
+      for (const option of select.options) option.disabled = option.value !== 'offline-directory' && !onlineAvailable && option.value !== id;
+    }};
+  }
   const group = document.createElement('div');
   group.setAttribute('role', menu ? 'group' : 'radiogroup');
   group.setAttribute('aria-label', 'Map view');
-  const choices = ['offline-directory', '2d-modern', '3d-modern'].map(id => {
-    const view = geoView(id), option = document.createElement('button');
+  const choices = views.map(view => {
+    const {id} = view, option = document.createElement('button');
     option.type = 'button'; option.dataset.geoView = id;
     option.setAttribute('role', menu ? 'menuitemradio' : 'radio');
     option.append(createDesignIcon(id === 'offline-directory' ? 'Map' : id === '2d-modern' ? 'Map' : 'Globe2'), view.label);

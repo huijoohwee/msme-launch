@@ -144,8 +144,7 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
 .phone-bar > button[data-active]::after { content:"\2022"; margin-inline-start:4px }
 /* ML-F26: the online map control sits above the panel. Its notes are small print. */
 #online-map { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; padding:4px 8px; border-bottom:var(--kg-surface-border); background:var(--kg-surface-bg) }
-#map-view-choices > div { display:flex; flex-wrap:wrap; gap:4px }
-#map-view-choices [aria-checked=true] { color:var(--agentic-control-selected-foreground); background:var(--kg-accent-soft-bg) }
+#map-view-choices select { inline-size:auto; max-inline-size:100% }
 #online-map > p { flex:1 1 12rem; margin:0; font-size:var(--kg-text-xs); color:var(--kg-text-secondary) }
 #online-map > p:empty, #online-map > [hidden] { display:none }
 #map { position:relative }
