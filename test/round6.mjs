@@ -243,6 +243,15 @@ async function checkMalaysiaExplorer(browser,url,width,noWebgl) {
   await explorer.locator('summary').click();
   const state=explorer.getByLabel('State or territory'), district=explorer.getByLabel('District');
   assert.equal(await state.locator('option').count(),17);
+  if (width === 1280) await page.evaluate(()=>{
+    const map=document.querySelector('#map').getBoundingClientRect();
+    const root=document.createElement('div'), panel=document.createElement('aside');
+    root.dataset.agenticFloatingPanelPlacement='viewport-overlay';
+    root.id='test-map-overlay'; panel.className='agentic-base-floating-panel';
+    Object.assign(panel.style,{position:'fixed',left:(map.left+map.width*.45)+'px',
+      top:map.top+'px',width:(map.width*.55)+'px',height:map.height+'px',pointerEvents:'none'});
+    root.append(panel); document.body.append(root);
+  });
   if (noWebgl) await until(async()=>await page.locator('.agentic-geo-svg .agentic-geo-area').count() >= 16,'Malaysia state boundaries');
   await state.selectOption('Sabah');
   assert.equal(await district.locator('option').count(),28);
@@ -252,6 +261,14 @@ async function checkMalaysiaExplorer(browser,url,width,noWebgl) {
     await until(async()=>await page.locator('.agentic-geo-svg .agentic-geo-area').count() >= 27,'Sabah district boundaries');
   } else {
     await page.getByRole('img',{name:'Sandakan · Sabah'}).waitFor();
+  }
+  if (width === 1280) {
+    await until(async()=>await page.evaluate(()=>{
+      const marker=document.querySelector('[aria-label="Sandakan · Sabah"]');
+      const panel=document.querySelector('#test-map-overlay > aside');
+      return marker && marker.getBoundingClientRect().right < panel.getBoundingClientRect().left;
+    }),'district to fit beside the floating panel');
+    await page.locator('#test-map-overlay').evaluate(node=>node.remove());
   }
   await explorer.getByRole('button',{name:'Return to Singapore'}).click();
   assert.equal(await state.inputValue(),'');

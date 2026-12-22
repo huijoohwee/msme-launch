@@ -43,6 +43,34 @@ function safePadding(container, {top = 36, right = 36, bottom = 36, left = 36}) 
   return {top: t, right: r, bottom: b, left: l};
 }
 
+// Fit regional bounds into the largest visible part of the map when a shared
+// floating panel overlaps it. The phone sheet is already included in the inset.
+function regionPadding(container) {
+  const rect = container.getBoundingClientRect(), w = container.clientWidth, h = container.clientHeight;
+  const base = safePadding(container, {top:38, right:48, bottom:38 + sheetOverlap(container), left:38});
+  let free = {left:base.left, right:w-base.right, top:base.top, bottom:h-base.bottom};
+  let occluded = false;
+  const panels = container.ownerDocument.querySelectorAll(
+    '[data-agentic-floating-panel-placement="viewport-overlay"] > .agentic-base-floating-panel');
+  for (const panel of panels) {
+    const box = panel.getBoundingClientRect(), gap = 12;
+    if (!box.width || !box.height || getComputedStyle(panel).visibility === 'hidden') continue;
+    const cut = {left:box.left-rect.left-gap, right:box.right-rect.left+gap,
+      top:box.top-rect.top-gap, bottom:box.bottom-rect.top+gap};
+    if (cut.left >= free.right || cut.right <= free.left || cut.top >= free.bottom || cut.bottom <= free.top) continue;
+    const choices = [
+      {...free, right:Math.min(free.right, cut.left)}, {...free, left:Math.max(free.left, cut.right)},
+      {...free, bottom:Math.min(free.bottom, cut.top)}, {...free, top:Math.max(free.top, cut.bottom)},
+    ].filter(r => r.right-r.left >= 32 && r.bottom-r.top >= 32);
+    if (!choices.length) continue;
+    const area = r => (r.right-r.left)*(r.bottom-r.top);
+    free = choices.sort((a,b) => area(b)-area(a))[0];
+    occluded = true;
+  }
+  return {padding:safePadding(container, {top:Math.round(free.top), right:Math.round(w-free.right),
+    bottom:Math.round(h-free.bottom), left:Math.round(free.left)}), occluded};
+}
+
 function keepVisibleAnchor(value, oldSize, newSize, inset) {
   return value >= 0 && value <= oldSize ? Math.max(inset, Math.min(value, Math.max(inset, newSize-inset))) : value;
 }
@@ -366,7 +394,8 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     const mapRect = container.getBoundingClientRect(), sheetRect = sheet?.getBoundingClientRect();
     const overlap = sheetRect && sheetRect.left < mapRect.right && sheetRect.right > mapRect.left &&
       sheetRect.top > mapRect.top && sheetRect.top < mapRect.bottom ? mapRect.bottom - sheetRect.top : 0;
-    const padding = safePadding(container, {top:38,right:48,bottom:38 + Math.max(overlap,sheetOverlap(container)),left:38});
+    const padding = regionPadding(container).padding;
+    padding.bottom = Math.max(padding.bottom, safePadding(container, {top:38,right:48,bottom:38+overlap,left:38}).bottom);
     const heightFactor = container.clientHeight / Math.max(32, container.clientHeight - padding.top - padding.bottom);
     const lngPad = Math.max(10, east-west), latPad = Math.max(10, (north-south) * heightFactor);
     map.setMinZoom(3);
@@ -424,7 +453,7 @@ function svgDirectory(container, onPick, palette, onPreview) {
     svg.setAttribute('viewBox', `${view.x + (x-wantedX)*view.width/rect.width} ${view.y + (y-wantedY)*view.height/rect.height} ${view.width} ${view.height}`);
   }
   function fit(preserve = false) {
-    const previous = preserve ? frame(renderedSvg) : null;
+    const previous = preserve && !regionFocus ? frame(renderedSvg) : null;
     const anchor = preserve && lastAnchor?.id === selectedId ? lastAnchor : null;
     const places = regionFocus
       ? [{id:'malaysia-focus', label:regionFocus.label, point:regionFocus.point, selectable:false}]
@@ -498,6 +527,21 @@ function svgDirectory(container, onPick, palette, onPreview) {
     else container.prepend(svg);
     renderedSvg = svg;
     restoreFrame(svg, previous);
+    if (regionFocus && container.clientWidth && container.clientHeight) {
+      const {padding, occluded} = regionPadding(container);
+      if (occluded) {
+        const w = container.clientWidth, h = container.clientHeight;
+        const width = w-padding.left-padding.right, height = h-padding.top-padding.bottom;
+        const scale = Math.min(width/w, height/h);
+        const x = w/2-(padding.left+width/2)/scale, y = h/2-(padding.top+height/2)/scale;
+        svg.setAttribute('viewBox', `${x} ${y} ${w/scale} ${h/scale}`);
+        const water = svg.firstElementChild;
+        if (water?.localName === 'rect') {
+          water.setAttribute('x', x); water.setAttribute('y', y);
+          water.setAttribute('width', w/scale); water.setAttribute('height', h/scale);
+        }
+      }
+    }
     if (previous && anchor) restoreAnchor(svg, anchor);
     rememberAnchor();
     if (callout.element.parentElement !== container) container.append(callout.element);
