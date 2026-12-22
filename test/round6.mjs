@@ -158,6 +158,29 @@ async function checkOnline(browser,url,width) {
   await until(async()=>await view(page)==='3d-modern','the modern globe');
   await until(()=>seen.slice(previousRequests).some(item=>item.url.endsWith('/styles/liberty')),'the globe style');
   assert.equal(await control.inputValue(),'3d-modern');
+  // Zoom out and drag across the globe. Tile buffers and parent tiles can extend
+  // one tile beyond the regional bounds, but global overview tiles must stay unloaded.
+  const canvas=await page.locator('#map canvas.maplibregl-canvas').boundingBox();
+  assert.ok(canvas);
+  await page.mouse.move(canvas.x+canvas.width/2,canvas.y+canvas.height/2);
+  await page.mouse.wheel(0,20000);
+  await page.waitForTimeout(1200);
+  await page.mouse.down();
+  await page.mouse.move(canvas.x+8,canvas.y+8,{steps:12});
+  await page.mouse.up();
+  await page.waitForTimeout(800);
+  const tiles=seen.slice(previousRequests).flatMap(({url})=>{
+    const match=/\/planet\/(\d+)\/(\d+)\/(\d+)\.pbf/.exec(url);
+    return match ? [match.slice(1).map(Number)] : [];
+  });
+  assert.ok(tiles.length,'regional tiles requested');
+  for (const [z,x,y] of tiles) {
+    const n=2**z, tileX=lng=>(lng+180)/360*n;
+    const tileY=lat=>(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*n;
+    assert.ok(z>=4 && x>=Math.floor(tileX(99.64))-1 && x<=Math.floor(tileX(119.28))+1
+      && y>=Math.floor(tileY(7.36))-1 && y<=Math.floor(tileY(0.85))+1,
+    'tile outside regional extent and buffer: '+[z,x,y]);
+  }
   // Returning to the offline map preserves the selected business.
   await control.selectOption('offline-directory');
   await until(async()=>await view(page)==='offline-directory','the offline map');
