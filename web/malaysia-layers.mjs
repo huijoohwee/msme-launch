@@ -1,6 +1,7 @@
 import {states} from 'malaysia-area-data';
 import {loadMalaysiaStates, loadMalaysiaDistricts} from 'malaysia-admin-owner';
 import {geographicBounds} from 'geo-owner';
+import {boundaryLineStyle} from 'directory-style';
 import {mountMapAreas} from './map-areas.mjs';
 
 const empty = {type:'FeatureCollection', features:[]};
@@ -14,13 +15,11 @@ export function mountMalaysiaLayers(map, palette, onError) {
   let removeStates = () => {}, removeDistricts = () => {};
   let stateBounds = new Map();
   const metadata = new Map(states.map(state => [state.name, state]));
-  const color = () => palette().boundary;
   map.addSource('malaysia-states', {type:'geojson', data:empty});
   map.addSource('malaysia-districts', {type:'geojson', data:empty});
-  for (const [id, width, opacity] of [['malaysia-districts', 1, 0.85], ['malaysia-states', 1.6, 1]]) {
-    map.addLayer({id:id+'-border', type:'line', source:id,
-      layout:{'line-join':'round', 'line-cap':'round'},
-      paint:{'line-color':color(), 'line-width':width, 'line-opacity':opacity}});
+  // Adm 0 is the shared land coastline. Adm 1 and 2 use Singapore's area stroke.
+  for (const id of ['malaysia-districts', 'malaysia-states']) {
+    map.addLayer({id:id+'-border', source:id, ...boundaryLineStyle(palette(), 'area')});
   }
   const setData = (id, data) => map.getSource(id).setData(data).catch(error => { if (!disposed) onError(error); });
   function intersects(bounds, viewport) {
@@ -74,7 +73,9 @@ export function mountMalaysiaLayers(map, palette, onError) {
   return {
     focus(state) { focusedState = state ?? null; void refresh(); },
     updateTheme() {
-      for (const id of ['malaysia-states-border', 'malaysia-districts-border']) map.setPaintProperty(id, 'line-color', color());
+      const {paint} = boundaryLineStyle(palette(), 'area');
+      for (const id of ['malaysia-states-border', 'malaysia-districts-border'])
+        for (const [key, value] of Object.entries(paint)) map.setPaintProperty(id, key, value);
     },
     remove() {
       disposed = true; request++;
