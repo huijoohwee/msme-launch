@@ -39,6 +39,13 @@ export async function checkVenueReview(browser) {
         assert.equal(await page.locator('#nav-board').isVisible(),false);
         const venuesPanel=page.getByRole('dialog',{name:'Listings'});
         await venuesPanel.waitFor({state:'visible'});
+        if (width === 1280) {
+          const explorer=page.locator('.malaysia-explorer');
+          await explorer.locator('summary').click();
+          await explorer.getByLabel('State or territory').selectOption('Sarawak');
+          await explorer.getByLabel('District').selectOption('Kuching');
+          await explorer.getByRole('button',{name:'Return to Singapore'}).click();
+        }
         await page.goto(host.url+'/#directory?q=Studio');
         await page.waitForFunction(()=>location.hash==='#map?q=Studio');
         await venuesPanel.waitFor({state:'visible'});
