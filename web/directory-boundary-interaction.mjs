@@ -1,5 +1,5 @@
 import {createDirectoryBoundaryPicker, directoryBoundaryLevel} from 'directory-boundaries';
-import {loadMalaysiaStates, loadMalaysiaDistricts} from 'malaysia-admin-owner';
+import {loadMalaysiaStates, loadMalaysiaDistricts, loadMalaysiaConstituencies} from 'malaysia-admin-owner';
 import {boundaryHighlightStyle} from 'directory-style';
 import {svgGeographicPoint, setSvgBoundaryHighlight} from 'svg-view';
 
@@ -8,6 +8,7 @@ let pickerPromise;
 function picker(pack) {
   return pickerPromise ??= loadMalaysiaStates().then(malaysiaStates => createDirectoryBoundaryPicker({
     countries:pack.land, malaysiaStates, singaporeAreas:pack.areas, loadDistricts:loadMalaysiaDistricts,
+    loadConstituencies:loadMalaysiaConstituencies,
   })).catch(error => { pickerPromise = null; throw error; });
 }
 

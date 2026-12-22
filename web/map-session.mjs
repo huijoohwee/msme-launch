@@ -516,18 +516,18 @@ export function createMapSession({
     }
   }
 
-  async function focusMalaysia(stateName, districtName) {
+  async function focusMalaysia(stateName, districtName, constituencyName) {
     const token = ++malaysiaRequest;
     try {
       const [{loadMalaysiaRegion}, view] = await Promise.all([
         import('./malaysia-areas.mjs'), loading ??= loadMap().catch(error => { loading = null; throw error; }),
       ]);
-      const region = await loadMalaysiaRegion(stateName, districtName);
+      const region = await loadMalaysiaRegion(stateName, districtName, constituencyName);
       if (token !== malaysiaRequest || !state.mapMode) return;
       if (view.online) selectView('offline-directory');
       cancelPhoneFit(); phoneFitDone = true; view.focusRegion(region); malaysiaFocused = true;
-      view.selectBoundary('Malaysia', districtName ? 2 : stateName ? 1 : 0,
-        districtName ?? stateName ?? 'Malaysia', districtName ? stateName : '');
+      view.selectBoundary('Malaysia', region.level,
+        constituencyName ?? districtName ?? stateName ?? 'Malaysia', constituencyName || districtName ? stateName : '');
     } catch (error) {
       console.error('Malaysia boundaries unavailable', error);
       if (token === malaysiaRequest) (mapPanel?.status ?? $('map-loading')).textContent = 'Malaysia boundaries unavailable. Try again.';

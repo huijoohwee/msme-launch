@@ -35,7 +35,7 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
   select.after(trigger);
   let menu = null, release, showAllPlanning = false, showMalaysia = false;
   let malaysiaStates, malaysiaError = false;
-  const expandedStates = new Set();
+  const expandedStates = new Set(), expandedDun = new Set();
   function close(focus = false) {
     release?.(); release = undefined; menu?.remove(); menu = null;
     trigger.setAttribute('aria-expanded', 'false'); trigger.removeAttribute('aria-controls');
@@ -94,6 +94,42 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
             for (const district of state.districts) action(district.name, '', () => {
               onMalaysia(state.name, district.name); close(true);
             }, section.group, 'Adm 2');
+            {
+              let loaded = false, loading = false;
+              const dun = createMenuSection({id:menu.id + '-malaysia-dun-' + index, label:'DUN constituencies',
+                description:'Adm 3', expanded:expandedDun.has(state.name),
+                onExpandedChange: expanded => {
+                  if (expanded) { expandedDun.add(state.name); void fillDun(); }
+                  else expandedDun.delete(state.name);
+                }});
+              async function fillDun() {
+                if (loaded || loading) return;
+                loading = true;
+                try {
+                  const {loadMalaysiaConstituencies} = await import('./malaysia-areas.mjs');
+                  const {features} = await loadMalaysiaConstituencies(state.name);
+                  if (!dun.element.isConnected) return;
+                  dun.group.replaceChildren();
+                  for (const {properties:{name}} of features) action(name, '', () => {
+                    onMalaysia(state.name, null, name); close(true);
+                  }, dun.group);
+                  if (!features.length) {
+                    const note = document.createElement('li');
+                    note.textContent = 'No state assembly constituencies';
+                    dun.group.append(note);
+                  }
+                  loaded = true;
+                } catch (error) {
+                  console.error('Malaysia constituencies unavailable', error);
+                  if (dun.element.isConnected) {
+                    dun.group.replaceChildren();
+                    action('Retry DUN constituencies', '', () => { void fillDun(); }, dun.group);
+                  }
+                } finally { loading = false; }
+              }
+              section.group.append(dun.element);
+              if (expandedDun.has(state.name)) queueMicrotask(() => { void fillDun(); });
+            }
             country.group.append(section.element);
           }
         }
