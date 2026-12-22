@@ -1,4 +1,4 @@
-import {Map as CityMap, Marker, NavigationControl, setWorkerUrl} from 'map-engine';
+import {Map as CityMap, LngLat, Marker, NavigationControl, setWorkerUrl} from 'map-engine';
 import {geographicBounds, groupScreenPoints} from 'geo-owner';
 import {polylineMidpoint} from 'geo-routes';
 import {geoView, openMapLibreView, tryOpenOfflineDirectory, isPointInMapViewport} from 'geo-views';
@@ -52,12 +52,30 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
   setWorkerUrl(new URL('./maplibre-gl-worker.js', import.meta.url).href);
   const palette = () => ({...readMapPalette(container), route: getComputedStyle(container).getPropertyValue('--kg-accent').trim()});
   const common = {
-    container, maxZoom: 16, minZoom: 8, locale: {'Map.Title': 'Singapore business locations'},
+    container, maxZoom: 16, minZoom: 5, maxBounds: directory.bounds, renderWorldCopies: false,
+    locale: {'Map.Title': 'Singapore and Malaysia business locations'},
     attributionControl: false, dragRotate: false, pitchWithRotate: false, canvasContextAttributes: {antialias: true},
   };
+  // The globe projection does not apply maxBounds. Constrain its camera using the
+  // same regional extent as the flat map, including the current viewport size.
+  function constrainGlobe(center, zoom) {
+    const [[west, south], [east, north]] = directory.bounds;
+    const x = lng => (lng + 180) / 360;
+    const y = lat => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2;
+    const width = Math.max(1, container.clientWidth), height = Math.max(1, container.clientHeight);
+    const minZoom = Math.log2(Math.max(width / (512 * (x(east) - x(west))),
+      height / (512 * (y(south) - y(north)))));
+    zoom = Math.min(common.maxZoom, Math.max(common.minZoom, minZoom + 1e-9, zoom));
+    const world = 512 * 2 ** zoom, dx = width / (2 * world), dy = height / (2 * world);
+    const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
+    const cx = clamp(x(center.lng), x(west) + dx, x(east) - dx);
+    const cy = clamp(y(Math.max(-85, Math.min(85, center.lat))), y(north) + dy, y(south) - dy);
+    return {center: new LngLat(cx * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - 2 * cy))) * 180 / Math.PI), zoom};
+  }
   const create = options => new CityMap(options);
   const open = (id, camera) => id !== 'offline-directory'
-    ? openMapLibreView(id, create, {...common, minZoom: 0, ...camera, style: geoView(id).styleUrl})
+    ? openMapLibreView(id, create, {...common, ...camera,
+      ...(id === '3d-modern' && {transformConstrain: constrainGlobe}), style: geoView(id).styleUrl})
     : tryOpenOfflineDirectory(create, {...common, ...camera, style: directoryStyle(pack, palette())});
   let viewId = 'offline-directory', map = open(viewId, home), online = false, flatCamera = null, offlineCamera = null;
   if (!map) return svgDirectory(container, onPick, palette, onPreview);
@@ -168,7 +186,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     let camera = {center: map.getCenter().toArray(), zoom: map.getZoom()};
     if (viewId === 'offline-directory') offlineCamera = camera;
     if (id === 'offline-directory' && offlineCamera) { camera = offlineCamera; offlineCamera = null; flatCamera = null; }
-    else if (id === '3d-modern') { flatCamera = camera; camera = {...camera, zoom: 3}; }
+    else if (id === '3d-modern') { flatCamera = camera; camera = {...camera, zoom: 6}; }
     else if (viewId === '3d-modern' && flatCamera) { camera = flatCamera; flatCamera = null; }
     unmountAreas?.(); unmountAreas = null;
     map.remove();
@@ -392,7 +410,7 @@ function svgDirectory(container, onPick, palette, onPreview) {
       : [];
     const selectedLineIds = selectedEdgeId && lineIds.includes(selectedEdgeId) ? [selectedEdgeId] : [];
     const svg = renderSvgView(container.ownerDocument, {
-      label: 'Singapore business locations · Offline directory · SVG fallback', places, layers, water: colors.water,
+      label: 'Singapore and Malaysia business locations · Offline directory · SVG fallback', places, layers, water: colors.water,
       lines, lineIds, lineLabels, selectedLineIds,
       width: Math.max(1, container.clientWidth), height: Math.max(1, container.clientHeight),
       onSelect: id => id.startsWith('reach-stop:') ? reachOverlay?.choose(id.slice(11)) : onPick(id, true),

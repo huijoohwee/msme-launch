@@ -41,7 +41,7 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
   }
   const {walks}=JSON.parse(await readFile(join(root,'data',sample?'sample-walks.json':'walks.json'),'utf8'));
   const {decodePolyline6ToLngLatPairs}=await ownerImport('agentic-geo','src/routes.mjs');
-  const {sphericalDistanceMeters}=await ownerImport('agentic-geo','src/core.mjs');
+  const {geographicBounds,sphericalDistanceMeters}=await ownerImport('agentic-geo','src/core.mjs');
   const paths=venues ? [] : editionWalks(walks,snapshot.listings,decodePolyline6ToLngLatPairs,sphericalDistanceMeters);
   const reviewCodes = Object.fromEntries(snapshot.listings.filter(row => row.reviewUrl).map(row => {
     const code = qrcode(0, 'M');
@@ -53,8 +53,11 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
   const graph=JSON.parse(await readFile(ownerFile('agentic-graph','canvas/package.json')));
   if(graph.devDependencies?.['maplibre-gl']!==require('maplibre-gl/package.json').version &&
      graph.dependencies?.['maplibre-gl']!==require('maplibre-gl/package.json').version) throw Error('graph-map-engine-pin-mismatch');
-  const directory = {...JSON.parse(await readFile(ownerFile('agentic-geo','data/land/singapore.json'))),
-    areas};
+  const singapore=JSON.parse(await readFile(ownerFile('agentic-geo','data/land/singapore.json')));
+  const malaysia=JSON.parse(await readFile(ownerFile('agentic-geo','data/land/malaysia.json')));
+  const land={type:'FeatureCollection',features:[singapore.land,malaysia]};
+  const bounds=geographicBounds([...singapore.land.geometry.coordinates.flat(1),...malaysia.geometry.coordinates.flat(2)]);
+  const directory={...singapore,land,areas,bounds};
   const editionPath=venues ? ['venue-review',staged.provenance.outputSha256] : [sample?'sample':'live'];
   const dist=join(root,dev?'.cache/dev':venues?'.cache':'dist',...editionPath);
   await mkdir(join(dist,'assets'),{recursive:true});
@@ -164,7 +167,7 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
     for (const path of Object.keys(result.metafile.inputs)) {
       const match=path.match(/(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/]+)/); if(match) packageNames.add(match[1]);
     }
-    const notices=['Singapore land geometry: Natural Earth (public domain), distributed in world-atlas 2.0.2.',
+    const notices=['Singapore and Malaysia land geometry: Natural Earth (public domain). Singapore distributed in world-atlas 2.0.2; Malaysia from Natural Earth v5.1.2.',
       'Contains simplified Master Plan 2019 Planning Area Boundary (No Sea), Urban Redevelopment Authority, accessed 2026-12-03. Source https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view · Singapore Open Data Licence https://data.gov.sg/open-data-licence'];
     if (venues) {
       const {source,sourceUrl,licence,licenceUrl,accessedOn}=snapshot.review.attribution;
