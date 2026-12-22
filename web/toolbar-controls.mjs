@@ -1,0 +1,97 @@
+import {MENU_CLASS_NAME} from 'menu-owner';
+import {createDesignIcon} from 'design-icons';
+import {mountToolbarMultiSelect} from './toolbar-multi-select.mjs';
+import {bindToolbarPopover} from './toolbar-popover.mjs';
+
+function mountPopup(trigger, popup, {onOpen, onClose, focus, recoverFocus} = {}) {
+  let release;
+  function close(restoreFocus = false) {
+    release?.(); release = undefined; popup.hidden = true; onClose?.();
+    trigger.setAttribute('aria-expanded', 'false'); trigger.removeAttribute('aria-controls');
+    if (restoreFocus && trigger.isConnected) trigger.focus({preventScroll:true});
+  }
+  function open() {
+    if (!popup.hidden) return;
+    popup.hidden = false; onOpen?.();
+    trigger.setAttribute('aria-expanded', 'true'); trigger.setAttribute('aria-controls', popup.id);
+    release = bindToolbarPopover(trigger, popup, close);
+  }
+  trigger.addEventListener('click', event => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (popup.hidden) { open(); focus?.(); } else close(true);
+  });
+  popup.addEventListener('focusout', () => setTimeout(() => {
+    // Switching travel modes can remove the focused control during rendering.
+    if (!popup.hidden && document.activeElement === document.body && recoverFocus) { recoverFocus(); return; }
+    if (!popup.hidden && !popup.contains(document.activeElement) && document.activeElement !== trigger) close();
+  }, 0));
+  return {open, close};
+}
+
+// The original selects and search input remain the authoritative filter controls.
+export function mountToolbarControls(searchTrigger, search, fields, travel, travelAvailable) {
+  const nav = searchTrigger.closest('nav');
+  nav.dataset.venueNavigation = '';
+  const mapTrigger = document.getElementById('browse-map');
+  mapTrigger.setAttribute('aria-expanded', 'false'); mapTrigger.setAttribute('aria-haspopup', 'menu'); mapTrigger.append(createDesignIcon('ChevronDown'));
+  mapTrigger.addEventListener('click', event => {
+    if (!document.getElementById('map-dock').hidden && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) event.preventDefault();
+  });
+  const mapPopup = document.createElement('section'); mapPopup.id = 'map-options-popup';
+  mapPopup.className = MENU_CLASS_NAME + ' agentic-menu-popup map-options-popup';
+  mapPopup.setAttribute('role', 'menu'); mapPopup.setAttribute('aria-label', 'Map options');
+  mapPopup.hidden = true; mapPopup.textContent = 'Loading map controls…'; document.body.append(mapPopup);
+  mountPopup(mapTrigger, mapPopup, {
+    focus: () => mapPopup.querySelector('button:not(:disabled)')?.focus({preventScroll:true}),
+  });
+  const travelTrigger = document.getElementById('travel-toggle');
+  const controls = fields.map(field => mountToolbarMultiSelect(travelTrigger, field));
+
+  const travelPopup = document.createElement('section');
+  travelPopup.id = 'travel-popup'; travelPopup.className = MENU_CLASS_NAME + ' agentic-menu-popup travel-popup';
+  travelPopup.setAttribute('role', 'region'); travelPopup.setAttribute('aria-label', 'Travel time controls');
+  travelPopup.hidden = true; travelPopup.append(travel); document.body.append(travelPopup);
+  travelTrigger.hidden = !travelAvailable;
+  const travelControl = mountPopup(travelTrigger, travelPopup, {
+    onOpen: () => { const details = travel.querySelector('.reach-settings'); if (details) details.open = true; },
+    focus: () => travel.querySelector('.reach-settings > summary')?.focus({preventScroll:true}),
+    recoverFocus: () => travel.querySelector('.reach-settings > summary')?.focus({preventScroll:true}),
+  });
+  travelPopup.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && event.target.matches('input, textarea, select')) { event.preventDefault(); event.stopPropagation(); travelControl.close(true); }
+  });
+
+  const field = search.closest('label'), label = field.textContent.trim();
+  search.setAttribute('aria-label', label);
+  for (const node of [...field.childNodes]) if (node.nodeType === Node.TEXT_NODE) node.remove();
+  const popup = document.createElement('section');
+  popup.id = 'venue-search-popup'; popup.className = MENU_CLASS_NAME + ' agentic-menu-popup venue-search-popup';
+  popup.setAttribute('role', 'search'); popup.setAttribute('aria-label', 'Venue search');
+  popup.hidden = true; popup.append(field); document.body.append(popup);
+  searchTrigger.hidden = false;
+  const nativeFocus = search.focus.bind(search);
+  const searchPopup = mountPopup(searchTrigger, popup, {
+    onOpen: () => search.setAttribute('data-selection-target', 'venues.search'),
+    onClose: () => search.removeAttribute('data-selection-target'),
+    focus: () => nativeFocus(),
+  });
+  search.focus = options => { searchPopup.open(); nativeFocus(options); };
+  search.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !event.isComposing) { event.preventDefault(); event.stopPropagation(); searchPopup.close(true); }
+  });
+  const shortlist = document.getElementById('shortlist'), shortlistTrigger = document.getElementById('shortlist-toggle');
+  const shortlistPopup = document.createElement('section');
+  shortlistPopup.id = 'shortlist-popup'; shortlistPopup.className = MENU_CLASS_NAME + ' agentic-menu-popup shortlist-popup';
+  shortlistPopup.setAttribute('role', 'region'); shortlistPopup.setAttribute('aria-label', 'Shortlist');
+  shortlistPopup.hidden = true; shortlistPopup.append(shortlist); document.body.append(shortlistPopup);
+  shortlistTrigger.hidden = false;
+  mountPopup(shortlistTrigger, shortlistPopup, {onOpen: () => { shortlist.open = true; }, focus: () => shortlist.querySelector('summary').focus()});
+  const refresh = () => searchTrigger.toggleAttribute('data-active', Boolean(search.value));
+  search.addEventListener('input', refresh); refresh();
+  const bar = document.querySelector('.app-bar');
+  const updateOffset = () => document.documentElement.style.setProperty('--app-bar-height', bar.offsetHeight + 'px');
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(updateOffset).observe(bar);
+  else window.addEventListener('resize', updateOffset);
+  updateOffset();
+  return [...controls, {refresh}, {refresh: () => travelTrigger.toggleAttribute('data-active', Boolean(document.getElementById('travel-enabled')?.checked))}];
+}

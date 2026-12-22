@@ -49,7 +49,7 @@ function keepVisibleAnchor(value, oldSize, newSize, inset) {
 
 // The opt-in online view (ML-F26) is Geo's 2d-modern. It skips the offline-only palette and walking-path layers.
 // shortcut: any map error returns to the offline map, even one failed tile. Upgrade if OpenFreeMap proves flaky (ML-Q21).
-export function openMap(container, onPick, onError, onViewport, onPreview) {
+export function openMap(container, onPick, onError, onViewport, onPreview, onGroup) {
   setWorkerUrl(new URL('./maplibre-gl-worker.js', import.meta.url).href);
   const palette = () => ({...readMapPalette(container), route: getComputedStyle(container).getPropertyValue('--kg-accent').trim()});
   const common = {
@@ -68,20 +68,20 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
   let edgeMarker = null;
   let unmountAreas = null;
   let located = [], selectedId = null, previewId = null, groups = [], groupOf = new Map(), loaded = false;
-  let activeWalk = null, activeOverlay = null, showBadges = false, onFail, reachOverlay = null, reachLayer;
+  let activeWalk = null, showBadges = false, onFail, reachOverlay = null, reachLayer;
   let viewportWidth = container.clientWidth, viewportHeight = container.clientHeight;
   // Pixel distances change only with zoom, so groups are rebuilt on zoom and not on every pan frame.
   let viewportFrame = 0;
 
   function syncCallout() {
-    if (online || (!activeWalk && !activeOverlay)) {
+    if (online || !activeWalk) {
       callout.clear();
       callout.element.style.insetInlineStart = '';
       callout.element.style.insetBlockStart = '';
       return;
     }
-    const text = activeWalk ? formatWalkSummary(activeWalk.meters) : activeOverlay.calloutText;
-    const anchor = activeWalk ? polylineMidpoint(activeWalk.coordinates) : activeOverlay.anchorCoords;
+    const text = formatWalkSummary(activeWalk.meters);
+    const anchor = polylineMidpoint(activeWalk.coordinates);
     callout.setText(text);
     const w = container.clientWidth, h = container.clientHeight - sheetOverlap(container);
     const cw = callout.element.offsetWidth || 140, ch = callout.element.offsetHeight || 28;
@@ -102,28 +102,10 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
     if (!viewportFrame) viewportFrame = requestAnimationFrame(() => {
       viewportFrame = 0;
       syncCallout();
-      for (const group of groups) positionGroupList(group.getElement());
       onViewport();
     });
   }
 
-  function positionGroupList(wrap) {
-    const list = wrap.querySelector('.agentic-map-group-list');
-    if (!list || list.hidden || !wrap.isConnected) return;
-    const view = container.getBoundingClientRect(), marker = wrap.getBoundingClientRect();
-    const edge = 8, width = Math.max(0, view.width - edge * 2);
-    Object.assign(list.style, {minInlineSize: '0', inlineSize: 'max-content', maxInlineSize: width + 'px',
-      maxBlockSize: 'none', overflowY: 'auto', overflowX: 'hidden', translate: 'none', boxSizing: 'border-box'});
-    const listWidth = list.getBoundingClientRect().width;
-    const left = Math.max(edge, Math.min(marker.left - view.left + (marker.width - listWidth) / 2, view.width - listWidth - edge));
-    list.style.insetInlineStart = left - (marker.left - view.left) + 'px';
-    const above = Math.max(0, marker.top - view.top - edge);
-    const below = Math.max(0, view.bottom - sheetOverlap(container) - marker.bottom - edge);
-    const placeAbove = list.scrollHeight > below && above > below;
-    list.style.insetBlockStart = placeAbove ? 'auto' : '100%';
-    list.style.insetBlockEnd = placeAbove ? '100%' : 'auto';
-    list.style.maxBlockSize = (placeAbove ? above : below) + 'px';
-  }
   function attach(next) {
     map = next; loaded = false;
     reachLayer = createReachLayer(map, Marker, container, onError);
@@ -157,11 +139,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
     if (!loaded) return;
     const data = activeWalk
       ? {type: 'LineString', coordinates: activeWalk.coordinates}
-      : activeOverlay?.features?.length
-        ? {type: 'FeatureCollection', features: activeOverlay.features.map(f => ({
-            type: 'Feature', geometry: {type: 'LineString', coordinates: f.coordinates}, properties: {},
-          }))}
-        : emptyRoutes;
+      : emptyRoutes;
     map.getSource('directory-route').setData(data).catch(onError);
   }
   function syncEdgeMarker() {
@@ -189,7 +167,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
     unmountAreas?.(); unmountAreas = null;
     map.remove();
     edgeMarker = null;
-    online = on; if (on) onFail = fail; activeWalk = null; activeOverlay = null;
+    online = on; if (on) onFail = fail; activeWalk = null;
     try { attach(open(on, camera)); } catch (error) {
       if (!on) throw error;
       online = false; attach(open(false, camera)); setTimeout(fail);
@@ -216,24 +194,11 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
   }).observe(container);
   function setWalk(walk, fitRoute = true) {
     activeWalk = walk;
-    if (walk) activeOverlay = null;
     drawWalk();
     syncEdgeMarker();
     if (walk && fitRoute) {
       const pad = safePadding(container, {top: 36, right: 48, bottom: 36 + sheetOverlap(container), left: 36});
       map.fitBounds(geographicBounds(walk.coordinates), {padding: pad, maxZoom: 16, duration: 0});
-    }
-    syncCallout();
-  }
-  function setOverlay(overlay, fitOverlay = true) {
-    activeOverlay = overlay;
-    if (overlay) activeWalk = null;
-    drawWalk();
-    syncEdgeMarker();
-    if (overlay?.features?.length && fitOverlay) {
-      const pts = overlay.features.flatMap(f => f.coordinates);
-      const pad = safePadding(container, {top: 40, right: 56, bottom: 40 + sheetOverlap(container), left: 40});
-      map.fitBounds(geographicBounds(pts), {padding: pad, maxZoom: 15, duration: 0});
     }
     syncCallout();
   }
@@ -317,13 +282,6 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
   }
   // ML-V11: overlapping pins form one group whose members can be chosen without moving the map.
   function layoutGroups() {
-    // Keep an open member list usable when a map redraw retains the same group.
-    const openGroups = new Map(groups.flatMap(group => {
-      const element = group.getElement();
-      if (element.querySelector('.agentic-map-marker--group')?.getAttribute('aria-expanded') !== 'true') return [];
-      const buttons = [...element.querySelectorAll('.agentic-map-group-list button')];
-      return [[element.dataset.memberIds, buttons.indexOf(container.ownerDocument.activeElement)]];
-    }));
     for (const group of groups) group.remove();
     groups = []; groupOf = new Map();
     for (const row of located) markers.get(row.id).getElement().hidden = false;
@@ -338,17 +296,15 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
         label: members.length + ' businesses here', countLabel: String(members.length), members,
         selectionTarget,
         onSelect: id => id.startsWith('reach-stop:') ? reachOverlay?.choose(id.slice(11)) : onPick(id, true),
+        onActivate: () => { onGroup(members, wrap.querySelector('button'), id => onPick(id, true)); return true; },
       });
-      wrap.querySelector('.agentic-map-marker--group').addEventListener('click', () => positionGroupList(wrap));
+      const toggle = wrap.querySelector('.agentic-map-marker--group');
+      toggle.setAttribute('aria-haspopup', 'dialog'); toggle.setAttribute('aria-controls', 'detail-drawer');
+      // Group choices are rendered once in the shared panel; the marker's dormant list is not mounted.
+      wrap.querySelector('.agentic-map-group-list').remove();
       wrap.dataset.memberIds = group.ids.join(' ');
-      const focusedChoice = openGroups.get(wrap.dataset.memberIds);
-      if (focusedChoice !== undefined) {
-        wrap.setOpen(true);
-        if (focusedChoice >= 0) wrap.querySelectorAll('.agentic-map-group-list button')[focusedChoice]?.focus({preventScroll: true});
-      }
       for (const id of group.ids) { markers.get(id).getElement().hidden = true; groupOf.set(id, wrap); }
       groups.push(new Marker({element: wrap}).setLngLat(map.unproject([group.x, group.y])).addTo(map));
-      positionGroupList(wrap);
     }
     syncPreview();
   }
@@ -365,7 +321,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
   }
   return {
     renderer: 'maplibre', updateTheme, update, fit, focusPin, preview, walks,
-    setWalk, setOverlay, setBadges, restoreCamera, setOnline,
+    setWalk, setBadges, restoreCamera, setOnline,
     setReach(value) { reachOverlay = value; reachLayer.set(value); }, get online() { return online; },
     inView: point => isPointInMapViewport(map, point),
     camera: () => ({center: map.getCenter().toArray(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch()}),
@@ -373,7 +329,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview) {
 }
 
 function svgDirectory(container, onPick, palette, onPreview) {
-  let currentRows = [], ids = null, activeWalk = null, activeOverlay = null, previewId = null, selectedEdgeId = null, reachOverlay = null, selectedId, lastAnchor = null;
+  let currentRows = [], ids = null, activeWalk = null, previewId = null, selectedEdgeId = null, reachOverlay = null, selectedId, lastAnchor = null;
   const targets = new Map(), callout = createMapRouteCallout(container.ownerDocument, {label: 'Active walking route'});
   let renderedSvg = null;
   // Preserve the renderer's existing geographic frame when its filtered data is redrawn.
@@ -421,15 +377,11 @@ function svgDirectory(container, onPick, palette, onPreview) {
       layers.push({polygons:reachOverlay.areas,fill:'rgba(66,181,216,.27)',stroke:'none',fit:false});
       layers.push({lines:reachOverlay.tracks.map(track=>track.coordinates),stroke:'#2451aa',strokeWidth:2,fit:false});
     }
-    const lines = activeWalk
-      ? [activeWalk.coordinates]
-      : activeOverlay?.features?.length ? activeOverlay.features.map(f => f.coordinates) : [];
-    const lineIds = activeWalk
-      ? [activeWalk.fromId + '-' + activeWalk.toId]
-      : activeOverlay?.features?.map((feature,index) => feature.id ?? 'overlay-' + (index + 1)) ?? [];
+    const lines = activeWalk ? [activeWalk.coordinates] : [];
+    const lineIds = activeWalk ? [activeWalk.fromId + '-' + activeWalk.toId] : [];
     const lineLabels = activeWalk
       ? ['Walking route to ' + (currentRows.find(row => row.id === activeWalk.toId)?.name ?? activeWalk.toId)]
-      : activeOverlay?.features?.map((_feature,index) => 'Route ' + (index + 1)) ?? [];
+      : [];
     const selectedLineIds = selectedEdgeId && lineIds.includes(selectedEdgeId) ? [selectedEdgeId] : [];
     const svg = renderSvgView(container.ownerDocument, {
       label: 'Singapore business locations · Offline directory · SVG fallback', places, layers, water: colors.water,
@@ -475,7 +427,7 @@ function svgDirectory(container, onPick, palette, onPreview) {
       target.addEventListener('focusout', () => onPreview?.(null));
       targets.set(id, target);
     }
-    const text = activeWalk ? formatWalkSummary(activeWalk.meters) : (activeOverlay ? activeOverlay.calloutText : '');
+    const text = activeWalk ? formatWalkSummary(activeWalk.meters) : '';
     if (text) callout.setText(text); else callout.clear();
     if (renderedSvg?.parentElement === container) renderedSvg.replaceWith(svg);
     else container.prepend(svg);
@@ -513,8 +465,7 @@ function svgDirectory(container, onPick, palette, onPreview) {
   return {
     renderer: 'svg', update, fit() { fit(); syncSelection(); }, updateTheme() { fit(true); syncSelection(); },
     focusPin: id => targets.get(id)?.focus(), preview, walks,
-    setWalk(walk) { selectedEdgeId = null; activeWalk = walk; if (walk) activeOverlay = null; fit(); syncSelection(); },
-    setOverlay(overlay) { selectedEdgeId = null; activeOverlay = overlay; if (overlay) activeWalk = null; fit(); syncSelection(); },
+    setWalk(walk) { selectedEdgeId = null; activeWalk = walk; fit(); syncSelection(); },
     setBadges() {},
     setReach(value, autoFit = true) { reachOverlay = value; container.classList.toggle('reach-active',Boolean(value)); fit(!autoFit); syncSelection(); },
   };

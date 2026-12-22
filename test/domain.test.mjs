@@ -98,10 +98,23 @@ test('browse links encode public map and directory filters and reject device-loc
   assert.equal(ok.status,'ok'); assert.equal(ok.row.id,'a-b'); assert.equal(ok.area,'Joo Chiat & East');
   const okDir=open(multiDir);
   assert.equal(okDir.status,'ok'); assert.equal(okDir.view,'directory'); assert.equal(okDir.category,'Retail'); assert.equal(okDir.query,'east');
+  const selections={area:['Tiong Bahru','Joo Chiat & East'],category:['Food & drink','Retail']};
+  const multiSelection=links.href({view:'directory',...selections});
+  assert.deepEqual(open(multiSelection).area,selections.area);
+  assert.deepEqual(open(multiSelection).category,selections.category);
+  assert.deepEqual(open(links.href({listing:'common-loaf',...selections})).area,selections.area);
+  const {filterWithSelections}=await import('../web/filter-values.mjs');
+  assert.deepEqual(filterWithSelections(rows,selections),rows);
+  assert.deepEqual(filterWithSelections(rows,{area:selections.area,category:['Retail']}),[rows[1]]);
+  assert.equal(open('#map?areas=%5B%22Tiong+Bahru%22%2C%22Tiong+Bahru%22%5D').status,'invalid');
+  assert.equal(open('#map?area=Tiong+Bahru&areas=%5B%22Tiong+Bahru%22%2C%22Joo+Chiat+%26+East%22%5D').status,'invalid');
   assert.equal(open('#map?area=Tiong+Bahru').area,'Tiong Bahru');
   assert.equal(open('#map?listing=gone').status,'withdrawn');
   assert.equal(open('#map?area=Nowhere&listing=common-loaf').status,'unknown-area');
   assert.equal(open('#directory?area=Nowhere').status,'unknown-area');
+  const planning=[{name:'Boon Lay',region:'West Region'}];
+  assert.equal(links.resolve('#directory?area=Boon+Lay',rows,'2026-12-02',planning).area,'Boon Lay');
+  assert.deepEqual(links.resolve(links.href({view:'directory',area:['Tiong Bahru','Boon Lay']}),rows,'2026-12-02',planning).area,['Tiong Bahru','Boon Lay']);
   for (const bad of ['#map?','#map?listing=%E0%A4%A','#map?x=1','#map?listing=a&listing=b','#map?category=Unknown&listing=a-b','#map?category=Retail&listing=common-loaf','#map?since=2026-12-09','#directory?listing=common-loaf','#map?listing=']) {
     assert.equal(open(bad).status,'invalid',bad);
   }
@@ -113,7 +126,8 @@ test('travel-time bookmarks share directory filters and reject incomplete state'
   const {createRecordLinkCodec}=await ownerImport('agentic-base','src/record-links.mjs');
   const {createSelectionLinks,migrateTransitHash}=await import('../web/selection-link.mjs');
   const links=createSelectionLinks(createRecordLinkCodec);
-  const rows=[{id:'one',name:'Studio',area:'Tanglin',category:'Studio',summary:'Place'}];
+  const rows=[{id:'one',name:'Studio',area:'Tanglin',category:'Studio',summary:'Place',coords:[103.82,1.3]},
+    {id:'two',name:'Museum',area:'Other',category:'Museum',summary:'Place',coords:[103.86,1.3]}];
   for (const view of ['map','directory']) {
     const href=links.href({view,area:'Tanglin',category:'Studio',q:'Stu',from:'001',minutes:30,at:'08:00'});
     const parsed=links.resolve(href,rows);
@@ -121,6 +135,12 @@ test('travel-time bookmarks share directory filters and reject incomplete state'
     assert.deepEqual(parsed.reach,{origin:'001',minutes:30,time:'08:00'});
   }
   for (const bad of ['#map?from=001','#map?minutes=30','#map?from=001&minutes=17','#map?from=001&minutes=30&at=25%3A00'])
+    assert.equal(links.resolve(bad,rows).status,'invalid',bad);
+  const walking=links.href({view:'map',walk:'one',radius:5,listing:'two'});
+  assert.deepEqual(links.resolve(walking,rows).reach,{mode:'walk',origin:'one',radius:5});
+  assert.equal(links.resolve(walking,rows).area,'');
+  for (const bad of ['#map?walk=one','#map?radius=5','#map?walk=gone&radius=5',
+    '#map?walk=one&radius=3','#map?walk=one&radius=5&from=001&minutes=30'])
     assert.equal(links.resolve(bad,rows).status,'invalid',bad);
   const reach={legacy:hash=>hash==='#transit' ? {state:{origin:'001',minutes:30,time:'08:00'},query:''} : null};
   const migrated=migrateTransitHash('#transit?bad',reach,links);

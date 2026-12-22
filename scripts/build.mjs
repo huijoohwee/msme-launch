@@ -7,7 +7,7 @@ import {dirname,join,relative,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {gzipSync} from 'node:zlib';
 import {formatContentSecurityPolicyHeader} from 'agentic-os/content-security-policy';
-import {ownerFile,ownerImport,planningPack,prepareOwners,root} from './owners.mjs';
+import {extractAsset,ownerFile,ownerImport,planningPack,prepareOwners,root} from './owners.mjs';
 import {editionWalks} from '../web/walks.mjs';
 import {reviewSnapshot} from '../src/venues.mjs';
 import {importVenues} from './import-venues.mjs';
@@ -24,9 +24,11 @@ const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
   if (sample && venues) throw Error('conflicting-editions');
   prepareOwners();
+  for (const path of ['site/panel-section.js','site/panel-section.css','site/skills-commands.css']) extractAsset('agentic-design-system',path);
   const areas=planningPack();
   const staged=venues && await importVenues(venues[0],venues[1],areas,venues[2]);
   const snapshot=staged ? reviewSnapshot(staged) : await snapshotFor(sample);
+  if (snapshot.review) snapshot.review.planningAreas=areas.features.map(({properties:{name,region}})=>({name,region}));
   const transit=staged?.network;
   if (transit) {
     snapshot.review.transit=true;
@@ -73,9 +75,12 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
         'dashboard-owner':ownerFile('agentic-design-system','site/dashboard.mjs'),
         'calendar-owner':ownerFile('agentic-design-system','site/calendar.mjs'),
         'dropdown-owner':ownerFile('agentic-design-system','site/native-select.js'),
+        'menu-owner':ownerFile('agentic-design-system','site/dropdown-menu.js'),
         'base-browser-view':ownerFile('agentic-base','packages/views-react/dist/browser-data-view.js'),
         'record-links-owner':ownerFile('agentic-base','src/record-links.mjs'),
         'bottom-sheet-owner':ownerFile('agentic-design-system','site/bottom-sheet.js'),
+        'floating-panel-owner':ownerFile('agentic-design-system','site/floating-panel.js'),
+        'panel-section-owner':ownerFile('agentic-design-system','site/panel-section.js'),
         'design-icons':ownerFile('agentic-design-system','site/toolbar-icons.js'),
         'gateway-owner':ownerFile('agentic-gateway','resolver.mjs'),
         'map-panel-owner':ownerFile('agentic-design-system','site/map-panel.js'),
@@ -87,13 +92,13 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
         'geo-owner':ownerFile('agentic-geo','src/core.mjs'),
         'geo-routes':ownerFile('agentic-geo','src/routes.mjs'),
         'boundaries-owner':ownerFile('agentic-geo','src/boundaries.mjs'),
-        ...Object.fromEntries(Object.entries({'shared-profile':'vendor/shared-ui-profile','shared-type':'vendor/typography','graph-profile':'vendor/graph-profile','base-profile':'vendor/base-profile','shared-collection':'collection-layout','shared-panel':'floating-panel','shared-calendar':'calendar'})
+        ...Object.fromEntries(Object.entries({'shared-profile':'vendor/shared-ui-profile','shared-type':'vendor/typography','graph-profile':'vendor/graph-profile','base-profile':'vendor/base-profile','shared-collection':'collection-layout','shared-panel':'floating-panel','shared-section':'panel-section','shared-panel-tabs':'skills-commands','shared-calendar':'calendar'})
           .map(([key,file])=>[key,ownerFile('agentic-design-system','site/'+file+'.css')]))},
       plugins:[{name:'owner-inputs',setup(ctx){
         if (!transit) {
           ctx.onResolve({filter:/^transit-(preview|theme)$/},args=>({path:args.path,namespace:'disabled'}));
           ctx.onLoad({filter:/.*/,namespace:'disabled'},args=>args.path==='transit-theme'
-            ? {loader:'css',contents:''} : {loader:'js',contents:'export function mountReach(){throw Error("No transit source")}'} );
+            ? {loader:'css',contents:''} : {loader:'js',contents:'export function createRailReach(){throw Error("No transit source")}'} );
         }
         const generated={'transit-network':transit,'edition-data':{...snapshot,reviewCodes},'edition-walks':paths,'route-identity':identity,'singapore-directory':directory};
         ctx.onResolve({filter:/^(transit-network|edition-data|edition-walks|singapore-directory|route-identity)$/},args=>({path:args.path,namespace:'generated'}));
@@ -124,15 +129,21 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
     const appEntry=relative(root,join(tmp,'app.js'));
     add(appEntry); add(relative(root,join(tmp,'style.css')));
     const offline=new Set(initial);
+    const visited=new Set();
+    function addOffline(path) {
+      if (visited.has(path) || !outputs[path]) return;
+      visited.add(path); offline.add(path);
+      for (const dep of outputs[path].imports ?? []) if (!dep.external) addOffline(dep.path);
+    }
+    const panelEntry=Object.entries(outputs).find(([,output])=>output.entryPoint?.endsWith('/site/floating-panel.js'));
+    if (!panelEntry) throw Error('Missing offline floating panel entry');
+    addOffline(panelEntry[0]);
+    const walksEntry=Object.entries(outputs).find(([,output])=>output.entryPoint==='generated:edition-walks');
+    if (!walksEntry) throw Error('Missing offline saved-walk entry');
+    addOffline(walksEntry[0]);
     if (transit) {
       if (!Object.values(outputs).some(output=>output.entryPoint==='web/transit.mjs')) throw Error('Missing offline transit entry');
       // A transit bookmark opens the shared directory, map and controls on a first offline visit.
-      const visited=new Set();
-      function addOffline(path) {
-        if (visited.has(path) || !outputs[path]) return;
-        visited.add(path); offline.add(path);
-        for (const dep of outputs[path].imports ?? []) if (!dep.external) addOffline(dep.path);
-      }
       addOffline(appEntry);
       for (const [path,output] of Object.entries(outputs)) {
         if (output.entryPoint==='web/map.mjs' ||

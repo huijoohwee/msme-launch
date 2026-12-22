@@ -1,10 +1,11 @@
-import {unitRoster} from './venue-units.mjs';
 import snapshot from 'edition-data';
 import {mountDashboard} from './dashboard.mjs';
 import {createDesignIcon} from 'design-icons';
 import {createCalendarNavigator} from 'calendar-owner';
 import {enhanceSelect} from 'dropdown-owner';
-import {board, filterListings, sortListings, validDay} from '../src/launches.mjs';
+import {mountToolbarControls} from './toolbar-controls.mjs';
+import {board, sortListings, validDay} from '../src/launches.mjs';
+import {readFilter, setFilter, removeFilter, filterWithSelections} from './filter-values.mjs';
 import {examplePhrases, phraseFilters} from '../src/phrase.mjs';
 import {createRecordLinkCodec} from 'record-links-owner';
 import {createSelectionLinks, migrateTransitHash} from './selection-link.mjs';
@@ -15,6 +16,7 @@ import {createShortlist, mountShortlistPanel, saveButton} from './shortlist.mjs'
 import {createListingView, metadata, mountBriefForm, mountTheme, walkingActions} from './listing-view.mjs';
 import {mountBrowseBrief} from './browse-brief.mjs';
 import {createMapSession} from './map-session.mjs';
+import {mountTravel} from './travel.mjs';
 
 const $ = id => document.getElementById(id);
 const el = (tag, text, cls) => {
@@ -31,16 +33,18 @@ const rows = snapshot.listings, links = createSelectionLinks(createRecordLinkCod
 const review = snapshot.review;
 const units = review?.attribution.units;
 const landingVenue = review && !location.hash ? rows.find(row => row.coords && row.name.startsWith('Maxwell Food Centre')) : null;
-const reachPanel = Object.assign(el('div', undefined, 'transit-filter'), {hidden: !review?.transit});
+const reachPanel = Object.assign(el('div', 'Loading travel-time controls…', 'transit-filter'), {hidden: true});
 let reachView;
-if (review?.transit) $('filters').after(reachPanel);
-const reachReady = review?.transit ? import('transit-preview').then(({mountReach}) => {
-  reachView = mountReach(reachPanel, rows, () => { render(); syncBrowseUrl(); }, () => rows.find(row => row.id === state.selected));
+$('filters').after(reachPanel);
+const reachReady = (review?.transit ? import('transit-preview') : Promise.resolve(null)).then(module => {
+  const rail = module?.createRailReach(rows, next => reachView?.set(next, true));
+  if (rail) { const info = $('detail-drawer').querySelector('.venue-credit .agentic-panel-tab-body'); for (const node of rail.information) info.insertBefore(node, info.lastElementChild); }
+  reachView = mountTravel(reachPanel, rows, () => { render(); syncBrowseUrl(); }, () => rows.find(row => row.id === state.selected), rail);
   reachView.bindNavigation(currentFilters);
 }).catch(error => {
   reachPanel.textContent = 'Travel-time filter unavailable. The directory remains available.';
   console.error(error);
-}) : Promise.resolve();
+});
 const edition = review ? 'Local venue review' : snapshot.sample ? 'Sample edition' : 'Local edition';
 let boardDay = snapshot.day, sinceDay = '';
 const boardCalendar = createCalendarNavigator(document, {
@@ -63,29 +67,29 @@ function selectBoardDay(day) {
 }
 const updateDashboard = mountDashboard(snapshot, selectBoardDay);
 if (review) {
+  $('venues-toggle').hidden = false; $('workspace').classList.add('venue-workspace');
+  document.querySelector('.area-panel').remove(); $('planning-areas').remove();
   $('edition').textContent = 'Review';
   $('edition-date').firstChild.textContent = 'As of ';
-  document.querySelector('.skip').textContent = 'Skip to venues';
+  document.querySelector('.skip').textContent = 'Skip to listings';
   for (const selector of ['#nav-board', '.pack-link']) document.querySelector(selector).hidden = true;
-  document.querySelector('.brand').href = '#directory';
+  const brand = document.querySelector('.brand'); brand.id = 'site-home'; brand.className = 'agentic-toolbar-item'; brand.href = '#map'; brand.replaceChildren(createDesignIcon('Rocket'), 'MSME Launch'); document.querySelector('.agentic-toolbar').prepend(brand); $('nav-directory').remove();
   document.querySelector('.search-field').firstChild.textContent = units ? 'Find a venue or stall ' : 'Find a venue ';
   $('search').placeholder = units ? 'Name, unit, address or postal code' : 'Name, address or postal code';
   document.title = 'Venue review · MSME Launch';
   const {source, sourceUrl, licence, licenceUrl, accessedOn} = review.attribution;
-  const notice = el('div', undefined, 'venue-credit');
+  const notice = el('div', undefined, 'venue-credit agentic-panel-tab-layout'), content = el('div', undefined, 'agentic-panel-tab-body'); notice.append(content);
   const credit = (text, url) => url ? Object.assign(link(text, url), {target:'_blank', rel:'noopener noreferrer'}) : text;
-  notice.append(credit(source, sourceUrl), ' · Accessed ', accessedOn, ' · ', credit(licence, licenceUrl));
+  const editionInfo = el('div', undefined, 'agentic-panel-section-description'); document.querySelector('.edition-line svg').remove(); editionInfo.append(...document.querySelector('.edition-line').childNodes);
+  const sourceInfo = el('div', undefined, 'agentic-panel-section-description'); sourceInfo.append(credit(source, sourceUrl), ' · Accessed ', accessedOn, ' · ', credit(licence, licenceUrl)); content.append(editionInfo, sourceInfo);
   if (units) {
-    const note = el('div', undefined, 'unit-note');
+    const note = el('div', undefined, 'agentic-panel-section-description');
     note.append(credit(units.source, units.sourceUrl), ' · ', units.asOf, ' · Directory total of ', review.stalls,
       ' matched registrations. Current occupancy is unverified.');
-    notice.append(note);
+    content.append(note);
   }
-  $('intro').after(notice);
-  const mapCredit = el('div', 'Local review · ', 'venue-map-credit');
-  mapCredit.append(credit(source, sourceUrl), ' · ', credit(licence, licenceUrl));
-  if (units) mapCredit.append(' · ', credit('ACRA registrations', units.sourceUrl));
-  $('map-dock').prepend(mapCredit);
+  const mapCredit = el('div', undefined, 'source-map-credit agentic-panel-section-description'); mapCredit.id = 'info-map-credit';
+  mapCredit.append($('map-credit').content.cloneNode(true)); const credits = document.querySelector('footer a'); credits.classList.add('agentic-panel-section-description'); content.append(mapCredit, credits); document.querySelector('footer').remove(); $('heading').closest('.agentic-dashboard-header').remove(); $('main').setAttribute('aria-label', 'Singapore venue directory'); $('detail-drawer').append(notice);
 }
 const [skipMain, skipList] = document.querySelectorAll('.skip');
 const phone = matchMedia('(max-width:768px)');
@@ -97,6 +101,7 @@ const state = {
 skipMain.addEventListener('click', event => { event.preventDefault(); $('main').focus(); });
 skipList.addEventListener('click', event => {
   event.preventDefault();
+  if (review) { void listingView.showVenues(); return; }
   if (state.fullMap) mapSession.setFullMap(false);
   phoneSheet.reveal();
   $('results-title').focus();
@@ -105,7 +110,10 @@ const labelsFor = key => [...new Set(rows.map(r => r[key]))].sort();
 for (const key of ['area', 'category']) for (const value of labelsFor(key)) $(key).add(new Option(value, value));
 const shortlist = createShortlist(new Set(rows.map(row => row.id)));
 mountShortlistPanel($('shortlist'), shortlist, rows, row => profileLink(row));
-const filterMenus = ['area', 'category', 'sort'].map(id => enhanceSelect($(id)));
+const filterMenus = (review ? ['sort'] : ['area', 'category', 'sort']).map(id => enhanceSelect($(id)));
+if (review) filterMenus.push(...mountToolbarControls($('venue-search-toggle'), $('search'), [
+  {label:'Area', icon:'Pin', select:$('area'), planning:review.planningAreas}, {label:'Category', icon:'LayoutGrid', select:$('category')},
+], reachPanel, rows.some(row => row.coords)));
 const categoryChips = mountCategoryChips($('filters'), $('category'), labelsFor('category'), review ? rows : null);
 const savedToggle = $('saved-filter');
 const syncSavedToggle = () => savedToggle.setAttribute('aria-pressed', String(state.savedOnly));
@@ -123,10 +131,10 @@ const browseBrief = review ? null : mountBrowseBrief($('browse-discovery'), {
     render(); syncBrowseUrl(true);
   },
 });
-const chips = mountFilterChips($('filters'), key => {
+const chips = mountFilterChips($('filters'), (key, value) => {
   if (key === 'saved') { state.savedOnly = false; syncSavedToggle(); }
-  else { if (key === 'area') state.linkArea = false; $(key).value = ''; }
-  render(); syncBrowseUrl(); $('search').focus();
+  else { if (key === 'area') state.linkArea = false; removeFilter($(key), value); }
+  render(); syncBrowseUrl(); (review ? (key === 'saved' ? savedToggle : document.querySelector('[data-filter-control="' + key + '"]')) : $('search'))?.focus();
 });
 const phoneSheet = mountPhoneSheet(document.querySelector('.feed'), $('map-area-filter'), () => $('search').focus());
 // A phrase such as "food & drink in tiong bahru" sets exact category and area labels. Other words stay as the name search.
@@ -147,12 +155,11 @@ const browseState = () => ({
 });
 const browseHash = () => location.hash || (review ? '#map' : '#board');
 const primaryClick = event => !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
-const currentFilters = () => ({query: $('search').value, category: $('category').value, area: $('area').value, since: sinceDay});
+const currentFilters = () => ({query: $('search').value, category: readFilter($('category')), area: readFilter($('area')), since: sinceDay});
 const hasOption = (select, value) => [...select.options].some(option => option.value === value);
 function setFilters({query = '', category = '', area = '', since = ''}) {
   $('search').value = query;
-  $('category').value = hasOption($('category'), category) ? category : '';
-  $('area').value = hasOption($('area'), area) ? area : '';
+  setFilter($('category'), category); setFilter($('area'), area);
   sinceDay = !review && validDay(since) && since <= snapshot.day ? since : '';
   sinceCalendar.setValue(sinceDay);
   examples.hidden = !examples.children.length || Boolean(query);
@@ -161,13 +168,15 @@ function currentBrowseHash() {
   const view = state.mapMode ? 'map' : 'directory';
   const row = state.mapMode ? rows.find(item => item.id === state.selected) : null;
   const filters = currentFilters();
-  const area = row ? row.area : (state.linkArea ? '' : filters.area);
   const reach = reachView?.state;
+  const walk = reach?.mode === 'walk';
+  const area = walk || Array.isArray(filters.area) ? filters.area : row ? row.area : (state.linkArea ? '' : filters.area);
   return links.href({view, listing: row?.id, area, category: filters.category, since: filters.since, q: filters.query,
-    from: reach?.origin, minutes: reach?.minutes, at: reach?.time});
+    from: walk ? undefined : reach?.origin, minutes: reach?.minutes, at: reach?.time,
+    walk: walk ? reach.origin : undefined, radius: walk ? reach.radius : undefined});
 }
 function syncBrowseUrl(push = false) {
-  if (!state.mapMode && !state.dirMode) return;
+  if (location.hash.startsWith('#listing/') || (!state.mapMode && !state.dirMode)) return;
   const hash = currentBrowseHash();
   if (location.hash === hash) return;
   if (push) history.pushState(null, '', hash);
@@ -179,40 +188,34 @@ function stationLink({access}) {
   const walk=access.meters+' m direct · about '+access.minutes+' min on foot';
   return link('Start at '+access.name+' ('+access.id+') · '+walk,links.href({view:'map',from:access.id,minutes:30,at}),'transit-link');
 }
-function profileLink(row, cls) {
-  const anchor = link(row.name, '#listing/' + encodeURIComponent(row.id), cls);
-  anchor.addEventListener('click', event => {
-    if (!primaryClick(event)) return;
-    const depth = history.state?.listingDepth || 0;
-    const inListing = location.hash.startsWith('#listing/');
-    const browse = inListing ? history.state?.browse : {
-      ...browseState(), card: row.parentId ?? row.id, inPanel: mapSession.selectionContains(anchor),
-    };
-    if (!browse) return;
-    event.preventDefault();
-    if (!inListing) history.replaceState({...history.state, browse}, '');
-    history.pushState({browse, listingDepth: depth + 1}, '', anchor.hash);
-    render();
-    $('heading').tabIndex = -1; $('heading').focus();
-  });
-  return anchor;
-}
-function browseReturnLink() {
-  const {browse, listingDepth} = history.state ?? {};
-  if (!browse || !listingDepth) return link('← Back to directory', '#directory');
-  const name = browse.hash.startsWith('#map') ? 'map' : browse.hash.startsWith('#directory') ? 'directory' : 'launch board';
-  const anchor = link('← Back to ' + name, browse.hash);
+function profileLink(row, cls, {locate = false} = {}) {
+  const anchor = link(row.name, locate && row.coords ? links.href({listing:row.id, area:row.area}) : '#listing/' + encodeURIComponent(row.id), cls);
+  if (!locate || !row.coords) {
+    if (!review) anchor.setAttribute('aria-haspopup', 'dialog');
+    anchor.setAttribute('aria-controls', review ? 'listing' : 'detail-drawer');
+  }
   anchor.addEventListener('click', event => {
     if (!primaryClick(event)) return;
     event.preventDefault();
-    if (history.length > listingDepth) history.go(-listingDepth);
-    else { history.replaceState({browse}, '', browse.hash); void enterRoute(true); }
+    if (locate && row.coords) {
+      listingView.closePanel();
+      if (state.mapMode) { mapSession.choose(row.id); mapSession.focusPin(row.id); }
+      else showOnMap(row);
+      return;
+    }
+    if (location.hash.startsWith('#listing/')) history.replaceState(history.state, '', anchor.hash);
+    void listingView.open(row, anchor);
   });
   return anchor;
 }
 function showOnMap(row) {
-  state.linkArea = true; setFilters({area: row.area});
-  location.hash = links.href({listing: row.id, area: row.area});
+  state.linkArea = true; setFilters({area: row.area}); location.hash = links.href({listing: row.id, area: row.area});
+}
+function showReachable(row) {
+  state.linkArea = false; state.savedOnly = false; state.followMap = false; syncSavedToggle(); setFilters({});
+  if (reachView && state.mapMode && state.selected === row.id) reachView.set({mode:'walk',origin:row.id,radius:5},true);
+  else location.hash = links.href({listing: row.id, walk: row.id, radius: 5});
+  if (review) void listingView.showVenues(false).then(() => { if ($('travel-toggle').getAttribute('aria-expanded') !== 'true') $('travel-toggle').click(); });
 }
 function walkOnMap(row, toId) {
   state.linkArea = true; setFilters({area: row.area});
@@ -227,33 +230,37 @@ function walkOnMap(row, toId) {
   }
 }
 const listingView = createListingView({
-  panel: $('listing'), heading: $('heading'), intro: $('intro'),
-  snapshot, shortlist, profileLink, browseReturnLink, showOnMap, walkOnMap, stationLink,
+  snapshot, shortlist, profileLink, showOnMap, walkOnMap, showReachable, stationLink,
+  onDismiss: () => { if (location.hash.startsWith('#listing/')) location.hash = review ? '#map' : '#directory'; },
+  onPanelChange: open => { if (review && state.mapMode) mapSession.notePanelVisible(open); },
 });
+if (review && !location.hash.startsWith('#listing/')) void listingView.showVenues(false);
 const mapSession = createMapSession({
   $, el, button, rows, phone, shortlist, metadata, saveButton, review,
-  walkingActions, profileLink, state, onDrawResults: drawResults, onSyncBrowseUrl: syncBrowseUrl,
+  walkingActions, profileLink, state, onDrawResults: drawResults, onSyncBrowseUrl: syncBrowseUrl, onGroup: (...args) => listingView.openGroup(...args), onShowList: id => listingView.showVenues(true, id), onPanelRequest: open => open ? listingView.showVenues(false) : listingView.closePanel(),
 });
 let resultKey = '';
 function drawResults() {
   const limited = Boolean(state.mapMode && state.followMap && mapSession.canFilterByView());
-  const useSaved = state.route !== 'board' && state.savedOnly;
+  const useSaved = state.route !== 'board' && state.savedOnly, reach = state.route !== 'board' ? reachView : null;
   const filters = currentFilters();
-  $('clear-filters').hidden = !(limited || useSaved || reachView?.state || filters.query || filters.category || filters.area || (state.route !== 'board' && filters.since));
+  $('clear-filters').hidden = !(limited || useSaved || reach?.state || filters.query || filters.category || filters.area || (state.route !== 'board' && filters.since));
   const shown = limited ? state.visible.filter(row => mapSession.inView(row.coords)) : state.visible;
   if (limited && state.selected && !mapSession.hasActiveWalk() && !shown.some(row => row.id === state.selected)) mapSession.pick(null);
   const empty = limited && state.visible.length && state.visible.every(row => !row.coords) ? 'Matching businesses have no published locations. Turn off the map-area filter to see them.' :
     limited && state.visible.length ? 'No businesses in this map area. Move the map, fit locations, or turn off the map-area filter.' :
     useSaved ? (shortlist.list().length ? 'No saved businesses match these filters.' : 'No saved businesses yet. Save a business to find it here.') :
-    review && reachView?.state ? 'No venues match these filters within this travel time. Try another stop or a longer time.' :
+    reach?.state ? 'No venues match these travel filters. Try a different origin or limit.' :
     review ? 'No venues match these filters.' : rows.length ? 'No launches match this date and these filters.' : 'The first approved launch will appear here.';
-  if (review) $('results-title').textContent = reachView?.state ? 'Reachable venues · ' + shown.length : 'Venues · ' + shown.length + ' of ' + rows.length;
-  const key = JSON.stringify([state.mapMode, reachView?.state, review?.stalls ? filters.query : '', shown.map(row => row.id), shown.length ? '' : empty]);
+  if (reach?.state) $('results-title').textContent = 'Reachable venues · ' + shown.length;
+  else if (review) $('results-title').textContent = 'Listings · ' + shown.length + ' of ' + rows.length;
+  const key = JSON.stringify([state.mapMode, reach?.state, review?.stalls ? filters.query : '', shown.map(row => row.id), shown.length ? '' : empty]);
   if (key !== resultKey) {
     resultKey = key;
     mapSession.syncResultCards(shown);
     $('results').replaceChildren(...shown.map(resultRow));
     if (!shown.length) $('results').append(el('p', empty, 'empty'));
+    listingView.reconcile();
     mapSession.applyCardAttributes();
   }
   mapSession.syncStatus(shown);
@@ -265,16 +272,15 @@ function resultRow(row) {
   const mark = el('span', row.name.split(/\s+/).filter(word => /[\p{Letter}\p{Number}]/u.test(word)).slice(0, 2).map(word => [...word][0]).join(''), 'shop-mark');
   mark.setAttribute('aria-hidden', 'true');
   const info = el('div');
-  info.append(metadata(row), profileLink(row, 'row-title'), el('p', row.summary));
-  if (reachView?.state) info.append(el('p', reachView.detail(row.id), 'reach-time'));
+  info.append(metadata(row), profileLink(row, 'row-title', {locate:Boolean(review)}), el('p', row.summary));
+  if (state.route !== 'board' && reachView?.state) info.append(el('p', reachView.detail(row.id), 'reach-time'));
   if (review?.transit) info.append(stationLink(row));
-  if (row.units) info.append(unitRoster(row, profileLink, {query:$('search').value}));
   info.append(saveButton(shortlist, row));
   card.append(mark, info);
   if (state.mapMode && row.coords) {
     card.addEventListener('pointerenter', () => mapSession.setHoveredCard(row.id));
     card.addEventListener('pointerleave', () => mapSession.setHoveredCard(null, row.id));
-    info.append(button('Locate on map', 'text-button', () => { mapSession.choose(row.id); mapSession.focusPin(row.id); }));
+    if (!review) info.append(button('Locate on map', 'text-button', () => { mapSession.choose(row.id); mapSession.focusPin(row.id); }));
   } else if (state.mapMode) info.append(el('small', 'List only · location unavailable'));
   return card;
 }
@@ -289,21 +295,22 @@ function areaIndex() {
 }
 function render() {
   if (review && !/^#(?:(?:directory|map)(?:\?|$)|listing\/)/.test(location.hash))
-    history.replaceState(null, '', location.hash ? '#directory' : '#map');
+    history.replaceState(null, '', '#map');
   const hash = location.hash.slice(1);
   const isListing = hash.startsWith('listing/'), isPack = hash === 'opening-pack';
   const archive = hash.startsWith('board/') ? hash.slice(6) : snapshot.day;
   boardDay = validDay(archive) && archive <= snapshot.day ? archive : snapshot.day;
   boardCalendar.setValue(boardDay);
-  state.mapMode = hash === 'map' || hash.startsWith('map?');
-  state.dirMode = hash === 'directory' || hash.startsWith('directory?');
-  phoneSheet.setActive(state.mapMode);
+  state.mapMode = hash === 'map' || hash.startsWith('map?') || Boolean(review && isListing);
+  state.dirMode = isListing || hash === 'directory' || hash.startsWith('directory?');
+  phoneSheet.setActive(state.mapMode && !review);
   state.route = state.mapMode || state.dirMode || isListing ? 'directory' : 'board';
   const daily = state.route === 'board', useSaved = !daily && state.savedOnly;
-  categoryChips.update($('category').value);
-  chips.update({category: $('category').value, area: $('area').value, saved: useSaved});
-  phoneSheet.setFilters([$('category').value, $('area').value, useSaved ? 'Saved' : ''].filter(Boolean));
-  $('planning-areas').hidden = !state.mapMode;
+  reachPanel.hidden = daily || !rows.some(row => row.coords);
+  categoryChips.update(readFilter($('category')));
+  chips.update({category: readFilter($('category')), area: readFilter($('area')), saved: useSaved});
+  phoneSheet.setFilters([readFilter($('category')), readFilter($('area')), useSaved ? 'Saved' : ''].filter(Boolean));
+  if (!review) $('planning-areas').hidden = !state.mapMode;
   $('map-area-filter').hidden = !state.mapMode || !mapSession.canFilterByView() || mapSession.hasMapIssue();
   $('map-badges-toggle').hidden = !state.mapMode || mapSession.hasMapIssue();
   browseBrief?.setVisible((state.mapMode || state.dirMode) && !isListing && !isPack);
@@ -311,10 +318,10 @@ function render() {
   mapSession.syncFullMap();
   const activeNav = isPack ? null : state.mapMode ? 'browse-map' : 'nav-' + state.route;
   for (const id of ['nav-board', 'nav-directory', 'browse-map']) {
-    if (id === activeNav) $(id).setAttribute('aria-current', 'page'); else $(id).removeAttribute('aria-current');
+    if (id === activeNav) $(id)?.setAttribute('aria-current', 'page'); else $(id)?.removeAttribute('aria-current');
   }
-  $('workspace').hidden = isListing || isPack; $('listing').hidden = !isListing; $('pack').hidden = !isPack;
-  skipList.hidden = isListing || isPack;
+  $('workspace').hidden = isPack; $('pack').hidden = !isPack;
+  skipList.hidden = isPack;
   $('date-label').hidden = !daily; $('since-label').hidden = daily || Boolean(review);
   $('sort-label').hidden = daily || Boolean(review); savedToggle.hidden = daily;
   for (const menu of filterMenus) menu.refresh();
@@ -326,27 +333,24 @@ function render() {
     $('heading').textContent = 'Launch with us'; $('intro').textContent = 'Concierge launch intake for independent Singapore businesses.';
     return;
   }
-  if (isListing) { listingView.show(hash.slice(8)); return; }
+  if (isListing) { try { listingView.show(decodeURIComponent(hash.slice(8))); } catch { listingView.show(''); } }
   if (!review) {
     $('heading').textContent = daily ? 'Launch board' : state.mapMode ? 'Business map' : 'Business directory';
     $('intro').textContent = daily ? 'Singapore openings for the selected day, in alphabetical order.' : state.mapMode ? 'Explore mapped businesses and their neighbourhoods.' : 'Browse independent businesses by neighbourhood and category.';
     $('results-title').textContent = daily ? 'Daily launches' : 'Business listings';
-  } else {
-    $('heading').textContent = state.mapMode ? (units ? 'Singapore Venue Directory' : 'Venue map') : 'Venue directory';
-    $('intro').textContent = 'Local review only · Awaiting consent and approval';
   }
   const ordered = review ? rows : daily ? board(rows, boardDay) : sortListings(rows, $('sort').value);
   const filters = currentFilters();
   if (daily) filters.since = '';
   else if (state.savedOnly) filters.savedIds = new Set(shortlist.list());
-  state.visible = filterListings(ordered, filters);
-  if (reachView?.result) {
+  state.visible = filterWithSelections(ordered, filters);
+  if (!daily && reachView?.result) {
     const rank = new Map(reachView.result.results.map((item, index) => [item.id, index]));
     state.visible = state.visible.filter(row => rank.has(row.id)).sort((a, b) => rank.get(a.id) - rank.get(b.id));
   }
-  mapSession.setReach(reachView?.overlay ?? null);
+  mapSession.setReach(!daily ? reachView?.overlay ?? null : null);
   if (!state.visible.some(r => r.id === state.selected)) state.selected = null;
-  for (const choice of $('overview').querySelectorAll('button')) {
+  for (const choice of $('overview')?.querySelectorAll('button') ?? []) {
     if (choice.dataset.area === $('area').value) choice.setAttribute('aria-current', 'true');
     else choice.removeAttribute('aria-current');
   }
@@ -359,7 +363,7 @@ function applySelectionLink(oldHash = '') {
   const h = oldHash ? location.hash : browseHash();
   const onMap = h === '#map' || h.startsWith('#map?'), onDir = h === '#directory' || h.startsWith('#directory?');
   if (!onMap && !onDir) return;
-  const found = links.resolve(h, rows, snapshot.day);
+  const found = links.resolve(h, rows, snapshot.day, review?.planningAreas);
   if (reachView && !reachView.set(found.status === 'ok' ? found.reach : null)) {
     reachView.set(null);
     notice.textContent = 'Unknown travel-time link. Showing all venues.'; notice.hidden = false;
@@ -379,7 +383,7 @@ function applySelectionLink(oldHash = '') {
     if (linkNotices[found.status]) { notice.textContent = linkNotices[found.status]; notice.hidden = false; }
     return;
   }
-  state.linkArea = Boolean(found.row && !found.category && !found.since && !found.query);
+  state.linkArea = Boolean(found.row && found.reach?.mode !== 'walk' && !found.category && !found.since && !found.query);
   setFilters({area: found.area, category: found.category, since: found.since, query: found.query});
   state.selected = found.row?.id ?? null; state.followMap = false;
   const walkTo = found.row && state.pendingDrawerWalk?.fromId === found.row.id ? state.pendingDrawerWalk.toId : null;
@@ -388,11 +392,12 @@ function applySelectionLink(oldHash = '') {
 }
 async function enterRoute(returning = false, browse = history.state?.browse, oldHash = '') {
   await reachReady;
+  if (review && /^#directory(?:\?|$)/.test(location.hash)) history.replaceState(history.state, '', location.hash.replace(/^#directory(?=\?|$)/, '#map'));
   const migration = review?.transit && migrateTransitHash(location.hash, reachView, links);
   if (migration) history.replaceState(history.state, '', migration.hash);
   const restore = browse && browse.hash === browseHash();
   if (restore) {
-    const found = links.resolve(browseHash(), rows, snapshot.day);
+    const found = links.resolve(browseHash(), rows, snapshot.day, review?.planningAreas);
     const reach = found.status === 'ok' ? found.reach : null;
     if (reachView && !reachView.set(reach)) reachView.set(null);
     state.linkArea = false;
@@ -423,7 +428,7 @@ $('clear-filters').addEventListener('click', () => {
   render(); syncBrowseUrl(); $('search').focus();
 });
 let planningAreasLoad;
-$('planning-areas').addEventListener('toggle', () => {
+$('planning-areas')?.addEventListener('toggle', () => {
   if (!$('planning-areas').open || planningAreasLoad) return;
   const host = $('planning-areas-table');
   planningAreasLoad = import('./planning-areas.mjs').then(({mountPlanningAreas}) => mountPlanningAreas(host))
@@ -455,7 +460,7 @@ function reloadBrowse() {
     sessionStorage.removeItem(reloadKey);
     if (!saved || performance.getEntriesByType('navigation')[0]?.type !== 'reload') return;
     const parsed = JSON.parse(saved);
-    if (parsed?.hash === browseHash() && ['query', 'category', 'area', 'since'].every(key => typeof parsed.filters?.[key] === 'string')) return parsed;
+    if (parsed?.hash === browseHash() && ['query', 'since'].every(key => typeof parsed.filters?.[key] === 'string') && ['category', 'area'].every(key => typeof parsed.filters?.[key] === 'string' || Array.isArray(parsed.filters?.[key]))) return parsed;
   } catch { /* Fall back to the current history entry. */ }
 }
 mapSession.positionMap(); phone.addEventListener('change', mapSession.positionMap);
@@ -466,15 +471,7 @@ if (units) {
   } catch { /* The system theme remains available without storage. */ }
 }
 mountTheme($('theme'), () => mapSession.updateTheme());
-areaIndex(); void enterRoute(false, reloadBrowse()).then(() => {
-  const selection = landingVenue ? $('selection') : null;
-  const roster = selection?.querySelector('.unit-roster');
-  if (!roster) return;
-  roster.addEventListener('toggle', () => requestAnimationFrame(() => {
-    if (selection.contains(roster) && roster.open) selection.scrollTop = 0;
-  }), {once: true});
-  roster.open = true;
-});
+if (!review) areaIndex(); void enterRoute(false, reloadBrowse());
 if ('serviceWorker' in navigator) {
   const workers = navigator.serviceWorker;
   let controlled = Boolean(workers.controller);

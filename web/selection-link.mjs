@@ -2,8 +2,19 @@ import {filterListings, validDay} from '../src/launches.mjs';
 
 // Same-document browse links (ML-F20, ML-Q17). Carries only public view, listing and filter state (ML-N15):
 // never shortlist, camera, sort or online-map state. Built on the Base record-link codec so no second parser exists.
-const FILTERS = ['category', 'since', 'q', 'from', 'minutes', 'at'];
-const ALLOWED = new Set(['view', 'listing', 'area', ...FILTERS]);
+const FILTERS = ['category', 'areas', 'categories', 'since', 'q', 'from', 'minutes', 'at', 'walk', 'radius'];
+const ALLOWED = new Set(['view', 'listing', 'area', ...FILTERS.filter(key => key !== 'areas' && key !== 'categories')]);
+function values(raw) {
+  const result = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  if (result.some(value => typeof value !== 'string' || !value || /[\uD800-\uDFFF]/u.test(value)) || new Set(result).size !== result.length)
+    throw new TypeError('Invalid filter values.');
+  return result;
+}
+function parseValues(raw) {
+  if (!raw) return null;
+  try { const parsed = JSON.parse(raw); return Array.isArray(parsed) && parsed.length > 1 ? values(parsed) : false; }
+  catch { return false; }
+}
 
 export function createSelectionLinks(createRecordLinkCodec) {
   const transit = createRecordLinkCodec({fragment:'transit',views:[{view:'reach',record:'from',filters:['minutes','at','q']}]});
@@ -24,10 +35,14 @@ export function createSelectionLinks(createRecordLinkCodec) {
       const codec = codecs[view];
       if (!codec || (view === 'directory' && state.listing !== undefined)) throw new TypeError('Invalid browse link view.');
       const listing = state.listing || undefined;
-      const area = state.area || undefined;
+      const areas = values(state.area), categories = values(state.category);
+      const area = areas.length === 1 ? areas[0] : undefined;
       const filters = {};
+      if (areas.length > 1) filters.areas = JSON.stringify(areas);
+      if (categories.length > 1) filters.categories = JSON.stringify(categories);
       for (const key of FILTERS) {
-        const raw = state[key];
+        if (key === 'areas' || key === 'categories') continue;
+        const raw = key === 'category' ? (categories.length === 1 ? categories[0] : '') : state[key];
         if (raw === undefined || raw === '') continue;
         const clean = (key === 'q' ? String(raw).trim() : String(raw)).replace(/[\uD800-\uDFFF]/gu, '');
         if (clean) filters[key] = clean;
@@ -37,21 +52,29 @@ export function createSelectionLinks(createRecordLinkCodec) {
       return codec.href({view, record: listing, group: area, filters: hasFilters ? filters : undefined});
     },
     // Status is one of none, invalid, withdrawn, unknown-area or ok. Anything but ok opens the plain view.
-    resolve(hash, rows, maxDay) {
+    resolve(hash, rows, maxDay, planningAreas = []) {
       if (hash === '#map' || hash === '#directory') return {status: 'none', view: hash.slice(1)};
       const view = hash?.startsWith('#directory?') ? 'directory' : hash?.startsWith('#map?') ? 'map' : null;
       if (!view) return {status: 'invalid'};
       const found = codecs[view].parse(hash);
       if (!found || (view === 'directory' && found.record !== undefined)) return {status: 'invalid', view};
-      const {category = '', since = '', q = '', from = '', minutes = '', at = ''} = found.filters ?? {};
+      const {category = '', areas: rawAreas, categories: rawCategories, since = '', q = '', from = '', minutes = '', at = '', walk = '', radius = ''} = found.filters ?? {};
+      const areas = parseValues(rawAreas), categories = parseValues(rawCategories);
+      if (areas === false || categories === false || (areas && found.group !== undefined) || (categories && category)) return {status:'invalid', view};
       if ((from || minutes || at) && (!from || !/^(15|30|45|60|75|90)$/.test(minutes) || (at && !/^([01]\d|2[0-3]):[0-5]\d$/.test(at)))) return {status: 'invalid', view};
+      if ((walk || radius) && (!walk || !/^(1|5|10|20)$/.test(radius) || from || minutes || at || !rows.some(item => item.id === walk && item.coords))) return {status: 'invalid', view};
       if (since && (!validDay(since) || (maxDay && since > maxDay))) return {status: 'invalid', view};
       const row = found.record === undefined ? null : rows.find(item => item.id === found.record);
       if (found.record !== undefined && !row) return {status: 'withdrawn', view};
-      if (found.group !== undefined && !rows.some(item => item.area === found.group)) return {status: 'unknown-area', view};
+      const knownArea = value => rows.some(item => item.area === value) || planningAreas.some(item => item.name === value);
+      if (found.group !== undefined && !knownArea(found.group)) return {status: 'unknown-area', view};
+      if (areas?.some(value => !knownArea(value))) return {status:'unknown-area', view};
       if (category && !rows.some(item => item.category === category)) return {status: 'invalid', view};
+      if (categories?.some(value => !rows.some(item => item.category === value))) return {status:'invalid', view};
+      if (row && ((areas && !areas.includes(row.area)) || (categories && !categories.includes(row.category)))) return {status:'invalid', view};
       if (row && !filterListings([row], {category, since, query: q}).length) return {status: 'invalid', view};
-      return {status: 'ok', view, row, area: row?.area ?? found.group ?? '', category, since, query: q, reach: from ? {origin: from, minutes: Number(minutes), time: at || undefined} : null};
+      const reach = walk ? {mode: 'walk', origin: walk, radius: Number(radius)} : from ? {origin: from, minutes: Number(minutes), time: at || undefined} : null;
+      return {status: 'ok', view, row, area: areas ?? (walk ? found.group ?? '' : row?.area ?? found.group ?? ''), category: categories ?? category, since, query: q, reach};
     },
   };
 }

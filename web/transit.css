@@ -1,19 +1,6 @@
 @import 'transit-controls-style';
 
 .transit-link { display:inline-flex; overflow-wrap:anywhere; line-height:1.5; align-items:center; min-height:var(--agentic-control-height-touch); color:var(--agentic-control-selected-foreground); font-size:var(--kg-text-sm) }
-.reach-settings { border-top:var(--kg-surface-border); padding:.35rem 1rem .75rem }
-.reach-settings > summary, .reach-info > summary { cursor:pointer; min-height:var(--agentic-control-height-touch); align-content:center; font-weight:600 }
-.reach-enabled { display:flex; align-items:center; gap:.5rem; min-height:var(--agentic-control-height-touch) }
-.reach-enabled input { inline-size:1.15rem; block-size:1.15rem }
-.reach-content { padding:.4rem 0; display:grid; gap:.6rem }
-.reach-content[hidden] { display:none }
-.reach-notice, .reach-content p { margin:0; color:var(--kg-text-secondary); font-size:var(--kg-text-sm); line-height:1.5 }
-.reach-notice[hidden] { display:none }
-.reach-mode { font-weight:650; color:var(--agentic-control-selected-foreground) !important }
-.reach-info p + p { margin-top:.65rem }
-.reach-source { overflow-wrap:anywhere }
-.reach-source a { color:var(--agentic-control-selected-foreground) }
-.reach-time { color:var(--agentic-control-selected-foreground); font-size:var(--kg-text-sm); font-weight:650; line-height:1.5 }
 .reach-origin { width:28px; height:28px; padding:0; border:3px solid white; border-radius:50%; background:#138578; box-shadow:0 0 0 5px #13857855; cursor:grab; touch-action:none }
 .reach-origin:active { cursor:grabbing }
 #map .maplibregl-marker.reach-origin { z-index:3 }

@@ -28,6 +28,9 @@ export function scanTouchTargets(page,min=MIN) {
       const box=node.getBoundingClientRect(), style=getComputedStyle(node);
       if (!box.width || !box.height || style.visibility==='hidden') continue;
       if (node.matches('a') && [...node.parentElement.childNodes].some(child=>child.nodeType===3 && child.textContent.trim())) continue;
+      if (node.matches('input[type=checkbox],input[type=radio]') && [...node.labels].some(label=>{
+        const hit=label.getBoundingClientRect(); return hit.width>=min && hit.height>=min;
+      })) continue;
       if (box.width>=min && box.height>=min) continue;
       const name=(node.getAttribute('aria-label') || node.textContent || node.id || node.className).trim().replace(/\s+/g,' ').slice(0,40);
       out.push(node.tagName.toLowerCase()+'.'+[...node.classList].join('.')+' "'+name+'" '+Math.round(box.width*10)/10+'x'+Math.round(box.height*10)/10);
@@ -61,7 +64,7 @@ async function checkHandoff(browser,url,width) {
     assert.match(await page.getByRole('link',{name:'Open in OpenStreetMap',exact:true}).getAttribute('href'),link,id);
   }
   await page.goto(url+'/#listing/roving-repair');
-  await page.getByRole('heading',{name:'Roving Repair',level:1}).waitFor();
+  await page.getByRole('dialog',{name:'Listing preview'}).getByRole('heading',{name:'Roving Repair'}).waitFor();
   assert.equal(await page.getByRole('link',{name:'Open in OpenStreetMap',exact:true}).count(),0);
   // The link is never followed here, so nothing outside the page was requested.
   assert.deepEqual(external,[]); assert.deepEqual(errors,[]);
@@ -174,11 +177,11 @@ async function checkSkipLinks(browser,url,width) {
   assert.equal(await page.locator('#results-title').isVisible(),true);
   if (width===360) assert.notEqual(await sheet.getAttribute('data-agentic-sheet-position'),'collapsed');
   assert.match(await page.evaluate(()=>location.hash),/^#map/);
-  // Other pages have no list to skip to.
+  // A direct listing keeps the directory available behind its panel.
   await page.goto(url+'/#listing/common-loaf');
-  await page.getByRole('heading',{name:'Common Loaf',level:1}).waitFor();
+  await page.getByRole('dialog',{name:'Listing preview'}).getByRole('heading',{name:'Common Loaf'}).waitFor();
   assert.equal(await page.getByText('Skip to the list',{exact:true}).count(),1);
-  assert.equal(await page.getByText('Skip to the list',{exact:true}).evaluate(node=>node.hidden),true);
+  assert.equal(await page.getByText('Skip to the list',{exact:true}).evaluate(node=>node.hidden),false);
   assert.deepEqual(errors,[]);
   await ctx.close();
 }

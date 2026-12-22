@@ -25,6 +25,8 @@ export async function checkSelectionLink(browser,url,width) {
     ? selected(page).getByRole('button',{name:'Save to shortlist: Common Loaf',exact:true})
     : page.locator('#results').getByRole('button',{name:'Save to shortlist: Common Loaf',exact:true});
   await save.click();
+  // Both the card and the map controls remain reachable when the card is open.
+  await selected(page).getByRole('button',{name:'Close'}).click({trial:true});
   await page.getByRole('button',{name:'Zoom in',exact:true}).click();
   if (width===360) await selected(page).getByRole('button',{name:'Show in list'}).click();
   await page.locator('#card-paper-harbour').getByText('Locate on map').click();
@@ -99,23 +101,27 @@ async function checkExamples(browser,url,width) {
   await again.ctx.close(); await ctx.close();
 }
 
-// ML-V21: each nearby alternative with a location can be shown on the map; the link opens it there.
+// Nearby discovery uses the shared travel filter and can select a reachable venue on the map.
 async function checkAlternatives(browser,url,width) {
   const {ctx,page,errors}=await open(browser,width);
   await page.goto(url+'/#listing/common-loaf');
-  await page.locator('#listing li').first().waitFor().catch(()=>{});
-  await page.locator('#listing select').evaluate(node=>{ node.value='10'; node.dispatchEvent(new Event('change',{bubbles:true})); });
-  const item=page.locator('#listing li').filter({hasText:'Little Mill'});
-  await item.waitFor();
-  assert.equal(await page.locator('#listing li').count(),await page.locator('#listing li').getByRole('button',{name:'Show on map'}).count());
-  await item.getByRole('button',{name:'Show on map'}).click();
+  await page.locator('#listing').getByRole('button',{name:'Reachable venues'}).click();
+  await page.waitForFunction(()=>location.hash.includes('walk=common-loaf'));
+  await page.locator('#selection[data-id="common-loaf"]').waitFor({state:'visible'});
+  if (width===360 && await page.getByRole('button',{name:'List',exact:true}).getAttribute('aria-expanded')==='false')
+    await page.getByRole('button',{name:'List',exact:true}).click();
+  await page.getByLabel('Walking distance limit').focus();
+  await page.getByLabel('Walking distance limit').selectOption('10');
+  if (width===360 && await page.getByRole('button',{name:'List',exact:true}).getAttribute('aria-expanded')==='false')
+    await page.getByRole('button',{name:'List',exact:true}).click();
+  await page.locator('#card-little-mill').getByRole('button',{name:'Locate on map'}).click();
   await page.waitForFunction(()=>document.querySelector('.agentic-map-marker[data-id=little-mill]')?.getAttribute('aria-pressed')==='true',undefined,{timeout:20000});
-  assert.equal(await page.evaluate(()=>location.hash),'#map?area=Joo+Chiat&listing=little-mill');
+  assert.match(await page.evaluate(()=>location.hash),/walk=common-loaf.*listing=little-mill/);
   assert.ok((await selected(page).textContent()).includes('Little Mill'));
-  // A listing without a location has no alternatives and so no action.
+  // A listing without a location cannot start a distance search.
   await page.goto(url+'/#listing/roving-repair');
-  await page.getByText('This listing has no map location.').waitFor();
-  assert.equal(await page.getByRole('button',{name:'Show on map'}).count(),0);
+  await page.getByRole('heading',{name:'Roving Repair',exact:true}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Reachable venues'}).count(),0);
   assert.deepEqual(errors,[]);
   await ctx.close();
 }
@@ -186,5 +192,5 @@ export async function checkRound4(browser,url,width,day) {
   await checkAlternatives(browser,url,width);
   await checkEditionDate(browser,url,width,day);
   await checkShare(browser,url,width);
-  console.log(width+'px selection link, examples, alternatives, edition date and share: passed');
+  console.log(width+'px selection link, examples, travel reach, edition date and share: passed');
 }

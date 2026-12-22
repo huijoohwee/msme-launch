@@ -151,7 +151,7 @@ export function mountDashboard(snapshot, selectDay) {
   const discovery = createDiscoveryBrief(snapshot.listings);
   const connection = document.getElementById('connection');
   const content = document.createDocumentFragment();
-  content.append(...['workspace', 'comparison-tray', 'detail-drawer', 'listing', 'pack'].map(id => document.getElementById(id)).filter(Boolean));
+  content.append(...['workspace', 'comparison-tray', 'detail-drawer', 'pack'].map(id => document.getElementById(id)).filter(Boolean));
   main.replaceChildren(DashboardCanvasLayout({
     ariaLabel: 'Dashboard content', beforeHeader: connection, title, description: intro,
     hero: calendar.group, overview: discovery, children: content,

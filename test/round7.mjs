@@ -250,15 +250,26 @@ async function checkPreviewAndGroups(browser, url, width) {
   // Co-located pair (Moss & Mortar + Little Mill at identical coords): single click opens member list immediately.
   const sameSpot = colocated.page.locator('.agentic-map-group[data-member-ids*="moss-and-mortar"]');
   await sameSpot.locator('.agentic-map-marker--group').click();
-  assert.equal(await sameSpot.locator('.agentic-map-group-list').isVisible(), true);
-  await sameSpot.locator('.agentic-map-group-list button').first().click();
+  const groupPanel = colocated.page.getByRole('dialog', {name: 'Locations here'});
+  await groupPanel.waitFor({state: 'visible'});
+  await groupPanel.evaluate(node => { window.groupDialog = node; });
+  await colocated.page.keyboard.press('Escape');
+  assert.equal(await sameSpot.locator('.agentic-map-marker--group').evaluate(node => document.activeElement === node), true);
+  await sameSpot.locator('.agentic-map-marker--group').click();
+  await groupPanel.waitFor({state: 'visible'});
+  await groupPanel.locator('.drawer-options button').first().click();
   assert.equal(await selected(colocated.page).isVisible(), true);
+  await selected(colocated.page).getByRole('button', {name: /^Preview details:/}).click();
+  const preview = colocated.page.getByRole('dialog', {name: 'Listing preview'});
+  await preview.waitFor({state: 'visible'});
+  assert.equal(await preview.evaluate(node => node === window.groupDialog), true);
+  await preview.getByRole('button', {name: 'Close', exact: true}).click();
   await selected(colocated.page).getByRole('button', {name: 'Close', exact: true}).click();
   // Sub-10m distinct pair (Common Loaf + Paper Harbour): one click opens the list without zooming.
   const nearSpot = colocated.page.locator('.agentic-map-group[data-member-ids*="common-loaf"]');
   const transform = await nearSpot.evaluate(node => node.style.transform);
   await nearSpot.locator('.agentic-map-marker--group').click();
-  assert.equal(await nearSpot.locator('.agentic-map-group-list').isVisible(), true);
+  await groupPanel.waitFor({state: 'visible'});
   assert.equal(await nearSpot.evaluate(node => node.style.transform), transform);
   assert.deepEqual(colocated.errors, []);
   await colocated.ctx.close();
