@@ -5,7 +5,7 @@ export function mountMalaysiaExplorer(host, onFocus) {
   const doc = host.ownerDocument;
   const details = doc.createElement('details');
   details.className = 'malaysia-explorer';
-  const summary = doc.createElement('summary'); summary.textContent = 'Explore Malaysia · schematic';
+  const summary = doc.createElement('summary'); summary.textContent = 'Malaysia'; summary.setAttribute('aria-label', 'Explore Malaysia · schematic');
   const content = doc.createElement('div'); content.className = 'malaysia-explorer-content';
   const note = doc.createElement('p');
   note.textContent = 'Schematic outline and approximate navigation points. District coverage is partial.';

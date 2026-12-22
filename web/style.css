@@ -195,10 +195,12 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
   summary { padding-block:12px }
 }
 
-.malaysia-explorer { position:absolute; inset-block-start:10px; inset-inline-start:10px; z-index:4; max-inline-size:calc(100% - 64px); color:var(--kg-text-primary); background:var(--kg-surface-bg); border:var(--kg-surface-border); border-radius:var(--agentic-control-radius); box-shadow:var(--kg-surface-shadow, 0 2px 8px #0002) }
+/* Keep the map canvas free for touch and pointer navigation. */
+.agentic-panel-header:has(.malaysia-explorer) { position:relative; z-index:5 }
+.malaysia-explorer { position:relative; color:var(--kg-text-primary) }
 .malaysia-explorer[hidden] { display:none }
-.malaysia-explorer summary { cursor:pointer; padding:8px 12px; font-weight:600 }
-.malaysia-explorer-content { display:grid; gap:8px; padding:8px 12px 12px; inline-size:min(16rem, calc(100vw - 100px)) }
+.malaysia-explorer summary { cursor:pointer; padding:8px; font-weight:600; white-space:nowrap }
+.malaysia-explorer-content { position:absolute; inset-block-start:100%; inset-inline-end:0; display:grid; gap:8px; padding:12px; inline-size:min(17rem, calc(100vw - 32px)); color:var(--kg-text-primary); background:var(--kg-surface-bg); border:var(--kg-surface-border); border-radius:var(--agentic-control-radius); box-shadow:var(--kg-surface-shadow, 0 2px 8px #0002) }
 .malaysia-explorer-content label { display:grid; gap:4px; font-size:var(--kg-text-xs) }
 .malaysia-explorer-content select { inline-size:100%; min-inline-size:0 }
 .malaysia-explorer-content p { margin:0; font-size:var(--kg-text-xs); color:var(--kg-text-secondary) }

@@ -465,7 +465,9 @@ export function createMapSession({
       }
     }, setPinPreview, onGroup);
     const {mountMalaysiaExplorer} = await import('./malaysia-explorer.mjs');
-    malaysiaExplorer = mountMalaysiaExplorer(mapPanel.viewport, region => view.focusRegion(region));
+    malaysiaExplorer = mountMalaysiaExplorer(mapPanel.element.querySelector('.agentic-map-actions'), region => {
+      cancelPhoneFit(); phoneFitDone = true; view.focusRegion(region);
+    });
     malaysiaExplorer.sync(!view.online);
     if (showBadges) view.setBadges?.(true);
     view.setReach?.(reachOverlay);
