@@ -1,12 +1,12 @@
 import {states} from 'malaysia-area-data';
-import {loadMalaysiaStates, loadMalaysiaDistricts, loadMalaysiaStateBoundary, loadMalaysiaDistrictBoundary} from 'malaysia-admin-owner';
+import {loadMalaysiaStates, loadMalaysiaDistricts, loadMalaysiaStateBoundary, loadMalaysiaDistrictBoundary,
+  loadMalaysiaConstituencies, loadMalaysiaConstituencyBoundary} from 'malaysia-admin-owner';
 import {svgGeometry} from 'svg-view';
 import {geographicBounds} from 'geo-owner';
 import {boundaryLineStyle} from 'directory-style';
 import {mountMapAreas} from './map-areas.mjs';
 
 const empty = {type:'FeatureCollection', features:[]};
-const districtZoom = 8;
 
 // The same shared stroke is used for WebGL and the network-free SVG fallback.
 export function svgMalaysiaBoundary(feature, palette) {
@@ -17,16 +17,14 @@ export function svgMalaysiaBoundary(feature, palette) {
 const coordinates = feature => feature.geometry.type === 'Polygon'
   ? feature.geometry.coordinates.flat(1) : feature.geometry.coordinates.flat(2);
 
-// Keep administrative boundaries on the map independently of the explorer.
 export function mountMalaysiaLayers(map, palette, onError) {
-  let disposed = false, statePack, focusedState = null, request = 0, districtKey = '';
-  let removeStates = () => {}, removeDistricts = () => {};
+  let disposed = false, statePack, focusedState = null, focusedLevel = 0, request = 0, detailKey = '';
+  let removeStates = () => {}, removeDetails = () => {};
   let stateBounds = new Map();
   const metadata = new Map(states.map(state => [state.name, state]));
-  map.addSource('malaysia-states', {type:'geojson', data:empty});
-  map.addSource('malaysia-districts', {type:'geojson', data:empty});
-  // Adm 0 is the shared land coastline. Adm 1 and 2 use Singapore's area stroke.
-  for (const id of ['malaysia-districts', 'malaysia-states']) {
+  const sources = ['malaysia-states','malaysia-districts','malaysia-constituencies'];
+  for (const id of sources) {
+    map.addSource(id, {type:'geojson', data:empty});
     map.addLayer({id:id+'-border', source:id, ...boundaryLineStyle(palette(), 'area')});
   }
   const setData = (id, data) => map.getSource(id).setData(data).catch(error => { if (!disposed) onError(error); });
@@ -37,35 +35,36 @@ export function mountMalaysiaLayers(map, palette, onError) {
   }
   async function refresh() {
     if (disposed || !statePack) return;
+    const zoom = map.getZoom(), dun = focusedLevel === 3 || zoom >= 10;
     const viewport = map.getBounds(), names = new Set(focusedState ? [focusedState] : []);
-    if (map.getZoom() >= districtZoom) {
+    if (zoom >= 8) {
       for (const [name, bounds] of stateBounds) if (intersects(bounds, viewport)) names.add(name);
     }
-    const list = [...names].sort(), key = list.join('|');
-    if (key === districtKey) return;
-    districtKey = key;
+    const list = [...names].sort(), key = (dun ? 'dun|' : 'district|') + list.join('|');
+    if (key === detailKey) return;
+    detailKey = key;
     const token = ++request;
-    if (!list.length) {
-      removeDistricts(); removeDistricts = () => {};
-      setData('malaysia-districts', empty);
-      return;
-    }
+    removeDetails(); removeDetails = () => {};
+    setData('malaysia-districts', empty); setData('malaysia-constituencies', empty);
+    if (!list.length) return;
     try {
       const [packs, boundaries] = await Promise.all([
-        Promise.all(list.map(loadMalaysiaDistricts)), Promise.all(list.map(loadMalaysiaDistrictBoundary)),
+        Promise.all(list.map(dun ? loadMalaysiaConstituencies : loadMalaysiaDistricts)),
+        Promise.all(list.map(dun ? loadMalaysiaConstituencyBoundary : loadMalaysiaDistrictBoundary)),
       ]);
       if (disposed || token !== request) return;
       const features = packs.flatMap(pack => pack.features);
-      setData('malaysia-districts', {type:'FeatureCollection', features:boundaries});
+      setData(dun ? 'malaysia-constituencies' : 'malaysia-districts',
+        {type:'FeatureCollection', features:boundaries});
       const centers = new Map();
-      for (const name of list) for (const district of metadata.get(name).districts)
+      if (!dun) for (const name of list) for (const district of metadata.get(name).districts)
         centers.set(name+'|'+district.name, district.point);
-      removeDistricts();
-      removeDistricts = mountMapAreas(map, features, {paths:false, label:'Malaysia districts',
-        center:feature => centers.get(feature.properties.state+'|'+feature.properties.name),
-        visibleAtZoom:zoom => Boolean(focusedState) || zoom >= districtZoom});
+      removeDetails = mountMapAreas(map, features, {paths:false, label:dun ? 'Malaysia DUN constituencies' : 'Malaysia districts',
+        center:feature => dun ? feature.properties.point : centers.get(feature.properties.state+'|'+feature.properties.name),
+        visibleAtZoom:zoom => dun ? focusedLevel === 3 || zoom >= 10 :
+          zoom < 10 && (Boolean(focusedState) || zoom >= 8)});
     } catch (error) {
-      if (!disposed && token === request) { districtKey = ''; onError(error); }
+      if (!disposed && token === request) { detailKey = ''; onError(error); }
     }
   }
   Promise.all([loadMalaysiaStates(), loadMalaysiaStateBoundary()]).then(([pack, boundary]) => {
@@ -76,20 +75,20 @@ export function mountMalaysiaLayers(map, palette, onError) {
     setData('malaysia-states', boundary);
     removeStates = mountMapAreas(map, pack.features, {paths:false, label:'Malaysia states and territories',
       center:feature => metadata.get(feature.properties.name).center,
-      visibleAtZoom:zoom => !focusedState && zoom < districtZoom});
+      visibleAtZoom:zoom => !focusedState && zoom < 8});
     void refresh();
   }).catch(error => { if (!disposed) onError(error); });
-  map.on('moveend', refresh);
+  map.on('moveend', refresh); map.on('zoomend', refresh);
   return {
-    focus(state) { focusedState = state ?? null; void refresh(); },
+    focus(state, level = 0) { focusedState = state ?? null; focusedLevel = level; void refresh(); },
     updateTheme() {
       const {paint} = boundaryLineStyle(palette(), 'area');
-      for (const id of ['malaysia-states-border', 'malaysia-districts-border'])
-        for (const [key, value] of Object.entries(paint)) map.setPaintProperty(id, key, value);
+      for (const id of sources)
+        for (const [key, value] of Object.entries(paint)) map.setPaintProperty(id+'-border', key, value);
     },
     remove() {
       disposed = true; request++;
-      map.off('moveend', refresh); removeStates(); removeDistricts();
+      map.off('moveend', refresh); map.off('zoomend', refresh); removeStates(); removeDetails();
     },
   };
 }

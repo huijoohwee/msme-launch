@@ -105,7 +105,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
   container.dataset.view = 'offline-directory';
   const markers = new Map(), rowsById = new Map();
   const callout = createMapRouteCallout(container.ownerDocument, {label: 'Active walking route'});
-  let edgeMarker = null, regionMarker = null, regionState = null;
+  let edgeMarker = null, regionMarker = null, regionState = null, regionLevel = 0;
   let unmountAreas = null, malaysiaLayers = null, boundaryInteraction = null, boundarySelection = null;
   function selectBoundary(...args) { boundarySelection = args.length ? args : null; void boundaryInteraction?.select(...args); }
   let located = [], selectedId = null, previewId = null, groups = [], groupOf = new Map(), loaded = false;
@@ -165,7 +165,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     map.once('style.load', () => {
       if (next !== map) return;
       boundaryInteraction = mountMapBoundaryInteraction(map, container, pack, palette,
-        () => regionState ? Math.max(8, map.getZoom()) : map.getZoom(),
+        () => regionState ? Math.max(regionLevel === 3 ? 10 : 8, map.getZoom()) : map.getZoom(),
         hit => { boundarySelection = hit ? [hit.country, hit.level, hit.name, hit.parent] : null; }, onError);
       if (boundarySelection) void boundaryInteraction.select(...boundarySelection);
     });
@@ -174,7 +174,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
       map.setLayoutProperty('district-label', 'visibility', 'none');
       unmountAreas = mountMapAreas(map, directory.areas.features);
       malaysiaLayers = mountMalaysiaLayers(map, palette, onError);
-      malaysiaLayers.focus(regionState);
+      malaysiaLayers.focus(regionState, regionLevel);
       reachLayer.set(reachOverlay);
     });
     for (const marker of markers.values()) marker.addTo(map);
@@ -216,7 +216,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     if (id === viewId) return;
     let camera = {center: map.getCenter().toArray(), zoom: map.getZoom()};
     if (viewId === 'offline-directory') offlineCamera = regionMarker ? home : camera;
-    regionMarker?.remove(); regionMarker = null; regionState = null;
+    regionMarker?.remove(); regionMarker = null; regionState = null; regionLevel = 0;
     if (id === 'offline-directory' && offlineCamera) { camera = offlineCamera; offlineCamera = null; flatCamera = null; }
     else if (id === '3d-modern') { flatCamera = camera; camera = {...camera, zoom: 6}; }
     else if (viewId === '3d-modern' && flatCamera) { camera = flatCamera; flatCamera = null; }
@@ -383,7 +383,8 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
   function focusRegion(region) {
     regionMarker?.remove(); regionMarker = null;
     regionState = region?.state ?? null;
-    malaysiaLayers?.focus(regionState);
+    regionLevel = region?.level ?? 0;
+    malaysiaLayers?.focus(regionState, regionLevel);
     if (!region) {
       map.setMinZoom(common.minZoom); map.setMaxBounds(directory.bounds); map.jumpTo(home); return;
     }
@@ -582,7 +583,7 @@ function svgDirectory(container, onPick, palette, onPreview, onError) {
   }
   loadMalaysiaStateBoundary().then(boundary => { stateBoundary = boundary; fit(true); syncSelection(); })
     .catch(error => console.error('Malaysia boundaries could not be loaded', error));
-  boundaryInteraction = mountSvgBoundaryInteraction(container, () => renderedSvg, () => regionFocus?.state ? Math.max(8, regionFocus.zoom) : regionFocus?.zoom ?? 10,
+  boundaryInteraction = mountSvgBoundaryInteraction(container, () => renderedSvg, () => regionFocus?.level === 3 ? 10 : regionFocus?.state ? Math.max(8, regionFocus.zoom) : regionFocus?.zoom ?? 8,
     pack, palette, () => {}, onError);
   return {
     renderer: 'svg', selectBoundary: (...args) => boundaryInteraction.select(...args), update, focusRegion(region) { regionFocus = region; fit(); syncSelection(); }, fit() { regionFocus = null; fit(); syncSelection(); }, updateTheme() { fit(true); syncSelection(); },

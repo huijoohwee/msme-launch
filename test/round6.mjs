@@ -317,6 +317,14 @@ async function checkMalaysiaOffline(browser, url) {
     await menu.getByRole('menuitem',{name:'Sabah',exact:true}).click();
     await menu.getByRole('menuitem',{name:'Sandakan',exact:true}).click();
     await page.getByRole('img',{name:'Sandakan · Sabah'}).waitFor();
+    const dunMenu=await openMalaysiaMenu(page);
+    const sabah=dunMenu.getByRole('menuitem',{name:'Sabah',exact:true});
+    if (await sabah.getAttribute('aria-expanded') !== 'true') await sabah.click();
+    const dun=dunMenu.getByRole('menuitem',{name:'DUN constituencies',exact:true});
+    if (await dun.getAttribute('aria-expanded') !== 'true') await dun.click();
+    await dunMenu.getByRole('menuitem',{name:'N.01 Banggi',exact:true}).click();
+    await page.getByRole('img',{name:'N.01 Banggi · Sabah'}).waitFor();
+    await page.waitForFunction(()=>document.querySelector('#map')?.dataset.boundaryHighlight === 'Malaysia|3|Sabah|N.01 Banggi');
     await page.getByRole('button',{name:/^Area(?:\:|$)/}).click();
     await page.getByRole('menu',{name:'Area',exact:true}).getByRole('menuitemradio',{name:'All areas',exact:true}).click();
     await page.keyboard.press('Escape');

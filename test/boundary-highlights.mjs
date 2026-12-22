@@ -38,6 +38,14 @@ export async function checkBoundaryHighlights(page, url, noWebgl) {
   await map.evaluate(node => { node.tabIndex = -1; node.focus(); });
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.querySelector('#map')?.dataset.boundaryHighlight);
+  area = await menu();
+  const johor = area.getByRole('menuitem', {name:'Johor', exact:true});
+  if (await johor.getAttribute('aria-expanded') !== 'true') await johor.click();
+  const dun = area.getByRole('menuitem', {name:'DUN constituencies', exact:true}).first();
+  if (await dun.getAttribute('aria-expanded') !== 'true') await dun.click();
+  await area.getByRole('menuitem', {name:'N.01 Buloh Kasap', exact:true}).click();
+  await selected('Malaysia|3|Johor|N.01 Buloh Kasap');
+  if (noWebgl) assert.equal(await map.locator('.agentic-geo-boundary-highlight').count(), 1);
   await page.getByRole('button', {name:/^Area(?:\:|$)/}).click();
   await page.getByRole('menu', {name:'Area', exact:true})
     .getByRole('menuitemradio', {name:'Queenstown', exact:true}).click();

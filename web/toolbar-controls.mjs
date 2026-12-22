@@ -100,9 +100,9 @@ export function mountToolbarControls(searchTrigger, search, fields, travel, trav
 export function mountBrowseFilters({review, state, mapSession, render, reachPanel, hasCoordinates}) {
   const $ = id => document.getElementById(id);
   const controls = (review ? ['sort'] : ['category', 'sort']).map(id => enhanceSelect($(id)));
-  const onMalaysia = (area, district) => {
+  const onMalaysia = (area, district, constituency) => {
     if (!state.mapMode) { location.hash = 'map'; render(); }
-    void mapSession().focusMalaysia(area, district);
+    void mapSession().focusMalaysia(area, district, constituency);
   };
   const onSingapore = (name, region) => mapSession().focusSingapore(name, region);
   if (!review) controls.push(mountToolbarMultiSelect($('travel-toggle'), {
