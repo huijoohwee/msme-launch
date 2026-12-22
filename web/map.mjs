@@ -82,7 +82,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
   container.dataset.view = 'offline-directory';
   const markers = new Map(), rowsById = new Map();
   const callout = createMapRouteCallout(container.ownerDocument, {label: 'Active walking route'});
-  let edgeMarker = null;
+  let edgeMarker = null, regionMarker = null;
   let unmountAreas = null;
   let located = [], selectedId = null, previewId = null, groups = [], groupOf = new Map(), loaded = false;
   let activeWalk = null, showBadges = false, onFail, reachOverlay = null, reachLayer;
@@ -184,7 +184,8 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     if (!['offline-directory', '2d-modern', '3d-modern'].includes(id)) throw new RangeError('Unsupported map view: ' + id);
     if (id === viewId) return;
     let camera = {center: map.getCenter().toArray(), zoom: map.getZoom()};
-    if (viewId === 'offline-directory') offlineCamera = camera;
+    if (viewId === 'offline-directory') offlineCamera = regionMarker ? home : camera;
+    regionMarker?.remove(); regionMarker = null;
     if (id === 'offline-directory' && offlineCamera) { camera = offlineCamera; offlineCamera = null; flatCamera = null; }
     else if (id === '3d-modern') { flatCamera = camera; camera = {...camera, zoom: 6}; }
     else if (viewId === '3d-modern' && flatCamera) { camera = flatCamera; flatCamera = null; }
@@ -345,8 +346,19 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     if (Array.isArray(camera?.center) && camera.center.length === 2 && camera.center.every(Number.isFinite) &&
       Math.abs(camera.center[1]) <= 85.1 && Number.isFinite(camera.zoom) && Number.isFinite(camera.bearing) && Number.isFinite(camera.pitch)) map.jumpTo(camera);
   }
+  function focusRegion(region) {
+    regionMarker?.remove(); regionMarker = null;
+    if (!region) { map.jumpTo(home); return; }
+    if (online) return;
+    const label = container.ownerDocument.createElement('div');
+    label.className = 'malaysia-focus-marker';
+    label.setAttribute('role', 'img'); label.setAttribute('aria-label', region.label);
+    label.textContent = region.label;
+    regionMarker = new Marker({element: label}).setLngLat(region.point).addTo(map);
+    map.jumpTo({center: region.point, zoom: region.zoom});
+  }
   return {
-    renderer: 'maplibre', updateTheme, update, fit, focusPin, preview, walks,
+    renderer: 'maplibre', updateTheme, update, fit, focusPin, focusRegion, preview, walks,
     setWalk, setBadges, restoreCamera, setView,
     setReach(value) { reachOverlay = value; reachLayer.set(value); }, get online() { return online; }, get viewId() { return viewId; },
     inView: point => isPointInMapViewport(map, point),
@@ -355,6 +367,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
 }
 
 function svgDirectory(container, onPick, palette, onPreview) {
+  let regionFocus = null;
   let currentRows = [], ids = null, activeWalk = null, previewId = null, selectedEdgeId = null, reachOverlay = null, selectedId, lastAnchor = null;
   const targets = new Map(), callout = createMapRouteCallout(container.ownerDocument, {label: 'Active walking route'});
   let renderedSvg = null;
@@ -395,10 +408,18 @@ function svgDirectory(container, onPick, palette, onPreview) {
   function fit(preserve = false) {
     const previous = preserve ? frame(renderedSvg) : null;
     const anchor = preserve && lastAnchor?.id === selectedId ? lastAnchor : null;
-    const places = currentRows.map(row => ({id: row.id, label: 'Select ' + row.name, point: row.coords}));
-    if (reachOverlay) places.push(...reachOverlay.stops.map(stop => ({id:'reach-stop:'+stop.id, label:'Start at '+stop.name, point:stop.coords})));
+    const places = regionFocus
+      ? [{id:'malaysia-focus', label:regionFocus.label, point:regionFocus.point, selectable:false}]
+      : currentRows.map(row => ({id: row.id, label: 'Select ' + row.name, point: row.coords}));
+    if (reachOverlay && !regionFocus) places.push(...reachOverlay.stops.map(stop => ({id:'reach-stop:'+stop.id, label:'Start at '+stop.name, point:stop.coords})));
     const colors = palette();
     const layers = directorySvgLayers(pack, colors);
+    if (regionFocus) {
+      // A non-painted extent gives the SVG renderer the same regional zoom scale.
+      const [lng, lat] = regionFocus.point, world = 512 * 2 ** regionFocus.zoom;
+      const dx = 180 * container.clientWidth / world, dy = 180 * container.clientHeight / world;
+      layers.push({lines:[[[lng-dx,lat-dy],[lng+dx,lat+dy]]], stroke:'none'});
+    }
     if (reachOverlay) {
       layers.push({polygons:reachOverlay.areas,fill:'rgba(66,181,216,.27)',stroke:'none',fit:false});
       layers.push({lines:reachOverlay.tracks.map(track=>track.coordinates),stroke:'#2451aa',strokeWidth:2,fit:false});
@@ -489,7 +510,7 @@ function svgDirectory(container, onPick, palette, onPreview) {
     syncSelection();
   }
   return {
-    renderer: 'svg', update, fit() { fit(); syncSelection(); }, updateTheme() { fit(true); syncSelection(); },
+    renderer: 'svg', update, focusRegion(region) { regionFocus = region; fit(); syncSelection(); }, fit() { regionFocus = null; fit(); syncSelection(); }, updateTheme() { fit(true); syncSelection(); },
     focusPin: id => targets.get(id)?.focus(), preview, walks,
     setWalk(walk) { selectedEdgeId = null; activeWalk = walk; fit(); syncSelection(); },
     setBadges() {},

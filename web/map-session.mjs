@@ -11,7 +11,7 @@ export function createMapSession({
   let hoveredCardId = null, focusedCardId = null, pinPreviewId = null, wasOffline = false;
   let phoneFitTimer = 0, phoneSelectionRoomTimer = 0, phoneFitDone = false, autoFit = false, mapInitialized = false;
   let selectionEdge = null, selectionFrame = 0, selectionPlacement = null, compactSelection = null;
-  let viewChoices = null, viewNotice = '';
+  let viewChoices = null, viewNotice = '', malaysiaExplorer = null;
   let needsPhoneSelectionRoom = false;
   document.querySelector('.feed').addEventListener('click', event => {
     if (!event.isTrusted || !event.target.closest('.phone-bar, .transit-filter')) return;
@@ -372,6 +372,7 @@ export function createMapSession({
     const off = !navigator.onLine || !$('connection').hidden;
     $('online-map').hidden = Boolean(review) || !mapView?.setView || Boolean(mapIssue);
     viewChoices?.sync(mapView?.viewId ?? 'offline-directory', Boolean(mapView?.setView && !off && !mapIssue));
+    malaysiaExplorer?.sync(!mapView?.online && !mapIssue);
     if (off !== wasOffline) { wasOffline = off; onlineState.textContent = off ? 'Unavailable while you are offline.' : ''; }
   }
 
@@ -463,6 +464,9 @@ export function createMapSession({
         onDrawResults();
       }
     }, setPinPreview, onGroup);
+    const {mountMalaysiaExplorer} = await import('./malaysia-explorer.mjs');
+    malaysiaExplorer = mountMalaysiaExplorer(mapPanel.viewport, region => view.focusRegion(region));
+    malaysiaExplorer.sync(!view.online);
     if (showBadges) view.setBadges?.(true);
     view.setReach?.(reachOverlay);
     if (view.walks.length) (review ? $('info-map-credit') : mapPanel.element.querySelector('.agentic-map-attribution')).append($('walk-credit').content.cloneNode(true));
