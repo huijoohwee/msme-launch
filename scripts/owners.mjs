@@ -22,7 +22,7 @@ const assets = {
     'site/vendor/typography.css','site/vendor/graph-profile.css','site/vendor/base-profile.css',
     'site/THIRD-PARTY-NOTICES.txt','LICENSE',
   ],
-  'agentic-geo': [...planningAssets,'src/routes.mjs','src/views.mjs','src/svg-view.mjs','src/directory-view.mjs','data/land/singapore.json','data/land/malaysia.json','data/my/explorer.json','src/malaysia-administrative.mjs','data/my/administrative/states.json','LICENSE'],
+  'agentic-geo': [...planningAssets,'src/routes.mjs','src/views.mjs','src/svg-view.mjs','src/directory-view.mjs','data/land/singapore.json','data/land/malaysia.json','data/my/explorer.json','src/malaysia-administrative.mjs','data/my/administrative/states.json','data/my/boundaries/states.json','LICENSE'],
   'agentic-graph': ['canvas/package.json','config/license-registry.json'],
   'agentic-commerce-os': ['public/local-first/launch.js','public/local-first/drafts.js','public/local-first/record-links.js','LICENSE'],
   'agentic-gateway': ['resolver.mjs','vendor/agentic-base/record-links.mjs','LICENSE'],
@@ -49,6 +49,7 @@ export function prepareOwners() {
   for (const {name} of states) {
     const slug = name.toLowerCase().replaceAll(' ', '-');
     extractAsset('agentic-geo', 'data/my/administrative/districts/' + slug + '.json');
+    extractAsset('agentic-geo', 'data/my/boundaries/districts/' + slug + '.json');
   }
 }
 export const ownerImport = (owner,path) => import(pathToFileURL(ownerFile(owner,path)));

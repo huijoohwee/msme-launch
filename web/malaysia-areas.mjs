@@ -1,5 +1,5 @@
 import {states} from 'malaysia-area-data';
-import {loadMalaysiaStates, loadMalaysiaDistricts} from 'malaysia-admin-owner';
+import {loadMalaysiaStates, loadMalaysiaDistricts, loadMalaysiaDistrictBoundary} from 'malaysia-admin-owner';
 import {geographicBounds} from 'geo-owner';
 
 function bounds(features) {
@@ -18,12 +18,14 @@ export async function loadMalaysiaRegion(stateName, districtName) {
   }
   const state = states.find(item => item.name === stateName);
   if (!state) throw new RangeError('Unknown Malaysia state or territory: ' + stateName);
-  const [areas, allStates] = await Promise.all([loadMalaysiaDistricts(stateName), loadMalaysiaStates()]);
+  const [areas, allStates, boundary] = await Promise.all([
+    loadMalaysiaDistricts(stateName), loadMalaysiaStates(), loadMalaysiaDistrictBoundary(stateName),
+  ]);
   const district = districtName ? state.districts.find(item => item.name === districtName) : null;
   if (districtName && !district) throw new RangeError('Unknown Malaysia district: ' + districtName);
   const feature = (district ? areas : allStates).features.find(item => item.properties.name === (district?.name ?? stateName));
   if (!feature) throw new Error('Missing Malaysia administrative boundary');
   return {point:district?.point ?? state.center, zoom:district ? 12 : state.zoom,
-    label:district ? district.name + ' · ' + stateName : stateName, state:stateName, areas,
+    label:district ? district.name + ' · ' + stateName : stateName, state:stateName, areas, boundary,
     labels:state.districts, bounds:bounds([feature])};
 }

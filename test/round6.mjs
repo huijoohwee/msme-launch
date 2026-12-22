@@ -266,9 +266,9 @@ async function checkMalaysiaExplorer(browser,url,width,noWebgl) {
     root.append(panel); document.body.append(root);
   });
   if (noWebgl) {
-    await until(async()=>await page.locator('.agentic-geo-svg .agentic-geo-area').count() >= 16,'Malaysia state boundaries');
+    await until(async()=>await page.locator('.agentic-geo-svg .agentic-geo-line[stroke-width="0.8"][stroke-opacity="0.65"]').count() > 0,'Malaysia state boundaries');
     assert.ok(await page.locator('.agentic-geo-svg .agentic-geo-area[stroke-width="1"][stroke-opacity="1"]').count() > 0,'Shared coast stroke');
-    assert.ok(await page.locator('.agentic-geo-svg .agentic-geo-area[stroke-width="0.8"][stroke-opacity="0.65"]').count() > 0,'Shared area stroke');
+    assert.ok(await page.locator('.agentic-geo-svg .agentic-geo-line[stroke-width="0.8"][stroke-opacity="0.65"]').count() > 0,'Shared area stroke');
   }
   const stateMenu=await openMalaysiaMenu(page);
   await stateMenu.getByRole('menuitem',{name:'Sabah',exact:true}).click();
@@ -281,8 +281,8 @@ async function checkMalaysiaExplorer(browser,url,width,noWebgl) {
   await districtMenu.getByRole('menuitem',{name:'Sandakan',exact:true}).click();
   if (noWebgl) {
     await page.locator('[data-place-id="malaysia-focus"][aria-label="Sandakan · Sabah"]').waitFor();
-    await until(async()=>await page.locator('.agentic-geo-svg .agentic-geo-area').count() >= 27,'Sabah district boundaries');
-    assert.ok(await page.locator('.agentic-geo-svg .agentic-geo-area[stroke-width="0.8"][stroke-opacity="0.65"]').count() >= 27,'Districts share the area stroke');
+    await until(async()=>await page.locator('.agentic-geo-svg .agentic-geo-line[stroke-width="0.8"][stroke-opacity="0.65"]').count() > 1,'Sabah district boundaries');
+    assert.ok(await page.locator('.agentic-geo-svg .agentic-geo-line[stroke-width="0.8"][stroke-opacity="0.65"]').count() > 1,'Districts share the area stroke');
   } else {
     await page.getByRole('img',{name:'Sandakan · Sabah'}).waitFor();
   }

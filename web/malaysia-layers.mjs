@@ -1,11 +1,19 @@
 import {states} from 'malaysia-area-data';
-import {loadMalaysiaStates, loadMalaysiaDistricts} from 'malaysia-admin-owner';
+import {loadMalaysiaStates, loadMalaysiaDistricts, loadMalaysiaStateBoundary, loadMalaysiaDistrictBoundary} from 'malaysia-admin-owner';
+import {svgGeometry} from 'svg-view';
 import {geographicBounds} from 'geo-owner';
 import {boundaryLineStyle} from 'directory-style';
 import {mountMapAreas} from './map-areas.mjs';
 
 const empty = {type:'FeatureCollection', features:[]};
 const districtZoom = 8;
+
+// The same shared stroke is used for WebGL and the network-free SVG fallback.
+export function svgMalaysiaBoundary(feature, palette) {
+  const {paint} = boundaryLineStyle(palette, 'area');
+  return {lines:svgGeometry(feature.geometry).lines, fit:false, stroke:paint['line-color'],
+    strokeWidth:paint['line-width'], strokeOpacity:paint['line-opacity'] ?? 1};
+}
 const coordinates = feature => feature.geometry.type === 'Polygon'
   ? feature.geometry.coordinates.flat(1) : feature.geometry.coordinates.flat(2);
 
@@ -43,10 +51,12 @@ export function mountMalaysiaLayers(map, palette, onError) {
       return;
     }
     try {
-      const packs = await Promise.all(list.map(loadMalaysiaDistricts));
+      const [packs, boundaries] = await Promise.all([
+        Promise.all(list.map(loadMalaysiaDistricts)), Promise.all(list.map(loadMalaysiaDistrictBoundary)),
+      ]);
       if (disposed || token !== request) return;
       const features = packs.flatMap(pack => pack.features);
-      setData('malaysia-districts', {type:'FeatureCollection', features});
+      setData('malaysia-districts', {type:'FeatureCollection', features:boundaries});
       const centers = new Map();
       for (const name of list) for (const district of metadata.get(name).districts)
         centers.set(name+'|'+district.name, district.point);
@@ -58,12 +68,12 @@ export function mountMalaysiaLayers(map, palette, onError) {
       if (!disposed && token === request) { districtKey = ''; onError(error); }
     }
   }
-  loadMalaysiaStates().then(pack => {
+  Promise.all([loadMalaysiaStates(), loadMalaysiaStateBoundary()]).then(([pack, boundary]) => {
     if (disposed) return;
     statePack = pack;
     stateBounds = new Map(pack.features.map(feature =>
       [feature.properties.name, geographicBounds(coordinates(feature))]));
-    setData('malaysia-states', pack);
+    setData('malaysia-states', boundary);
     removeStates = mountMapAreas(map, pack.features, {paths:false, label:'Malaysia states and territories',
       center:feature => metadata.get(feature.properties.name).center,
       visibleAtZoom:zoom => !focusedState && zoom < districtZoom});
