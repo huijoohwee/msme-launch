@@ -59,7 +59,7 @@ async function checkBrowseBriefAndFormHygiene(browser, url, width) {
   assert.deepEqual(await checkFormAttrs(), []);
   await page.keyboard.press('Escape');
   await page.goto(url + '/#listing/common-loaf');
-  await page.getByRole('heading', {name: 'Common Loaf', level: 1, exact: true}).waitFor();
+  await page.getByRole('dialog', {name: 'Listing preview'}).getByRole('heading', {name: 'Common Loaf', exact: true}).waitFor();
   assert.deepEqual(await checkFormAttrs(), []);
   await page.goto(url + '/#opening-pack');
   await page.locator('#brief-form').waitFor();
@@ -68,20 +68,17 @@ async function checkBrowseBriefAndFormHygiene(browser, url, width) {
   await ctx.close();
 }
 
-// 2. Converged Design System primitives, Category badges, Nearby distances (Walking path vs Straight-line), and Walk on map handoff.
+// 2. Shared preview, saved walks, category badges and the map handoff.
 async function checkNearbyConnectorsAndBadges(browser, url, width) {
   const {ctx, page, errors, warnings, external} = await open(browser, url, width);
   await page.goto(url + '/#directory');
   await page.locator('.row').first().waitFor();
 
-  // Drawer shows saved walk + Walk on map AND direct + estimated walk on nearby alternatives.
+  // The shared preview offers the consolidated travel filter and saved walks.
   await page.locator('#card-common-loaf').getByRole('button', {name: 'Preview details: Common Loaf', exact: true}).click();
-  const drawer = page.locator('#detail-drawer.agentic-inspector-drawer');
+  const drawer = page.locator('#detail-drawer');
   await drawer.waitFor();
-  const radiusTrigger = drawer.getByRole('button', {name: 'Nearby search radius', exact: true});
-  if (width === 360) await radiusTrigger.tap(); else await radiusTrigger.click();
-  await page.getByRole('menu', {name: 'Nearby search radius', exact: true}).getByRole('menuitemradio', {name: '10 km', exact: true}).click();
-  assert.match(await drawer.locator('.detail-drawer-alternatives').innerText(), /Little Mill · \d+\.\d+ km direct · ~\d+ min est\. walk/);
+  assert.equal(await drawer.getByRole('button', {name: 'Reachable venues', exact: true}).count(), 1);
 
   const walkOnMapBtn = drawer.getByRole('button', {name: 'Walk on map to Paper Harbour', exact: true});
   await walkOnMapBtn.waitFor();
@@ -92,16 +89,9 @@ async function checkNearbyConnectorsAndBadges(browser, url, width) {
   await page.waitForFunction(() => document.querySelector('#map .agentic-map-route-callout')?.textContent === '~10 min walk · 815 m');
   assert.equal(await selected(page).getByRole('button', {name: 'Walk to Paper Harbour · 815 m · ~10 min', exact: true}).getAttribute('aria-pressed'), 'true');
 
-  // Toggle Nearby distances + switch between Walking path and Straight-line modes.
+  // The saved walking path remains distinct from estimated straight-line reach.
   if (width === 360) await page.getByRole('button', {name: 'List', exact: true}).click();
-  const nearbyBtn = selected(page).getByRole('button', {name: 'Nearby distances', exact: true});
-  await nearbyBtn.click();
-  assert.equal(await nearbyBtn.getAttribute('aria-pressed'), 'true');
-  assert.match(await callout.textContent(), /^Nearest: .+ · ~\d+ min walk · /);
-  await selected(page).getByRole('button', {name: 'Straight-line', exact: true}).click();
-  assert.match(await callout.textContent(), /^Nearest: .+ · \d+(\.\d+)? (m|km) direct$/);
-  await selected(page).getByRole('button', {name: 'Walking path', exact: true}).click();
-  assert.match(await callout.textContent(), /^Nearest: .+ · ~\d+ min walk · /);
+  assert.equal(await selected(page).getByRole('button', {name: 'Nearby distances', exact: true}).count(), 0);
 
   // Category badges toggle on #filters (expand sheet on 360px to tap #map-badges-toggle).
   if (width === 360) {
@@ -125,15 +115,14 @@ async function checkNearbyConnectorsAndBadges(browser, url, width) {
   assert.deepEqual(warnings, []); assert.deepEqual(external, []); assert.deepEqual(errors, []);
   await ctx.close();
 
-  // SVG fallback nearby connectors + route callout check.
+  // SVG fallback saved route callout check.
   const svgRun = await open(browser, url, width, {noWebgl: true});
   await svgRun.page.goto(url + '/#map');
   await mapReady(svgRun.page);
   if (width === 360) await svgRun.page.getByRole('button', {name: 'List', exact: true}).click();
   await svgRun.page.locator('svg.agentic-geo-svg').getByRole('button', {name: 'Select Second Stitch', exact: true}).click();
-  await selected(svgRun.page).getByRole('button', {name: 'Nearby distances', exact: true}).click();
-  assert.ok(await svgRun.page.locator('svg.agentic-geo-svg polyline').count() >= 2);
-  assert.match(await svgRun.page.locator('#map .agentic-map-route-callout').textContent(), /^Nearest: /);
+  await selected(svgRun.page).getByRole('button', {name: 'Walk to Paper Harbour · 3.1 km · ~38 min', exact: true}).click();
+  assert.match(await svgRun.page.locator('#map .agentic-map-route-callout').textContent(), /3\.1 km/);
   assert.deepEqual(svgRun.errors, []);
   await svgRun.ctx.close();
 }
@@ -151,9 +140,10 @@ async function checkCoexistenceAndShortViewport(browser, url, width) {
     await tray.getByRole('button', {name: 'Compare side by side', exact: true}).click();
     assert.equal(await tray.getAttribute('data-agentic-expanded'), 'true');
     await page.locator('#card-common-loaf').getByRole('button', {name: 'Preview details: Common Loaf', exact: true}).click();
+    await page.locator('#detail-drawer .agentic-base-floating-panel').waitFor();
     const [trayBox, drawerBox] = await Promise.all([
       tray.boundingBox(),
-      page.locator('#detail-drawer.agentic-inspector-drawer').boundingBox(),
+      page.locator('#detail-drawer .agentic-base-floating-panel').boundingBox(),
     ]);
     assert.ok(trayBox.x + trayBox.width <= drawerBox.x - 8, JSON.stringify({trayBox, drawerBox}));
     assert.deepEqual(warnings, []); assert.deepEqual(errors, []);
@@ -190,7 +180,7 @@ async function checkCoexistenceAndShortViewport(browser, url, width) {
     await mapReady(page);
     await forceArial();
     await page.getByRole('button', {name: 'List', exact: true}).click();
-    await selected(page).getByRole('button', {name: 'Nearby distances', exact: true}).click();
+    assert.equal(await selected(page).getByRole('button', {name: 'Nearby distances', exact: true}).count(), 0);
     const mapIssues = (await scanTouchTargets(page)).filter(item => !item.includes('agentic-map-marker'));
     assert.deepEqual(mapIssues, []);
     await page.locator('.phone-bar > button', {hasText: 'Filters'}).click();
@@ -205,5 +195,5 @@ export async function checkRound9(browser, url, width) {
   await checkBrowseBriefAndFormHygiene(browser, url, width);
   await checkNearbyConnectorsAndBadges(browser, url, width);
   await checkCoexistenceAndShortViewport(browser, url, width);
-  console.log(width + 'px converged primitives, browse brief, nearby connectors, badges and coexistence: passed');
+  console.log(width + 'px shared preview, browse brief, saved walks, badges and coexistence: passed');
 }

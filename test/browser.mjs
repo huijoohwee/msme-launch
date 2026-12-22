@@ -16,6 +16,7 @@ import {checkVenueReview, checkUnitReview} from './venue-browser.mjs';
 import {checkCategoryChips} from './category-chips.mjs';
 import {checkCameraRegression,checkDevAnnotations,checkGroupClearance} from './transit-browser.mjs';
 import {checkReachInteraction} from './reach-interaction.mjs';
+import {checkOfflinePreview} from './travel-browser.mjs';
 const executable=process.env.CHROME_PATH;
 // ML-V14 phrase filters, ML-V11 pin groups and ML-V12 phone sheet, on the sample edition.
 async function checkWiring(browser,url,width) {
@@ -80,8 +81,10 @@ async function checkWiring(browser,url,width) {
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const before=await position();
   await toggle.click();
-  const choice=group.locator('.agentic-map-group-list button').first();
+  const panel=page.getByRole('dialog',{name:'Locations here'});
+  const choice=panel.locator('.drawer-options button').first();
   await choice.waitFor();
+  assert.equal(await page.locator('.agentic-map-group-list').count(),0);
   const memberName=await choice.innerText();
   await choice.click();
   await pin.waitFor({state:'visible'});
@@ -181,6 +184,7 @@ try {
   const agentRows=(await api.invoke('@today')).native;
   assert.equal((await api.invoke('/launch')).native.reason,'concierge-only');
   for(const width of [360,1280]) {
+    await checkOfflinePreview(browser,url,width);
     await checkMapArea(browser,url,width);
     await checkWiring(browser,url,width);
     await checkCategoryChips(browser,url,width);
@@ -267,9 +271,8 @@ try {
     await trigger('Board date, 2026-12-01').waitFor();
     assert.deepEqual(await ids(),['little-mill','paper-harbour','roving-repair']);
     await page.locator('#card-little-mill .row-title').click();
-    await choose('Alternative search radius','20 km');
-    await page.locator('#listing li').getByRole('link',{name:'Common Loaf'}).click();
-    await page.getByRole('link',{name:'← Back to launch board'}).click();
+    await page.getByRole('dialog',{name:'Listing preview'}).waitFor();
+    await page.keyboard.press('Escape');
     await page.waitForFunction(()=>document.activeElement?.closest('.row')?.id==='card-little-mill');
     assert.match(page.url(),/#board\/2026-12-01$/);
     assert.deepEqual(await ids(),['little-mill','paper-harbour','roving-repair']);
@@ -390,9 +393,13 @@ try {
     await latestDate.click();
     await markers.press('Enter');
     await selection.getByRole('link',{name:'Second Stitch'}).press('Enter');
+    await page.getByRole('dialog',{name:'Listing preview'}).waitFor();
+    await page.keyboard.press('Escape');
     await ctx.setOffline(true);
     await page.reload();
-    await page.getByRole('link',{name:'← Back to map'}).click();
+    await selection.getByRole('link',{name:'Second Stitch'}).press('Enter');
+    await page.getByRole('dialog',{name:'Listing preview'}).waitFor();
+    await page.keyboard.press('Escape');
     await page.waitForFunction(()=>document.activeElement?.closest('#selection'));
     if (width===360) await page.getByRole('button',{name:'List',exact:true}).click();
     assert.equal(await page.getByRole('searchbox').inputValue(),'Stitch');
@@ -401,12 +408,8 @@ try {
     await trigger('Launched since, 2026-12-02').waitFor();
     assert.equal(await markers.getAttribute('aria-pressed'),'true');
     assert.deepEqual(await ids(),['second-stitch']);
-    await page.goForward();
-    await page.getByRole('link',{name:'← Back to map'}).waitFor();
-    await page.goBack();
-    await page.waitForFunction(()=>document.activeElement?.closest('#selection'));
     await ctx.setOffline(false);
-    if (width===360) await page.getByRole('button',{name:'List',exact:true}).click();
+    if (width===360 && !await trigger('Category').isVisible()) await page.getByRole('button',{name:'List',exact:true}).click();
     await choose('Category','Retail');
     assert.equal(await markers.count(),0); assert.equal((await ids()).length,0);
     assert.equal(await trigger('Fit locations').isDisabled(),true);
@@ -472,7 +475,7 @@ try {
     await page.locator('.agentic-map-marker[data-id]').first().waitFor({state:'attached'});
     await trigger('Fit locations').click();
     await page.goto(url+'/#listing/common-loaf');
-    await page.reload(); await page.waitForFunction(()=>document.querySelector('h1').textContent==='Common Loaf');
+    await page.reload(); await page.getByRole('dialog',{name:'Listing preview'}).getByRole('heading',{name:'Common Loaf'}).waitFor();
     assert.match(await page.locator('#connection').innerText(),/Offline/);
     await trigger('Theme: Dark').waitFor();
     assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
@@ -501,15 +504,15 @@ try {
     await noPopularity();
     await page.locator('#card-common-loaf .row-title').click();
     const direct=await ctx.newPage();
-    await direct.goto(page.url());
-    assert.equal(await direct.getByRole('link',{name:'← Back to directory'}).getAttribute('href'),'#directory');
+    await direct.goto(url+'/#listing/common-loaf');
+    await direct.getByRole('dialog',{name:'Listing preview'}).getByRole('heading',{name:'Common Loaf'}).waitFor();
     await direct.close();
-    await choose('Alternative search radius','20 km');
-    assert.equal(await page.locator('#listing li a').textContent(),'Little Mill');
-    await trigger('Alternative search radius').click();
+    await page.locator('#listing').getByRole('button',{name:'Reachable venues',exact:true}).click();
+    assert.equal(await page.getByLabel('Mode',{exact:true}).inputValue(),'walk');
+    assert.match(page.url(),/walk=common-loaf/);
     await page.locator('#nav-board').click();
-    await menu('Alternative search radius').waitFor({state:'detached'});
     await page.getByRole('heading',{name:'Launch board',exact:true}).waitFor();
+    assert.equal(await page.locator('#results-title').textContent(),'Daily launches');
     await page.getByRole('link',{name:/Prepare a launch brief/}).click();
     await page.getByLabel('Service',{exact:true}).selectOption('Opening Pack');
     await page.getByLabel('Business name').fill('Fixture Bakery');
@@ -563,10 +566,12 @@ try {
   await plain.getByRole('button',{name:/Walk to Paper Harbour/}).click();
   assert.equal(await street.count(),0);
   await plain.locator('#selection a.row-title').press('Enter');
-  await plain.getByRole('link',{name:'← Back to map'}).click();
+  await plain.getByRole('dialog',{name:'Listing preview'}).waitFor();
+  await plain.keyboard.press('Escape');
   await plain.waitForFunction(()=>document.activeElement?.closest('#selection'));
   assert.equal(await pin.getAttribute('aria-pressed'),'true');
-  await plain.getByRole('button',{name:'List',exact:true}).click();
+  if (await plain.getByRole('button',{name:'List',exact:true}).getAttribute('aria-expanded')==='false')
+    await plain.getByRole('button',{name:'List',exact:true}).click();
   await plain.getByRole('searchbox').fill('Roving');
   await plain.reload();
   await svg.waitFor();
@@ -574,7 +579,8 @@ try {
   assert.equal(await svg.getByRole('button').count(),0);
   assert.equal(await plain.locator('#results article').count(),1);
   await plain.locator('#card-roving-repair .row-title').click();
-  await plain.getByRole('link',{name:'← Back to map'}).click();
+  await plain.getByRole('dialog',{name:'Listing preview'}).waitFor();
+  await plain.keyboard.press('Escape');
   await plain.waitForFunction(()=>document.activeElement?.closest('.row')?.id==='card-roving-repair');
   await fallback.close();
   console.log('WebGL unavailable: central SVG, keyboard selection and list-only result passed');

@@ -95,7 +95,7 @@ export async function checkLegacyMigration(browser, predecessor) {
     await ctx.setOffline(true);
     await page.reload();
     assert.equal(new URL(page.url()).hash,'#listing/common-loaf');
-    assert.equal(await page.locator('h1').textContent(),'Common Loaf');
+    assert.equal(await page.locator('#listing #drawer-title').textContent(),'Common Loaf');
     assert.doesNotMatch(await page.locator('#listing').innerText(),/votes|ranking/i);
     await page.goto(url+'/#board/2026-12-01');
     await page.waitForFunction(()=>document.querySelector('.row-title')?.textContent==='Little Mill');

@@ -9,9 +9,10 @@ export function mountFilterChips(anchor, onRemove) {
   anchor.after(host);
   return {
     update({category = '', area = '', saved = false}) {
+      const list = value => Array.isArray(value) ? value : value ? [value] : [];
       const items = [
-        ['category', category, 'Remove category filter ' + category],
-        ['area', area, 'Remove area filter ' + area],
+        ...list(category).map(value => ['category', value, 'Remove category filter ' + value]),
+        ...list(area).map(value => ['area', value, 'Remove area filter ' + value]),
         ['saved', saved ? 'Saved' : '', 'Remove saved filter'],
       ];
       const chips = items.filter(([, value]) => value).map(([key, value, label]) => {
@@ -24,7 +25,7 @@ export function mountFilterChips(anchor, onRemove) {
         mark.setAttribute('aria-hidden', 'true');
         mark.textContent = ' ×';
         chip.append(mark);
-        chip.addEventListener('click', () => onRemove(key));
+        chip.addEventListener('click', () => onRemove(key, value));
         return chip;
       });
       host.replaceChildren(...chips);

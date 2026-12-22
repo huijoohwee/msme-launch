@@ -4,6 +4,8 @@
 @import "graph-profile";
 @import "shared-collection";
 @import "shared-panel";
+@import "shared-section";
+@import "shared-panel-tabs";
 @import "shared-calendar";
 
 * { box-sizing:border-box }
@@ -17,6 +19,31 @@ button:where(:not(.agentic-form-control, .agentic-toolbar-item)) { font:inherit;
 .skip { position:fixed; z-index:calc(var(--agentic-toolbar-overlay-layer) + 1); top:8px; left:8px; transform:translateY(-160%); padding:8px; background:var(--kg-surface-bg) }
 .skip:focus { transform:none }
 .app-bar { position:sticky; z-index:var(--agentic-toolbar-overlay-layer); top:0; display:flex; align-items:center; justify-content:space-between; gap:8px; padding-inline:var(--agentic-dashboard-inset); border-bottom:var(--kg-surface-border); background:var(--kg-app-bg) }
+.app-bar:has(nav[data-venue-navigation]) { display:flex; justify-content:center; padding:0; border:0; background:transparent; pointer-events:none }
+.agentic-menu-popup { --agentic-menu-edge-gap:2px }
+.toolbar-filter-field { display:contents }
+.toolbar-filter-control { inline-size:auto; white-space:nowrap }
+.toolbar-menu-anchor { position:fixed; block-size:1px; pointer-events:none }
+.toolbar-multi-options { list-style:none; margin:0; padding:0; overflow:auto; overscroll-behavior:contain; max-block-size:max(var(--agentic-control-height-touch), calc(100dvh - var(--app-bar-height, 3.5rem) - 2 * var(--agentic-menu-edge-gap) - 16px)) }
+.toolbar-area-menu { --agentic-menu-min-width:min(26rem, calc(100vw - 16px)) }
+.planning-area-tag { flex:none; padding:1px 4px; border:var(--kg-surface-border); border-radius:var(--agentic-control-radius); color:var(--kg-text-secondary); font-size:var(--kg-text-xs); white-space:nowrap }
+:is(.toolbar-filter-control, #venue-search-toggle, #travel-toggle)[data-active] { color:var(--agentic-control-selected-foreground); background:var(--kg-accent-soft-bg) }
+.venue-search-popup { --agentic-menu-min-width:min(22rem, calc(100vw - 16px)) }
+.venue-search-popup .search-field { display:block; flex:none; padding:4px }
+.venue-search-popup input { width:100% }
+.shortlist-popup { --agentic-menu-min-width:min(22rem, calc(100vw - 16px)); padding:12px }
+.shortlist-popup #shortlist { margin:0 }
+.travel-popup { --agentic-menu-min-width:min(24rem, calc(100vw - 16px)) }
+.travel-popup .transit-filter { overflow:auto; overscroll-behavior:contain; max-block-size:max(var(--agentic-control-height-touch), calc(100dvh - var(--app-bar-height, 3.5rem) - 2 * var(--agentic-menu-edge-gap) - 16px)) }
+.travel-popup .reach-settings { border:0 }
+.map-options-popup { --agentic-menu-min-width:12rem; padding:4px }
+.map-options-popup button { display:flex; align-items:center; justify-content:flex-start; width:100%; text-align:start }
+@media (max-width:600px) {
+  .app-bar nav[data-venue-navigation] { flex-wrap:wrap; justify-content:center; gap:0; padding-inline:0; overflow:visible }
+  .app-bar nav[data-venue-navigation] #site-home { min-block-size:var(--agentic-control-height-touch) }
+  #travel-toggle svg { display:none }
+  .toolbar-filter-control, #travel-toggle { padding-inline:2px }
+}
 .brand { display:inline-flex; align-items:center; gap:9px; text-decoration:none; white-space:nowrap; font-size:1.025rem; font-weight:650; letter-spacing:-.035em }
 .brand-mark { display:grid; place-items:center; height:30px; width:30px; background:var(--kg-accent-soft-bg); color:var(--agentic-control-selected-foreground); border-radius:var(--agentic-control-radius) }
 .edition-line, .calendar-caption, .metric-label, .listing-meta { display:flex; align-items:center; gap:7px }
@@ -32,9 +59,11 @@ button:where(:not(.agentic-form-control, .agentic-toolbar-item)) { font:inherit;
 .metric-value { margin:2px 0; font:600 var(--kg-text-3xl)/1.1 var(--agentic-font-sans); font-variant-numeric:tabular-nums; letter-spacing:-.045em }
 .metric-label, .metric-value { text-align:left }
 .workspace { display:grid; grid-template-columns:minmax(0,2.5fr) minmax(245px,1fr); gap:var(--agentic-dashboard-section-gap); align-items:start }
-.feed, .area-panel, #listing { min-width:0; background:var(--kg-surface-bg); border:var(--kg-surface-border); border-radius:var(--agentic-panel-radius) }
+.workspace.venue-workspace { grid-template-columns:minmax(0,1fr) }
+.feed, .area-panel { min-width:0; background:var(--kg-surface-bg); border:var(--kg-surface-border); border-radius:var(--agentic-panel-radius) }
+.feed[data-panel-tab] { border:0; border-radius:0; padding:0 }
 .panel-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 18px 12px }
-.panel-heading h2, #listing h2 { margin:0; font:600 var(--kg-text-lg)/1.25 var(--agentic-font-sans); letter-spacing:-.02em }
+.panel-heading h2 { margin:0; font:600 var(--kg-text-lg)/1.25 var(--agentic-font-sans); letter-spacing:-.02em }
 .panel-heading > svg, .count { color:var(--kg-text-tertiary) }
 .filters > #map-area-filter, .filters > #saved-filter, .filters > #map-badges-toggle { align-self:end }
 .count, .area-count, .position { font-family:var(--agentic-font-mono); font-variant-numeric:tabular-nums; font-size:var(--kg-text-xs) }
@@ -62,11 +91,7 @@ button:where(:not(.agentic-form-control, .agentic-toolbar-item)) { font:inherit;
 .area-link[aria-current] { font-weight:650; color:var(--agentic-control-selected-foreground) }
 .empty, #connection { margin:0; padding:10px 14px; font-size:var(--kg-text-xs); line-height:1.5; color:var(--kg-text-secondary) }
 #connection { border-inline-start:3px solid var(--kg-accent); background:var(--kg-surface-bg) }
-#listing { padding:var(--agentic-dashboard-inset); max-width:58rem }
-#listing h2 { margin:22px 0 8px }
 .radius-field { display:inline-grid }
-#listing p, #listing li { line-height:1.55 }
-#listing > .listing-meta { margin-top:14px }
 .text-button { border:0; background:transparent; padding:6px 0; font:inherit; color:var(--agentic-control-selected-foreground); text-decoration:underline; text-underline-offset:3px }
 footer { display:flex; justify-content:space-between; max-width:var(--agentic-dashboard-max-width); margin:0 auto; padding:0 var(--agentic-dashboard-inset) var(--agentic-dashboard-inset); color:var(--kg-text-tertiary); font-size:var(--kg-text-xs) }
 @media (max-width:730px) {
@@ -103,6 +128,7 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
 
 @media (max-width:500px) {
   .app-bar nav a svg { display:none }
+  .app-bar nav[data-venue-navigation] #site-home svg { display:block }
 }
 /* The brand link grows by padding and gives the space back with margin, so the app bar keeps its height (ML-F27). */
 @media (pointer:coarse), (max-width:768px) { .brand { padding-block:10px; margin-block:-10px } }
@@ -142,7 +168,7 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
 #workspace:has(~ #comparison-tray:not([hidden])) { padding-block-end:7rem }
 #workspace:has(~ #comparison-tray[data-agentic-expanded="true"]:not([hidden])) { padding-block-end:22rem }
 @media (min-width:769px) {
-  #comparison-tray:has(~ #detail-drawer:not([hidden])) { max-inline-size:calc(100vw - min(27rem,42vw) - 3rem); margin-inline-end:auto }
+  #comparison-tray:has(~ #detail-drawer:not([hidden])) { max-inline-size:calc(100vw - min(var(--agentic-panel-width), 100vw - 2 * var(--agentic-menu-edge-gap)) - 3rem); margin-inline-end:auto }
 }
 @media (max-width:768px) {
   .board-discovery, .comparison-tray { padding-inline:10px }
@@ -160,7 +186,7 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
 }
 /* ML-F27: product-owned controls reach touch size; shared toolbar controls use the Design System contract. */
 @media (pointer:coarse), (max-width:768px) {
-  #nav-board, #nav-directory, #browse-map, .row-title, .comparison-link, .text-button, #shortlist li a, .pack-link a, footer a, #listing > a, .profile-links a, #brief-form button { display:inline-flex; align-items:center; min-block-size:var(--agentic-control-height-touch); min-inline-size:var(--agentic-control-height-touch) }
+  #nav-board, #nav-directory, #browse-map, .row-title, .comparison-link, .text-button, #shortlist li a, .pack-link a, footer a, .profile-links a, #brief-form button { display:inline-flex; align-items:center; min-block-size:var(--agentic-control-height-touch); min-inline-size:var(--agentic-control-height-touch) }
   #board-brief-input, #browse-brief-input, .search-field input, .radius-field button, .touch-action, .comparison-pill,
   .save-button:not(.agentic-toolbar-item), .compare-button:not(.agentic-toolbar-item), .preview-button:not(.agentic-toolbar-item),
   .filters button, #theme, #clear-filters, #online-map-toggle, .filter-chip { min-block-size:var(--agentic-control-height-touch); min-inline-size:var(--agentic-control-height-touch) }

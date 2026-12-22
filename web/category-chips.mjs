@@ -1,4 +1,6 @@
-// Visible category row: "All" plus one chip per category in the loaded data. The #category select stays the only state.
+import {readFilter, setFilter} from './filter-values.mjs';
+
+// Visible category row: the #category select stays the only state.
 export function mountCategoryChips(filters, select, categories, reviewRows) {
   const host = document.createElement('div');
   host.id = 'category-chips';
@@ -17,7 +19,11 @@ export function mountCategoryChips(filters, select, categories, reviewRows) {
     button.dataset.category = value;
     button.textContent = (value || 'All') + (counts.has(value) ? ' (' + counts.get(value) + ')' : '');
     button.addEventListener('click', () => {
-      select.value = value;
+      if (select.multiple) {
+        const current = readFilter(select), values = new Set(Array.isArray(current) ? current : current ? [current] : []);
+        if (!value) values.clear(); else if (values.has(value)) values.delete(value); else values.add(value);
+        setFilter(select, [...values]);
+      } else select.value = value;
       select.dispatchEvent(new Event('change', {bubbles: true}));
     });
     return button;
@@ -26,7 +32,8 @@ export function mountCategoryChips(filters, select, categories, reviewRows) {
   filters.append(host);
   return {
     update(value) {
-      for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.category === value));
+      const values = Array.isArray(value) ? value : value ? [value] : [];
+      for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.category ? values.includes(button.dataset.category) : !values.length));
     },
   };
 }

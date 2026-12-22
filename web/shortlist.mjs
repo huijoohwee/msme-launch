@@ -73,7 +73,7 @@ export function mountShortlistPanel(host, store, rows, makeLink) {
       const item = document.createElement('li');
       const remove = Object.assign(document.createElement('button'), {type: 'button', className: 'text-button', textContent: 'Remove'});
       remove.setAttribute('aria-label', 'Remove from shortlist: ' + byId.get(id).name);
-      remove.addEventListener('click', () => store.toggle(id));
+      remove.addEventListener('click', () => { store.toggle(id); host.querySelector('summary')?.focus({preventScroll:true}); });
       item.append(makeLink(byId.get(id)), ' ', remove);
       return item;
     }));

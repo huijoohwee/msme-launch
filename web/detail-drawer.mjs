@@ -1,11 +1,8 @@
-import {unitRoster} from './venue-units.mjs';
-import {enhanceSelect} from 'dropdown-owner';
-import {sphericalDistanceMeters} from 'geo-owner';
-import {estimateWalkingMinutes} from 'geo-routes';
-import {nearbyAlternatives} from '../src/launches.mjs';
+import {showUnit, unitRoster} from './venue-units.mjs';
 import {shareLink} from './share.mjs';
 import {saveButtonElement} from './shortlist.mjs';
 import {compareButton} from './compare.mjs';
+import {openStreetMapPointLink} from 'geo-owner';
 
 const el = (tag, text, cls) => {
   const node = document.createElement(tag);
@@ -18,9 +15,55 @@ const button = (title, cls, action) => {
 };
 const time = day => Object.assign(el('time', day), {dateTime: day});
 
-export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profileLink, showOnMap, walkOnMap, metadata, formatWalkSummary}) {
+export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profileLink, showOnMap, walkOnMap, showReachable, metadata, formatWalkSummary, stationLink, onDismiss, onPanelChange}) {
   const rows = snapshot.listings;
-  let currentId = null, opener = null, radiusMenu;
+  const units = new Map(rows.flatMap(venue => (venue.units ?? []).map(unit => [unit.id, {unit, venue}])));
+  const feed = snapshot.review ? document.querySelector('.feed') : null;
+  const trigger = feed ? document.getElementById('venues-toggle') : el('button');
+  const info = feed ? host.querySelector('.venue-credit') : null;
+  if (!feed) { trigger.type = 'button'; trigger.hidden = true; host.before(trigger); }
+  else { feed.dataset.panelTab = 'venues'; feed.dataset.panelLabel = 'Listings'; feed.dataset.panelIcon = 'List'; info.dataset.panelTab = 'info'; info.dataset.panelLabel = 'Info'; info.dataset.panelIcon = 'HelpCircle'; }
+  const page = el('section', undefined, 'detail-drawer-body');
+  page.id = 'listing';
+  if (!feed) { page.dataset.panelTab = 'details'; page.dataset.panelLabel = 'Preview details'; }
+  page.append(el('p', 'Select a venue to see its details.'));
+  if (feed) { page.hidden = true; feed.append(page); }
+  host.replaceChildren(...(feed ? [feed, info] : [page]));
+  let currentId = null, opener = null, groupOpener = null, groupWatcher = null, shared, loading, revision = 0, closing = false;
+  let groupContent = null;
+  let detailLabel = 'Listing preview';
+
+  function clearGroupOpener() {
+    groupWatcher?.disconnect(); groupWatcher = null;
+    groupOpener?.setAttribute('aria-expanded', 'false');
+    groupOpener = null;
+    groupContent?.remove(); groupContent = null;
+  }
+
+  function syncTriggers() {
+    for (const node of document.querySelectorAll('.preview-button'))
+      node.setAttribute('aria-expanded', String(Boolean(shared?.isOpen && (feed ? !page.hidden : shared.activeKey === 'details') && currentId) && node.dataset.previewId === (feed ? page.dataset.venueId : currentId)));
+  }
+  function returnFocus() {
+    if (opener && opener !== document.body && opener.isConnected && opener.getClientRects().length > 0 && !opener.closest('[hidden],[inert]')) opener.focus({preventScroll:true});
+    else (feed ? trigger : document.getElementById('search'))?.focus({preventScroll:true});
+    opener = null;
+  }
+  function ensurePanel() {
+    loading ??= import('floating-panel-owner').then(({mountFloatingPanel}) => {
+      shared = mountFloatingPanel(trigger, host, {
+        label: feed ? 'Listings' : 'Listing preview', tablistLabel: feed ? 'Listings' : 'Preview', activeKey: feed ? 'venues' : 'details', returnFocus,
+        onChange({open, key}) {
+          if (!open) { revision++; currentId = null; clearGroupOpener(); page.replaceChildren(el('p', 'Select a venue to see its details.')); if (feed) { page.hidden = true; feed.append(page); } detailLabel = 'Listing preview'; setDetailsLabel('Preview details'); if (!closing) onDismiss?.(); }
+          else host.querySelector('[role="dialog"]')?.setAttribute('aria-label', feed ? 'Listings' : detailLabel);
+          if (feed) onPanelChange?.(open);
+          syncTriggers();
+        },
+      });
+      return shared;
+    }).catch(error => { loading = undefined; throw error; });
+    return loading;
+  }
 
   function syncAppBarOffset() {
     const bar = document.querySelector('.app-bar');
@@ -28,65 +71,183 @@ export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profil
   }
 
   function close(restoreFocus = true) {
-    radiusMenu?.destroy();
-    radiusMenu = undefined;
-    if (host.hidden) return;
-    host.hidden = true;
-    currentId = null;
-    host.replaceChildren();
-    if (restoreFocus) {
-      if (opener && opener.isConnected && opener.getClientRects().length > 0 && !opener.closest('[hidden],[inert]')) opener.focus();
-      else document.getElementById('search')?.focus();
-    }
-    opener = null;
+    revision++;
+    if (shared?.isOpen) { closing = true; try { shared.close(restoreFocus); } finally { closing = false; } }
+    else { currentId = null; clearGroupOpener(); syncTriggers(); }
+    if (!restoreFocus) opener = null;
   }
 
-  function open(rowOrId, triggerNode = document.activeElement) {
-    const row = typeof rowOrId === 'string' ? rows.find(r => r.id === rowOrId) : rowOrId;
-    if (!row) return;
-    radiusMenu?.destroy();
-    radiusMenu = undefined;
-    if (host.hidden && triggerNode instanceof HTMLElement) opener = triggerNode;
-    currentId = row.id;
+  async function prepare(triggerNode, id) {
+    const pending = ++revision;
+    if (!shared?.isOpen && triggerNode instanceof HTMLElement) opener = triggerNode;
+    currentId = id;
     syncAppBarOffset();
+    let panel;
+    try { panel = await ensurePanel(); }
+    catch (error) {
+      if (pending === revision) { currentId = null; syncTriggers(); }
+      const notice = document.getElementById('link-notice');
+      if (notice) { notice.textContent = id ? 'Details unavailable. Try again.' : 'Locations unavailable. Browse the directory instead.'; notice.hidden = false; }
+      console.error(error);
+      return;
+    }
+    return pending === revision ? panel : null;
+  }
 
-    const header = el('div', undefined, 'agentic-inspector-drawer-header panel-heading detail-drawer-header');
+  function setDetailsLabel(label) {
+    if (feed) return;
+    page.dataset.panelLabel = label;
+    const tab = host.querySelector('[data-agentic-floating-panel-tab-key="details"]');
+    if (tab) { tab.setAttribute('aria-label', label); tab.title = label; tab.querySelector('span').textContent = label; }
+  }
+
+  function showPage(panel, title, dialogLabel, tabLabel) {
+    detailLabel = dialogLabel;
+    if (feed) {
+      const card = document.getElementById('card-' + page.dataset.venueId);
+      if (!card) title.classList.remove('inline-detail-heading');
+      (card?.querySelector(':scope > div') ?? feed).append(page);
+      page.hidden = false;
+      panel.open('venues', {focus:false});
+      if (panel.isMinimized) panel.setMinimized(false, {focusControl:false});
+      host.querySelector('[role="dialog"]').setAttribute('aria-label', 'Listings');
+      syncTriggers();
+      page.scrollIntoView({block:'nearest'});
+      (title.classList.contains('inline-detail-heading') ? card?.querySelector('.preview-button') : title)?.focus({preventScroll:true});
+      return;
+    }
+    panel.open('details', {focus:false});
+    if (panel.isMinimized) panel.setMinimized(false, {focusControl:false});
+    host.querySelector('[role="dialog"]').setAttribute('aria-label', dialogLabel);
+    setDetailsLabel(tabLabel);
+    syncTriggers(); title.focus({preventScroll:true});
+  }
+
+  async function showVenues(focus = true, id = null) {
+    if (!feed) return;
+    const pending = ++revision;
+    syncAppBarOffset();
+    let panel;
+    try { panel = await ensurePanel(); } catch (error) { console.error(error); return; }
+    if (pending !== revision) return;
+    panel.open('venues', {focus:false});
+    if (panel.isMinimized) panel.setMinimized(false, {focusControl:false});
+    host.querySelector('[role="dialog"]')?.setAttribute('aria-label', 'Listings');
+    syncTriggers();
+    const target = id ? document.getElementById('card-' + id)?.querySelector('.row-title') : document.getElementById('results-title');
+    if (focus && target) { if (id) target.scrollIntoView({block:'nearest'}); target.focus({preventScroll:true}); }
+  }
+
+  if (feed) trigger.addEventListener('click', () => { if (!shared) void showVenues(); });
+
+  async function openGroup(members, triggerNode, onSelect) {
+    clearGroupOpener();
+    if (feed && !page.hidden) { page.hidden = true; feed.append(page); }
+    if (triggerNode instanceof HTMLElement) opener = triggerNode;
+    const panel = await prepare(triggerNode, null);
+    if (!panel) return;
+    if (!triggerNode?.isConnected) { close(); return; }
+    groupOpener = triggerNode; groupOpener?.setAttribute('aria-expanded', 'true');
+    const title = el('h2', members.length + ' locations here'); title.tabIndex = -1;
+    const list = el('ul', undefined, 'drawer-options');
+    for (const member of members) {
+      const item = el('li');
+      item.append(button(member.label, 'agentic-toolbar-item touch-action', () => { close(false); onSelect(member.id); }));
+      list.append(item);
+    }
+    if (feed) {
+      groupContent = el('section', undefined, 'drawer-group');
+      groupContent.append(title, list);
+      feed.insertBefore(groupContent, document.getElementById('results'));
+      panel.open('venues', {focus:false});
+      if (panel.isMinimized) panel.setMinimized(false, {focusControl:false});
+      syncTriggers(); groupContent.scrollIntoView({block:'nearest'}); title.focus({preventScroll:true});
+    } else { page.replaceChildren(title, list); showPage(panel, title, 'Locations here', 'Locations here'); }
+    const map = document.getElementById('map');
+    if (map) {
+      groupWatcher = new MutationObserver(() => {
+        if (triggerNode.isConnected) return;
+        if (!feed) { close(); return; }
+        const focus = groupContent?.contains(document.activeElement);
+        clearGroupOpener();
+        if (focus) document.getElementById('results-title')?.focus({preventScroll:true});
+      });
+      groupWatcher.observe(map, {childList:true, subtree:true});
+    }
+  }
+
+  async function open(rowOrId, triggerNode = document.activeElement) {
+    const id = typeof rowOrId === 'string' ? rowOrId : rowOrId?.id;
+    const unit = units.get(id);
+    const row = unit?.unit ?? rows.find(r => r.id === id);
+    clearGroupOpener();
+    if (feed && currentId === id && !page.hidden && triggerNode?.closest?.('.row')) {
+      revision++; currentId = null; page.hidden = true; feed.append(page); syncTriggers(); return;
+    }
+    if (!row) {
+      const panel = await prepare(triggerNode, id);
+      if (!panel) return;
+      if (feed) delete page.dataset.venueId;
+      const title = el('h2', 'Listing unavailable'); title.tabIndex = -1;
+      page.replaceChildren(title, el('p', 'This listing is outside the saved edition.'));
+      showPage(panel, title, 'Listing preview', 'Preview details');
+      return;
+    }
+    const panel = await prepare(triggerNode, row.id);
+    if (!panel) return;
+    if (feed) page.dataset.venueId = unit?.venue.id ?? row.id;
     const title = el('h2', row.name);
     title.id = 'drawer-title';
     title.tabIndex = -1;
-    const closeBtn = button('Close preview', 'agentic-toolbar-item touch-action', () => close(true));
-    closeBtn.setAttribute('aria-label', 'Close listing preview');
-    header.append(title, closeBtn);
-
-    const body = el('div', undefined, 'detail-drawer-body');
+    if (feed && !unit) { title.className = 'inline-detail-heading'; }
+    const body = document.createDocumentFragment();
+    if (unit) {
+      const intro = el('p');
+      showUnit({panel:body, heading:title, intro, ...unit, profileLink, showOnMap: venue => { close(false); showOnMap(venue); }, stationLink});
+      page.replaceChildren(title, intro, body);
+      showPage(panel, title, 'Listing preview', 'Preview details');
+      return;
+    }
     const dates = el('p', undefined, 'detail-drawer-dates');
     if (row.day) dates.append('Opened ', time(row.opened), ' · Launched ', time(row.day));
-    else dates.textContent = 'Local venue review';
+    else dates.textContent = snapshot.review ? 'Local review · ' + snapshot.review.attribution.source : 'Local venue review';
 
     const shareStatus = el('p', undefined, 'share-status');
     shareStatus.setAttribute('role', 'status');
     const actions = el('div', undefined, 'drawer-actions');
-    const full = profileLink(row, 'agentic-toolbar-item touch-action');
-    full.textContent = 'Full listing';
-    full.setAttribute('aria-label', 'Full listing: ' + row.name);
-    full.addEventListener('click', () => close(false));
     const share = button('Share', 'agentic-toolbar-item touch-action', async () => {
       shareStatus.textContent = await shareLink(row.name, new URL('#listing/' + encodeURIComponent(row.id), location.href).href);
     });
-    actions.append(full, saveButtonElement(shortlist, row), compareButton(comparison, row));
-    if (row.day) actions.append(share);
     const alreadySelectedOnMap = (location.hash === '#map' || location.hash.startsWith('#map?')) &&
       document.getElementById('selection')?.dataset.id === row.id && !document.getElementById('selection')?.hidden;
-    if (row.coords && !alreadySelectedOnMap) {
-      const viewMap = button('View on map', 'agentic-toolbar-item touch-action', () => { close(false); showOnMap(row); });
-      viewMap.setAttribute('aria-label', 'View on map: ' + row.name);
+    if (!feed && row.coords && !alreadySelectedOnMap) {
+      const viewMap = button('Show on the map', 'agentic-toolbar-item touch-action', () => { close(false); showOnMap(row); });
       actions.append(viewMap);
     }
-
-    body.append(metadata(row), el('p', row.summary), dates, actions, shareStatus);
-    if (row.units) body.append(unitRoster(row, profileLink, {expanded:true}));
+    if (row.coords) {
+      const osm = Object.assign(el('a', 'Open in OpenStreetMap', 'agentic-toolbar-item touch-action'), {href:openStreetMapPointLink(row.coords), target:'_blank', rel:'noopener noreferrer'});
+      actions.append(osm);
+    }
+    if (!feed) actions.append(saveButtonElement(shortlist, row), compareButton(comparison, row));
+    if (row.day) actions.append(share);
+    if (row.coords) actions.append(button('Reachable venues', 'agentic-toolbar-item touch-action', () => { close(false); showReachable(row); }));
+    if (!feed) body.append(metadata(row), el('p', row.summary));
+    body.append(dates, actions, shareStatus);
+    if (!feed && snapshot.review?.transit) body.append(stationLink(row));
+    if (row.units) body.append(unitRoster(row, profileLink, {expanded:true, query:document.getElementById('search')?.value ?? ''}));
     if (row.founderNote) body.append(el('h3', 'From the founder'), el('p', row.founderNote));
     if (row.openingOffer) body.append(el('h3', 'Opening offer'), el('p', row.openingOffer));
+    if (row.reviewUrl) {
+      const qr = Object.assign(el('img'), {src:snapshot.reviewCodes[row.id], alt:'QR code for the founder’s review page'});
+      const details = el('details'); details.append(el('summary', 'Show review QR'), qr);
+      body.append(el('h3', 'First reviews'), Object.assign(el('a', 'Open the founder’s review page', 'agentic-toolbar-item touch-action'), {href:row.reviewUrl, target:'_blank', rel:'noopener noreferrer'}), details);
+    }
+    if (row.socialUrls) {
+      const links = el('div', undefined, 'profile-links');
+      for (const url of row.socialUrls) links.append(Object.assign(el('a', new URL(url).hostname), {href:url, target:'_blank', rel:'noopener noreferrer'}));
+      body.append(el('h3', 'Follow this business'), links);
+    }
+    if (snapshot.sample) body.append(el('p', 'This fictional listing illustrates a concierge launch.'));
 
     const savedWalksHost = el('div', undefined, 'detail-drawer-walks');
     savedWalksHost.hidden = true;
@@ -94,12 +255,12 @@ export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profil
       if (currentId !== row.id || !savedWalksHost.isConnected) return;
       const fromHere = saved.filter(w => w.fromId === row.id);
       if (!fromHere.length) return;
-      const list = el('ul', undefined, 'drawer-alt-list');
+      const list = el('ul', undefined, 'drawer-walk-list');
       for (const path of fromHere) {
         const dest = rows.find(r => r.id === path.toId);
         if (!dest) continue;
-        const item = el('li', undefined, 'drawer-alt-item');
-        const line = el('p', undefined, 'drawer-alt-line');
+        const item = el('li', undefined, 'drawer-walk-item');
+        const line = el('p');
         line.append(el('strong', dest.name), document.createTextNode(' · saved walk: ' + formatWalkSummary(path.meters)));
         const itemActions = el('div', undefined, 'drawer-actions');
         const previewDest = button('Preview', 'agentic-toolbar-item touch-action', () => open(dest, opener));
@@ -116,71 +277,17 @@ export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profil
       }
     }).catch(() => {});
 
-    const radius = el('select');
-    radius.id = 'drawer-radius';
-    radius.name = 'drawer-radius';
-    const radiusField = el('label', 'Nearby search radius', 'radius-field');
-    radiusField.append(radius);
-    for (const km of [1, 5, 10, 20]) radius.add(new Option(km + ' km', String(km)));
-    radius.value = '5';
-    const alternatives = el('div', undefined, 'detail-drawer-alternatives');
-
-    function related() {
-      const others = nearbyAlternatives(rows, row, Number(radius.value), (a, b) => sphericalDistanceMeters(a, b, 6371008.8));
-      alternatives.replaceChildren();
-      if (!row.coords) { alternatives.append(el('p', 'This listing has no map location.')); return; }
-      if (!others.length) { alternatives.append(el('p', 'No other ' + row.category.toLowerCase() + ' listings within ' + radius.value + ' km.')); return; }
-      const list = el('ul', undefined, 'drawer-alt-list');
-      for (const {r, km} of others) {
-        const item = el('li', undefined, 'drawer-alt-item');
-        const line = el('p', undefined, 'drawer-alt-line');
-        const walk = el('span');
-        const directMeters = sphericalDistanceMeters(row.coords, r.coords, 6371008.8);
-        line.append(
-          el('strong', r.name),
-          document.createTextNode(' · ' + km.toFixed(1) + ' km direct · ~' + estimateWalkingMinutes(directMeters) + ' min est. walk'),
-          walk,
-        );
-        const itemActions = el('div', undefined, 'drawer-actions');
-        const previewAlt = button('Preview', 'agentic-toolbar-item touch-action', () => open(r, opener));
-        previewAlt.setAttribute('aria-label', 'Preview ' + r.name);
-        itemActions.append(previewAlt);
-        if (r.coords) {
-          const locateAlt = button('View on map', 'agentic-toolbar-item touch-action', () => { close(false); showOnMap(r); });
-          locateAlt.setAttribute('aria-label', 'View on map: ' + r.name);
-          itemActions.append(locateAlt);
-        }
-        item.append(line, itemActions);
-        list.append(item);
-        import('edition-walks').then(({default: saved}) => {
-          const path = saved.find(w => w.fromId === row.id && w.toId === r.id);
-          if (path && walk.isConnected) {
-            walk.textContent = ' · saved walk: ' + formatWalkSummary(path.meters);
-            const walkBtn = button('Walk on map', 'agentic-toolbar-item touch-action', () => { close(false); walkOnMap?.(row, r.id); });
-            walkBtn.setAttribute('aria-label', 'Walk on map to ' + r.name);
-            itemActions.append(walkBtn);
-          }
-        }).catch(() => {});
-      }
-      alternatives.append(list);
-    }
-
-    body.append(savedWalksHost, el('h3', 'Nearby in this category'), radiusField, alternatives);
-    host.replaceChildren(header, body);
-    host.hidden = false;
-    radiusMenu = enhanceSelect(radius);
-    radius.addEventListener('change', related);
-    related();
-    title.focus({preventScroll: true});
+    body.append(savedWalksHost);
+    page.replaceChildren(title, body);
+    showPage(panel, title, 'Listing preview', 'Preview details');
   }
 
-  window.addEventListener('keydown', event => {
-    if (host.hidden || event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return;
-    if (document.querySelector('.agentic-menu-popup')) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    close(true);
-  }, true);
-
-  return {open, close, get currentId() { return currentId; }};
+  function reconcile() {
+    if (!feed || page.hidden || !currentId) return;
+    const card = document.getElementById('card-' + page.dataset.venueId);
+    if (card) card.querySelector(':scope > div')?.append(page);
+    else { currentId = null; page.hidden = true; feed.append(page); }
+    syncTriggers();
+  }
+  return {open, openGroup, showVenues, close, reconcile, get currentId() { return currentId; }};
 }
