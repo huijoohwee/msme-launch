@@ -384,7 +384,7 @@ export function createMapSession({
   }
 
   function mountLocalMapChoices(options) {
-    const group = el('div'), note = el('p', 'Both choices use bundled data. Offline Map uses MapLibre GL when available, with an SVG fallback.', 'map-renderer-note');
+    const group = el('div');
     group.setAttribute('role', 'group'); group.setAttribute('aria-label', 'Map renderer');
     const buttons = [['offline', 'Offline Map (Default)', 'Map'], ['maplibre', 'MapLibre GL', 'Globe2']].map(([id, label, icon]) => {
       const option = button(label, '', () => { localMapChoice = id; syncChoices(); });
@@ -401,7 +401,7 @@ export function createMapSession({
       }
     }
     syncChoices();
-    options.replaceChildren(group, note);
+    options.replaceChildren(group);
   }
 
   onlineToggle.addEventListener('click', () => {
