@@ -526,15 +526,19 @@ export function createMapSession({
       if (token !== malaysiaRequest || !state.mapMode) return;
       if (view.online) selectView('offline-directory');
       cancelPhoneFit(); phoneFitDone = true; view.focusRegion(region); malaysiaFocused = true;
+      view.selectBoundary('Malaysia', districtName ? 2 : stateName ? 1 : 0,
+        districtName ?? stateName ?? 'Malaysia', districtName ? stateName : '');
     } catch (error) {
       console.error('Malaysia boundaries unavailable', error);
       if (token === malaysiaRequest) (mapPanel?.status ?? $('map-loading')).textContent = 'Malaysia boundaries unavailable. Try again.';
     }
   }
 
-  function focusSingapore() {
+  function focusSingapore(name, region) {
     ++malaysiaRequest;
     if (malaysiaFocused) { mapView?.focusRegion(null); malaysiaFocused = false; }
+    if (name) void mapView?.selectBoundary('Singapore', 2, name, region);
+    else void mapView?.selectBoundary();
   }
 
   return {

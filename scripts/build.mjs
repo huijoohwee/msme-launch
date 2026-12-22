@@ -94,6 +94,7 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
         'malaysia-admin-owner':ownerFile('agentic-geo','src/malaysia-administrative.mjs'),
         'svg-view':ownerFile('agentic-geo','src/svg-view.mjs'),
         'directory-style':ownerFile('agentic-geo','src/directory-view.mjs'),
+        'directory-boundaries':ownerFile('agentic-geo','src/directory-boundaries.mjs'),
         'geo-owner':ownerFile('agentic-geo','src/core.mjs'),
         'geo-routes':ownerFile('agentic-geo','src/routes.mjs'),
         'boundaries-owner':ownerFile('agentic-geo','src/boundaries.mjs'),
