@@ -222,6 +222,8 @@ export async function checkVenueReview(browser) {
         assert.equal(await page.locator('#map-panel .agentic-map-attribution').count(),0);
         if (!await page.locator('#map-options-popup').isVisible()) await page.locator('#browse-map').click();
         assert.equal(await page.getByRole('menu',{name:'Map options'}).locator('button').count(),4);
+        const rendererInfo='Both choices use bundled data. Offline Map uses MapLibre GL when available, with an SVG fallback.';
+        assert.equal(await page.getByRole('menu',{name:'Map options'}).getByText(rendererInfo,{exact:true}).count(),0);
         assert.equal(await page.getByRole('menu',{name:'Map options'}).locator('button svg:not(.agentic-menu-mark)').count(),4);
         const offlineMap=page.getByRole('menuitemradio',{name:'Offline Map (Default)'});
         const mapLibre=page.getByRole('menuitemradio',{name:'MapLibre GL'});
@@ -247,6 +249,9 @@ export async function checkVenueReview(browser) {
         await page.keyboard.press('Escape');
         assert.equal(await page.locator('#online-map').isVisible(),false);
         await page.getByRole('button',{name:'Listings',exact:true}).click();
+        await page.getByRole('tab',{name:'Info',exact:true}).click();
+        await page.getByText(rendererInfo,{exact:true}).waitFor({state:'visible'});
+        await page.getByRole('tab',{name:'Listings',exact:true}).click();
         await searchButton.click(); await search.fill('012341');
         await page.evaluate(()=>navigator.serviceWorker.ready);
         await ctx.setOffline(true);
