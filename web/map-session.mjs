@@ -1,4 +1,5 @@
 import {createDesignIcon, updatePanelControlGroup} from 'design-icons';
+import {createMenuIndicator, menuOptionClassName} from 'menu-owner';
 
 export function createMapSession({
   $, el, button, rows, phone, shortlist, metadata, saveButton, review,
@@ -10,6 +11,7 @@ export function createMapSession({
   let hoveredCardId = null, focusedCardId = null, pinPreviewId = null, wasOffline = false;
   let phoneFitTimer = 0, phoneSelectionRoomTimer = 0, phoneFitDone = false, autoFit = false, mapInitialized = false;
   let selectionEdge = null, selectionFrame = 0, selectionPlacement = null, compactSelection = null;
+  let localMapChoice = 'offline';
   let needsPhoneSelectionRoom = false;
   document.querySelector('.feed').addEventListener('click', event => {
     if (!event.isTrusted || !event.target.closest('.phone-bar, .transit-filter')) return;
@@ -369,6 +371,8 @@ export function createMapSession({
     const off = !navigator.onLine || !$('connection').hidden;
     $('online-map').hidden = Boolean(review) || !mapView?.setOnline || Boolean(mapIssue);
     onlineToggle.disabled = Boolean(review) || off && onlineToggle.getAttribute('aria-pressed') !== 'true';
+    const localGl = document.querySelector('#map-options-popup [data-map-renderer="maplibre"]');
+    if (localGl) localGl.disabled = mapView?.renderer !== 'maplibre' || Boolean(mapIssue);
     if (off !== wasOffline) { wasOffline = off; onlineState.textContent = off ? 'Unavailable while you are offline.' : ''; }
   }
 
@@ -377,6 +381,27 @@ export function createMapSession({
     $('online-credit').hidden = !on;
     activeWalk = null;
     delete mapPanel.selection.dataset.id; pick(state.selected); onDrawResults();
+  }
+
+  function mountLocalMapChoices(options) {
+    const group = el('div'), note = el('p', 'Both choices use bundled data. Offline Map uses MapLibre GL when available, with an SVG fallback.', 'map-renderer-note');
+    group.setAttribute('role', 'group'); group.setAttribute('aria-label', 'Map renderer');
+    const buttons = [['offline', 'Offline Map (Default)', 'Map'], ['maplibre', 'MapLibre GL', 'Globe2']].map(([id, label, icon]) => {
+      const option = button(label, '', () => { localMapChoice = id; syncChoices(); });
+      option.setAttribute('role', 'menuitemradio'); option.dataset.mapRenderer = id;
+      option.prepend(createDesignIcon(icon)); group.append(option); return option;
+    });
+    function syncChoices() {
+      for (const option of buttons) {
+        const selected = option.dataset.mapRenderer === localMapChoice;
+        option.setAttribute('aria-checked', String(selected));
+        option.className = menuOptionClassName(selected);
+        option.querySelector('.agentic-menu-mark')?.remove();
+        if (selected) { const mark = createMenuIndicator('check', 'Selected'); mark.setAttribute('aria-hidden', 'true'); option.append(mark); }
+      }
+    }
+    syncChoices();
+    options.replaceChildren(group, note);
   }
 
   onlineToggle.addEventListener('click', () => {
@@ -417,7 +442,8 @@ export function createMapSession({
         autoFitButton.prepend(createDesignIcon('Maximize2'));
         autoFitButton.classList.add('agentic-menu-option'); mapPanel.fit.classList.add('agentic-menu-option');
         const options = document.getElementById('map-options-popup');
-        options.replaceChildren(autoFitButton, mapPanel.fit);
+        mountLocalMapChoices(options);
+        options.append(autoFitButton, mapPanel.fit);
         if (!options.hidden && document.activeElement === $('browse-map')) autoFitButton.focus({preventScroll:true});
       }
       else mapPanel.fit.before(autoFitButton);

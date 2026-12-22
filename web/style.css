@@ -37,6 +37,8 @@ button:where(:not(.agentic-form-control, .agentic-toolbar-item)) { font:inherit;
 .travel-popup .reach-settings { border:0 }
 .map-options-popup { min-inline-size:12rem; padding:4px }
 .map-options-popup button { display:flex; align-items:center; justify-content:flex-start; width:100%; text-align:start }
+.map-options-popup .agentic-menu-mark { margin-inline-start:auto }
+.map-options-popup .map-renderer-note { max-inline-size:18rem; margin:4px 8px; font-size:var(--kg-text-xs); color:var(--kg-text-secondary) }
 @media (max-width:600px) {
   .app-bar nav[data-venue-navigation] { flex-wrap:wrap; justify-content:center; gap:0; padding-inline:0; overflow:visible }
   .app-bar nav[data-venue-navigation] #site-home { min-block-size:var(--agentic-control-height-touch) }
