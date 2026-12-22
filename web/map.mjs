@@ -82,7 +82,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
   container.dataset.view = 'offline-directory';
   const markers = new Map(), rowsById = new Map();
   const callout = createMapRouteCallout(container.ownerDocument, {label: 'Active walking route'});
-  let edgeMarker = null, regionMarker = null;
+  let edgeMarker = null, regionMarker = null, regionAreas = null;
   let unmountAreas = null;
   let located = [], selectedId = null, previewId = null, groups = [], groupOf = new Map(), loaded = false;
   let activeWalk = null, showBadges = false, onFail, reachOverlay = null, reachLayer;
@@ -144,6 +144,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     if (!online) map.once('style.load', () => {
       loaded = true; updateTheme(); drawWalk();
       map.setLayoutProperty('district-label', 'visibility', 'none');
+      if (regionAreas) map.getSource('areas').setData(regionAreas).catch(onError);
       unmountAreas = mountMapAreas(map, directory.areas.features);
       reachLayer.set(reachOverlay);
     });
@@ -185,7 +186,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     if (id === viewId) return;
     let camera = {center: map.getCenter().toArray(), zoom: map.getZoom()};
     if (viewId === 'offline-directory') offlineCamera = regionMarker ? home : camera;
-    regionMarker?.remove(); regionMarker = null;
+    regionMarker?.remove(); regionMarker = null; regionAreas = null;
     if (id === 'offline-directory' && offlineCamera) { camera = offlineCamera; offlineCamera = null; flatCamera = null; }
     else if (id === '3d-modern') { flatCamera = camera; camera = {...camera, zoom: 6}; }
     else if (viewId === '3d-modern' && flatCamera) { camera = flatCamera; flatCamera = null; }
@@ -348,14 +349,31 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
   }
   function focusRegion(region) {
     regionMarker?.remove(); regionMarker = null;
-    if (!region) { map.jumpTo(home); return; }
+    regionAreas = region?.areas ?? null;
+    if (loaded && !online) map.getSource('areas').setData(regionAreas ?? directory.areas).catch(onError);
+    if (!region) {
+      map.setMinZoom(common.minZoom); map.setMaxBounds(directory.bounds); map.jumpTo(home); return;
+    }
     if (online) return;
+    // Allow the full country to fit narrow viewports while keeping the camera regional.
+    const [[west,south],[east,north]] = directory.bounds;
     const label = container.ownerDocument.createElement('div');
     label.className = 'malaysia-focus-marker';
     label.setAttribute('role', 'img'); label.setAttribute('aria-label', region.label);
     label.textContent = region.label;
     regionMarker = new Marker({element: label}).setLngLat(region.point).addTo(map);
-    map.jumpTo({center: region.point, zoom: region.zoom});
+    const sheet = container.ownerDocument.querySelector('.feed[data-agentic-sheet-position]');
+    const mapRect = container.getBoundingClientRect(), sheetRect = sheet?.getBoundingClientRect();
+    const overlap = sheetRect && sheetRect.left < mapRect.right && sheetRect.right > mapRect.left &&
+      sheetRect.top > mapRect.top && sheetRect.top < mapRect.bottom ? mapRect.bottom - sheetRect.top : 0;
+    const padding = safePadding(container, {top:38,right:48,bottom:38 + Math.max(overlap,sheetOverlap(container)),left:38});
+    const heightFactor = container.clientHeight / Math.max(32, container.clientHeight - padding.top - padding.bottom);
+    const lngPad = Math.max(10, east-west), latPad = Math.max(10, (north-south) * heightFactor);
+    map.setMinZoom(3);
+    map.setMaxBounds([[Math.max(-180,west-lngPad),Math.max(-80,south-latPad)],
+      [Math.min(180,east+lngPad),Math.min(80,north+latPad)]]);
+    if (region.bounds) map.fitBounds(region.bounds, {padding, maxZoom:region.zoom, duration:0});
+    else map.jumpTo({center: region.point, zoom: region.zoom});
   }
   return {
     renderer: 'maplibre', updateTheme, update, fit, focusPin, focusRegion, preview, walks,
@@ -413,12 +431,12 @@ function svgDirectory(container, onPick, palette, onPreview) {
       : currentRows.map(row => ({id: row.id, label: 'Select ' + row.name, point: row.coords}));
     if (reachOverlay && !regionFocus) places.push(...reachOverlay.stops.map(stop => ({id:'reach-stop:'+stop.id, label:'Start at '+stop.name, point:stop.coords})));
     const colors = palette();
-    const layers = directorySvgLayers(pack, colors);
+    const layers = directorySvgLayers({...pack, areas:regionFocus?.areas ?? pack.areas}, colors);
     if (regionFocus) {
       // A non-painted extent gives the SVG renderer the same regional zoom scale.
       const [lng, lat] = regionFocus.point, world = 512 * 2 ** regionFocus.zoom;
       const dx = 180 * container.clientWidth / world, dy = 180 * container.clientHeight / world;
-      layers.push({lines:[[[lng-dx,lat-dy],[lng+dx,lat+dy]]], stroke:'none'});
+      layers.push({lines:[regionFocus.bounds ?? [[lng-dx,lat-dy],[lng+dx,lat+dy]]], stroke:'none'});
     }
     if (reachOverlay) {
       layers.push({polygons:reachOverlay.areas,fill:'rgba(66,181,216,.27)',stroke:'none',fit:false});

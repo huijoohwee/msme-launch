@@ -91,6 +91,7 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
         'map-panel-style':ownerFile('agentic-design-system','site/map-panel.css'),
         'collection-layout-owner':ownerFile('agentic-design-system','site/collection-layout.js'),
         'geo-views':ownerFile('agentic-geo','src/views.mjs'),
+        'malaysia-admin-owner':ownerFile('agentic-geo','src/malaysia-administrative.mjs'),
         'svg-view':ownerFile('agentic-geo','src/svg-view.mjs'),
         'directory-style':ownerFile('agentic-geo','src/directory-view.mjs'),
         'geo-owner':ownerFile('agentic-geo','src/core.mjs'),

@@ -243,10 +243,13 @@ async function checkMalaysiaExplorer(browser,url,width,noWebgl) {
   await explorer.locator('summary').click();
   const state=explorer.getByLabel('State or territory'), district=explorer.getByLabel('District');
   assert.equal(await state.locator('option').count(),17);
+  if (noWebgl) await until(async()=>await page.locator('.agentic-geo-svg .agentic-geo-area').count() >= 16,'Malaysia state boundaries');
   await state.selectOption('Sabah');
+  assert.equal(await district.locator('option').count(),28);
   await district.selectOption('Sandakan');
   if (noWebgl) {
-    assert.equal(await page.locator('[data-place-id="malaysia-focus"][aria-label="Sandakan · Sabah"]').count(),1);
+    await page.locator('[data-place-id="malaysia-focus"][aria-label="Sandakan · Sabah"]').waitFor();
+    await until(async()=>await page.locator('.agentic-geo-svg .agentic-geo-area').count() >= 27,'Sabah district boundaries');
   } else {
     await page.getByRole('img',{name:'Sandakan · Sabah'}).waitFor();
   }
