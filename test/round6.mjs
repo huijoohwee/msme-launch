@@ -261,7 +261,26 @@ async function checkMalaysiaExplorer(browser,url,width,noWebgl) {
   await ctx.close();
 }
 
+async function checkMalaysiaOffline(browser, url) {
+  const ctx=await browser.newContext({serviceWorkers:'allow',viewport:{width:360,height:850},hasTouch:true});
+  try {
+    const page=await ctx.newPage();
+    await page.goto(url + '/');
+    await page.evaluate(()=>navigator.serviceWorker.ready);
+    await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
+    await ctx.setOffline(true);
+    await page.goto(url + '/#map');
+    const explorer=page.locator('.malaysia-explorer');
+    await explorer.locator('summary').click();
+    await explorer.getByLabel('State or territory').selectOption('Sabah');
+    await explorer.getByLabel('District').selectOption('Sandakan');
+    await page.getByRole('img',{name:'Sandakan · Sabah'}).waitFor();
+    await explorer.getByRole('button',{name:'Return to Singapore'}).click();
+  } finally { await ctx.close(); }
+}
+
 export async function checkRound6(browser,url,width) {
+  if (width === 360) await checkMalaysiaOffline(browser,url);
   await checkMalaysiaExplorer(browser,url,width,false);
   await checkMalaysiaExplorer(browser,url,width,true);
   await checkDefault(browser,url,width,false);
