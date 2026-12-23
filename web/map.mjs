@@ -16,6 +16,7 @@ import {mountMalaysiaLayers, svgMalaysiaBoundary} from './malaysia-layers.mjs';
 import {loadMalaysiaStateBoundary} from 'malaysia-admin-owner';
 import {mountMapBoundaryInteraction, mountSvgBoundaryInteraction} from './directory-boundary-interaction.mjs';
 import {createReachLayer} from './transit-map.mjs';
+import {selectionTargetToken} from './selection-link.mjs';
 import 'map-panel-style';
 import 'map-style';
 function singaporeOverview() {
@@ -27,8 +28,6 @@ function singaporeOverview() {
 const home = {center: [103.846, 1.33], zoom: 10};
 // PRD ML-V11 fixes 32 px. shortcut: phone markers are 44 px, so pins 32-44 px apart still overlap. Upgrade if ML-V11 changes.
 const GROUP_RADIUS_PX = 32;
-function mapTargetToken(value) {
-  return Array.from(String(value ?? ''), character => character.codePointAt(0).toString(36)).join('-') || '0'; }
 const emptyRoutes = {type: 'FeatureCollection', features: []};
 const pack = {...directory, route: emptyRoutes};
 function sheetOverlap(container) {
@@ -201,7 +200,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     if (!activeWalk || online) return;
     const from = rowsById.get(activeWalk.fromId)?.name ?? activeWalk.fromId;
     const to = rowsById.get(activeWalk.toId)?.name ?? activeWalk.toId;
-    const selectionTarget = 'directory.edge.' + mapTargetToken(activeWalk.fromId) + '.' + mapTargetToken(activeWalk.toId);
+    const selectionTarget = 'directory.edge.' + selectionTargetToken(activeWalk.fromId) + '.' + selectionTargetToken(activeWalk.toId);
     const target = createMapMarker(container.ownerDocument, {
       label: `Select walking route from ${from} to ${to}`,
       glyph: '↔',
@@ -316,7 +315,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     for (const row of located) {
       let marker = markers.get(row.id);
       if (!marker) {
-        const selectionTarget = 'directory.poi.' + mapTargetToken(row.id);
+        const selectionTarget = 'directory.poi.' + selectionTargetToken(row.id);
         const pin = createMapMarker(container.ownerDocument, {
           label: 'Select ' + row.name, glyph: [...row.name.trim()][0],
           badge: showBadges ? row.category : undefined,
@@ -355,7 +354,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
       if (group.ids.length < 2) continue;
       const memberRows = group.ids.map(id => located.find(row => row.id === id));
       const members = memberRows.map(row => ({id: row.id, label: row.name}));
-      const selectionTarget = 'directory.poi-group.' + group.ids.map(mapTargetToken).sort().join('.');
+      const selectionTarget = 'directory.poi-group.' + group.ids.map(selectionTargetToken).sort().join('.');
       const wrap = createMapGroupMarker(container.ownerDocument, {
         label: members.length + ' businesses here', countLabel: String(members.length), members,
         selectionTarget,

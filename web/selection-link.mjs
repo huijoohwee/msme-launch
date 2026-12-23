@@ -1,5 +1,10 @@
 import {filterListings, validDay} from '../src/launches.mjs';
 
+// Encode each code point separately so distinct listing IDs retain distinct target names.
+export function selectionTargetToken(value) {
+  return Array.from(String(value ?? ''), character => character.codePointAt(0).toString(36)).join('-') || '0';
+}
+
 // Same-document browse links (ML-F20, ML-Q17). Carries only public view, listing and filter state (ML-N15):
 // never shortlist, camera, sort or online-map state. Built on the Base record-link codec so no second parser exists.
 const FILTERS = ['category', 'areas', 'categories', 'since', 'q', 'from', 'minutes', 'at', 'walk', 'radius'];

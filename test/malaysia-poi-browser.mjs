@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import {serve} from '../scripts/serve.mjs';
+import {ownerFile} from '../scripts/owners.mjs';
 
 const owned = process.env.MSME_PREVIEW_URL ? null : await serve({venues:['--shared'], dev:true, port:0});
 const url = process.env.MSME_PREVIEW_URL || owned.url;
@@ -45,6 +46,20 @@ try {
   await page.locator('.malaysia-focus-marker').filter({hasText:'Pahang'}).waitFor();
   await page.waitForTimeout(1000);
   await page.getByText(/[1-9]\d* Malaysian POIs shown in this view/).waitFor({timeout:45000});
+  await page.getByRole('button', {name:'Listings', exact:true}).click();
+  const card = page.locator('#results .row[data-id^="osm-"]').first();
+  await card.scrollIntoViewIfNeeded();
+  const targetName = await card.getAttribute('data-selection-target');
+  assert.match(targetName ?? '', /^directory\.listing\.[a-z0-9-]+$/);
+  const {assertAnnotationTargets} = await import(ownerFile('agentic-design-system', 'site/annotation-targets.js'));
+  const report = await card.evaluate(assertAnnotationTargets, {requiredTargets:[targetName], scrollIntoView:true});
+  assert.equal(report.ok, true, 'Malaysian listing cards are shared annotation targets');
+  assert.equal(await card.evaluate(node => {
+    const title = node.querySelector('.row-title'), box = title.getBoundingClientRect();
+    return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+      ?.closest('[data-selection-target]') === node;
+  }), true, 'The visible listing title resolves to its card target');
+  await page.locator('#detail-drawer button[aria-label="Close"]').first().click();
   const pins = page.locator('.agentic-map-marker[data-id^="osm-"]');
   assert.ok(await pins.count(), 'Malaysian POIs are present on the map');
   assert.ok(await page.locator('.agentic-map-marker--group:visible').count(), 'Nearby POIs are grouped');
