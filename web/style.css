@@ -30,8 +30,6 @@ button:where(:not(.agentic-form-control, .agentic-toolbar-item)) { font:inherit;
 .venue-search-popup { min-inline-size:min(22rem, calc(100vw - 2 * var(--agentic-menu-edge-gap))) }
 .venue-search-popup .search-field { display:block; flex:none; padding:4px }
 .venue-search-popup input { width:100% }
-.shortlist-popup { min-inline-size:min(22rem, calc(100vw - 2 * var(--agentic-menu-edge-gap))); padding:12px }
-.shortlist-popup #shortlist { margin:0 }
 .travel-popup { min-inline-size:min(24rem, calc(100vw - 2 * var(--agentic-menu-edge-gap))) }
 .travel-popup .transit-filter { overflow:auto; overscroll-behavior:contain; max-block-size:max(var(--agentic-control-height-touch), calc(100dvh - var(--app-bar-height, 3.5rem) - 2 * var(--agentic-menu-edge-gap) - 16px)) }
 .travel-popup .reach-settings { border:0 }
@@ -137,7 +135,8 @@ footer { display:flex; justify-content:space-between; max-width:var(--agentic-da
   .app-bar { display:grid; justify-content:stretch; gap:0 }
   .brand { justify-self:center; margin-block-start:calc(var(--agentic-toolbar-inset) - 10px) }
 }
-#shortlist { margin:0 0 12px } #shortlist ul { padding-left:18px }
+#detail-drawer { --agentic-floating-panel-block-start-offset:calc(var(--app-bar-height, 3.5rem) + var(--agentic-menu-edge-gap)) }
+#shortlist ul { padding-left:18px }
 .phrase-examples { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; margin:0; padding:0 18px 12px; font-size:.875rem }
 .phrase-examples[hidden], #link-notice[hidden] { display:none }
 #link-notice { margin:0; padding:0 18px 12px }

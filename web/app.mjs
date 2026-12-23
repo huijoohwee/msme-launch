@@ -114,7 +114,7 @@ mountShortlistPanel($('shortlist'), shortlist, rows, row => profileLink(row));
 const filterMenus = mountBrowseFilters({review, state, mapSession:() => mapSession, render, reachPanel, hasCoordinates:rows.some(row => row.coords)});
 const categoryChips = mountCategoryChips($('filters'), $('category'), labelsFor('category'), review ? rows : null);
 const shortlistFilter = $('shortlist-filter');
-const syncShortlistFilter = () => { shortlistFilter.setAttribute('aria-pressed', String(state.savedOnly)); $('shortlist-toggle').toggleAttribute('data-active', state.savedOnly); };
+const syncShortlistFilter = () => shortlistFilter.setAttribute('aria-pressed', String(state.savedOnly));
 shortlistFilter.addEventListener('click', () => { state.savedOnly = !state.savedOnly; syncShortlistFilter(); render(); });
 shortlist.subscribe(() => { if (state.savedOnly) render(); });
 const phraseLabels = {categories: labelsFor('category'), areas: labelsFor('area')};

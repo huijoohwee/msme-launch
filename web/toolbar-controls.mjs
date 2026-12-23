@@ -67,15 +67,6 @@ function mountMapPopup() {
     focus: () => mapPopup.querySelector('button:not(:disabled)')?.focus({preventScroll:true}),
   });
 }
-function mountShortlistPopup() {
-  const shortlist = document.getElementById('shortlist'), shortlistTrigger = document.getElementById('shortlist-toggle');
-  const shortlistPopup = document.createElement('section');
-  shortlistPopup.id = 'shortlist-popup'; shortlistPopup.className = MENU_CLASS_NAME + ' agentic-menu-popup shortlist-popup';
-  shortlistPopup.setAttribute('role', 'region'); shortlistPopup.setAttribute('aria-label', 'Shortlist');
-  shortlistPopup.hidden = true; shortlistPopup.append(shortlist); document.body.append(shortlistPopup);
-  shortlistTrigger.hidden = false;
-  mountPopup(shortlistTrigger, shortlistPopup, {onOpen: () => { shortlist.open = true; }, focus: () => shortlist.querySelector('summary').focus()});
-}
 // The original selects and search input remain the authoritative filter controls.
 export function mountToolbarControls(searchTrigger, search, fields, travel, travelAvailable, onMalaysia, onSingapore, onOverview) {
   const nav = searchTrigger.closest('nav');
@@ -127,7 +118,7 @@ export function mountToolbarControls(searchTrigger, search, fields, travel, trav
 
 export function mountBrowseFilters({review, state, mapSession, render, reachPanel, hasCoordinates}) {
   const $ = id => document.getElementById(id);
-  mountMapPopup(); mountShortlistPopup();
+  mountMapPopup();
   const controls = (review ? ['sort'] : ['category', 'sort']).map(id => enhanceSelect($(id)));
   const onMalaysia = (area, district, constituency) => {
     if (!state.mapMode) { location.hash = 'map'; render(); }
