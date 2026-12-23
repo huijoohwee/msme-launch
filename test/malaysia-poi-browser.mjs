@@ -1,9 +1,30 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import {serve} from '../scripts/serve.mjs';
+import {ownerFile} from '../scripts/owners.mjs';
 
 const owned = process.env.MSME_PREVIEW_URL ? null : await serve({venues:['--shared'], dev:true, port:0});
 const url = process.env.MSME_PREVIEW_URL || owned.url;
+async function verifyListingTarget(page, prefix) {
+  await page.getByRole('button', {name:'Listings', exact:true}).click();
+  const card = page.locator('#results .row[data-id^="' + prefix + '"]').first();
+  await card.waitFor({state:'visible'});
+  await card.evaluate(node => node.scrollIntoView({block:'center', behavior:'instant'}));
+  const targetName = await card.getAttribute('data-selection-target');
+  assert.match(targetName ?? '', /^directory\.listing\.[a-z0-9-]+$/);
+  const {assertAnnotationTargets} = await import(ownerFile('agentic-design-system', 'site/annotation-targets.js'));
+  const report = await card.evaluate(assertAnnotationTargets, {requiredTargets:[targetName], scrollIntoView:true});
+  assert.equal(report.ok, true, 'Listing cards use the shared annotation contract');
+  await page.waitForFunction(prefix => {
+    const node = document.querySelector('#results .row[data-id^="' + prefix + '"]');
+    const title = node?.querySelector('.row-title');
+    if (!title) return false;
+    const box = title.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    return hit?.closest('[data-selection-target]') === node;
+  }, prefix, {timeout:10000});
+  await page.locator('#detail-drawer button[aria-label="Close"]').first().click();
+}
 const browser = await chromium.launch({executablePath:process.env.CHROME_PATH, headless:true});
 try {
   const page = await browser.newPage({viewport:{width:1044,height:953}});
@@ -20,6 +41,7 @@ try {
   assert.ok(sizes.icon, 'The shared panel icon is present');
   assert.deepEqual(sizes.mark, sizes.icon, 'Listing marks use the shared square icon size');
   await page.locator('#detail-drawer button[aria-label="Close"]').first().click();
+  await verifyListingTarget(page, 'nea-');
   await page.locator('.maplibregl-ctrl-zoom-out').click();
   await page.waitForTimeout(800);
   const canvas = await page.locator('.maplibregl-canvas').boundingBox();
@@ -45,6 +67,7 @@ try {
   await page.locator('.malaysia-focus-marker').filter({hasText:'Pahang'}).waitFor();
   await page.waitForTimeout(1000);
   await page.getByText(/[1-9]\d* Malaysian POIs shown in this view/).waitFor({timeout:45000});
+  await verifyListingTarget(page, 'osm-');
   const pins = page.locator('.agentic-map-marker[data-id^="osm-"]');
   assert.ok(await pins.count(), 'Malaysian POIs are present on the map');
   assert.ok(await page.locator('.agentic-map-marker--group:visible').count(), 'Nearby POIs are grouped');

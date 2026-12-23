@@ -1,13 +1,14 @@
 import snapshot from 'edition-data';
 import {mountDashboard} from './dashboard.mjs';
 import {createDesignIcon} from 'design-icons';
+import {SELECTION_TARGET_ATTRIBUTE} from 'annotation-targets-owner';
 import {createCalendarNavigator} from 'calendar-owner';
 import {mountBrowseFilters, setMapOptionChecked} from './toolbar-controls.mjs';
 import {board, sortListings, validDay} from '../src/launches.mjs';
 import {readFilter, setFilter, removeFilter, filterWithSelections} from './filter-values.mjs';
 import {examplePhrases, phraseFilters} from '../src/phrase.mjs';
 import {createRecordLinkCodec} from 'record-links-owner';
-import {createSelectionLinks, migrateTransitHash} from './selection-link.mjs';
+import {createSelectionLinks, migrateTransitHash, selectionTargetToken, reconcileListingTargets} from './selection-link.mjs';
 import {mountCategoryChips} from './category-chips.mjs';
 import {mountFilterChips} from './filter-chips.mjs';
 import {mountPhoneSheet} from './phone-sheet.mjs';
@@ -254,11 +255,11 @@ function drawResults() {
     review ? 'No venues match these filters.' : rows.length ? 'No launches match this date and these filters.' : 'The first approved launch will appear here.';
   if (reach?.state) $('results-title').textContent = 'Reachable venues · ' + shown.length;
   else if (review) $('results-title').textContent = 'Listings · ' + shown.length + ' of ' + regional.sourceRows(state).length;
-  const key = JSON.stringify([state.mapMode, reach?.state, review?.stalls ? filters.query : '', shown.map(row => row.id), shown.length ? '' : empty]);
+  const presentation = [state.mapMode, reach?.state, review?.stalls ? filters.query : '']; const key = JSON.stringify([...presentation, shown.map(row => row.id), shown.length ? '' : empty]);
   if (key !== resultKey) {
     resultKey = key;
     mapSession.syncResultCards(shown);
-    $('results').replaceChildren(...shown.map(resultRow));
+    reconcileListingTargets($('results'), shown, resultRow, JSON.stringify(presentation));
     if (!shown.length) $('results').append(el('p', empty, 'empty'));
     listingView.reconcile();
     mapSession.applyCardAttributes();
@@ -269,10 +270,9 @@ function drawResults() {
 }
 function resultRow(row) {
   const card = el('article', undefined, 'row'); card.id = 'card-' + row.id; card.dataset.id = row.id;
-  const mark = el('span', row.name.split(/\s+/).filter(word => /[\p{Letter}\p{Number}]/u.test(word)).slice(0, 2).map(word => [...word][0]).join(''), 'shop-mark');
-  mark.setAttribute('aria-hidden', 'true');
-  const info = el('div');
-  info.append(metadata(row), profileLink(row, 'row-title', {locate:Boolean(review)}), el('p', row.summary));
+  card.setAttribute(SELECTION_TARGET_ATTRIBUTE, 'directory.listing.' + selectionTargetToken(row.id)); card.setAttribute('aria-label', row.name);
+  const mark = el('span', row.name.split(/\s+/).filter(word => /[\p{Letter}\p{Number}]/u.test(word)).slice(0, 2).map(word => [...word][0]).join(''), 'shop-mark'); mark.setAttribute('aria-hidden', 'true');
+  const info = el('div'); info.append(metadata(row), profileLink(row, 'row-title', {locate:Boolean(review)}), el('p', row.summary));
   if (state.route !== 'board' && reachView?.state) info.append(el('p', reachView.detail(row.id), 'reach-time'));
   if (review?.transit && row.area !== 'Malaysia') info.append(stationLink(row));
   info.append(saveButton(shortlist, row));
