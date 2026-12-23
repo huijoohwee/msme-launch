@@ -41,3 +41,14 @@ export async function loadMalaysiaRegion(stateName, districtName, constituencyNa
 }
 
 export {loadMalaysiaConstituencies};
+
+// The state boundaries remain the source of the two regional extents.
+export async function loadMalaysiaOverview(name) {
+  if (!['West Malaysia', 'East Malaysia'].includes(name)) throw new RangeError('Unknown Malaysia region: ' + name);
+  const east = new Set(['Sabah', 'Sarawak', 'Labuan']);
+  const areas = (await loadMalaysiaStates()).features.filter(feature => east.has(feature.properties.name) === (name === 'East Malaysia'));
+  if (!areas.length) throw new Error('Missing Malaysia region boundaries');
+  const extent = bounds(areas), [[west, south], [right, north]] = extent;
+  return {overview:true, point:[(west+right)/2, (south+north)/2], zoom:9, level:0, bounds:extent,
+    labels:states.filter(state => areas.some(feature => feature.properties.name === state.name)).map(state => ({name:state.name, point:state.center}))};
+}

@@ -11,7 +11,7 @@ export function createMapSession({
   let hoveredCardId = null, focusedCardId = null, pinPreviewId = null, wasOffline = false;
   let phoneFitTimer = 0, phoneSelectionRoomTimer = 0, phoneFitDone = false, autoFit = false, mapInitialized = false;
   let selectionEdge = null, selectionFrame = 0, selectionPlacement = null, compactSelection = null;
-  let viewChoices = null, viewNotice = '', malaysiaRequest = 0, malaysiaFocused = false;
+  let viewChoices = null, viewNotice = '', malaysiaRequest = 0, regionFocused = false;
   let needsPhoneSelectionRoom = false;
   document.querySelector('.feed').addEventListener('click', event => {
     if (!event.isTrusted || !event.target.closest('.phone-bar, .transit-filter')) return;
@@ -518,31 +518,34 @@ export function createMapSession({
 
   async function focusMalaysia(stateName, districtName, constituencyName) {
     const token = ++malaysiaRequest;
+    const overview = ['Singapore', 'West Malaysia', 'East Malaysia'].includes(stateName);
     try {
-      const [{loadMalaysiaRegion}, view] = await Promise.all([
-        import('./malaysia-areas.mjs'), loading ??= loadMap().catch(error => { loading = null; throw error; }),
+      const [view, areas] = await Promise.all([
+        loading ??= loadMap().catch(error => { loading = null; throw error; }), import('./malaysia-areas.mjs'),
       ]);
-      const region = await loadMalaysiaRegion(stateName, districtName, constituencyName);
+      const region = stateName === 'Singapore' ? view.singaporeOverview() : overview
+        ? await areas.loadMalaysiaOverview(stateName) : await areas.loadMalaysiaRegion(stateName, districtName, constituencyName);
       if (token !== malaysiaRequest || !state.mapMode) return;
       if (view.online) selectView('offline-directory');
-      cancelPhoneFit(); phoneFitDone = true; view.focusRegion(region); malaysiaFocused = true;
-      view.selectBoundary('Malaysia', region.level,
+      cancelPhoneFit(); phoneFitDone = true; view.focusRegion(region); regionFocused = true;
+      if (overview) void view.selectBoundary();
+      else view.selectBoundary('Malaysia', region.level,
         constituencyName ?? districtName ?? stateName ?? 'Malaysia', constituencyName || districtName ? stateName : '');
     } catch (error) {
-      console.error('Malaysia boundaries unavailable', error);
-      if (token === malaysiaRequest) (mapPanel?.status ?? $('map-loading')).textContent = 'Malaysia boundaries unavailable. Try again.';
+      console.error('Map region unavailable', error);
+      if (token === malaysiaRequest) (mapPanel?.status ?? $('map-loading')).textContent = 'Map region unavailable. Try again.';
     }
   }
 
   function focusSingapore(name, region) {
     ++malaysiaRequest;
-    if (malaysiaFocused) { mapView?.focusRegion(null); malaysiaFocused = false; }
+    if (regionFocused) { mapView?.focusRegion(null); regionFocused = false; }
     if (name) void mapView?.selectBoundary('Singapore', 2, name, region);
     else void mapView?.selectBoundary();
   }
 
   return {
-    focusMalaysia, focusSingapore,
+    focusMalaysia, focusSingapore, focusOverview: name => focusMalaysia(name),
     pick, choose, refreshMap, syncFullMap, setFullMap, syncOnline, positionMap,
     notePanelVisible(open) { state.fullMap = !open; syncFullMap(); },
     setReach(value) {

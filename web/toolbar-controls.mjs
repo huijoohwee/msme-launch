@@ -30,7 +30,7 @@ function mountPopup(trigger, popup, {onOpen, onClose, focus, recoverFocus} = {})
 }
 
 // The original selects and search input remain the authoritative filter controls.
-export function mountToolbarControls(searchTrigger, search, fields, travel, travelAvailable, onMalaysia, onSingapore) {
+export function mountToolbarControls(searchTrigger, search, fields, travel, travelAvailable, onMalaysia, onSingapore, onOverview) {
   const nav = searchTrigger.closest('nav');
   nav.dataset.venueNavigation = '';
   const mapTrigger = document.getElementById('browse-map');
@@ -46,7 +46,7 @@ export function mountToolbarControls(searchTrigger, search, fields, travel, trav
     focus: () => mapPopup.querySelector('button:not(:disabled)')?.focus({preventScroll:true}),
   });
   const travelTrigger = document.getElementById('travel-toggle');
-  const controls = fields.map(field => mountToolbarMultiSelect(travelTrigger, {...field, onMalaysia:field.select.id === 'area' ? onMalaysia : null, onSingapore:field.select.id === 'area' ? onSingapore : null}));
+  const controls = fields.map(field => mountToolbarMultiSelect(travelTrigger, {...field, onMalaysia:field.select.id === 'area' ? onMalaysia : null, onSingapore:field.select.id === 'area' ? onSingapore : null, onOverview:field.select.id === 'area' ? onOverview : null}));
 
   const travelPopup = document.createElement('section');
   travelPopup.id = 'travel-popup'; travelPopup.className = MENU_CLASS_NAME + ' agentic-menu-popup travel-popup';
@@ -105,12 +105,16 @@ export function mountBrowseFilters({review, state, mapSession, render, reachPane
     void mapSession().focusMalaysia(area, district, constituency);
   };
   const onSingapore = (name, region) => mapSession().focusSingapore(name, region);
+  const onOverview = name => {
+    if (!state.mapMode) { location.hash = 'map'; render(); }
+    void mapSession().focusOverview(name);
+  };
   if (!review) controls.push(mountToolbarMultiSelect($('travel-toggle'), {
-    label:'Area', icon:'Pin', select:$('area'), onMalaysia, onSingapore, single:true,
+    label:'Area', icon:'Pin', select:$('area'), onMalaysia, onSingapore, onOverview, single:true,
   }));
   else controls.push(...mountToolbarControls($('venue-search-toggle'), $('search'), [
     {label:'Area', icon:'Pin', select:$('area'), planning:review.planningAreas},
     {label:'Category', icon:'LayoutGrid', select:$('category')},
-  ], reachPanel, hasCoordinates, onMalaysia, onSingapore));
+  ], reachPanel, hasCoordinates, onMalaysia, onSingapore, onOverview));
   return controls;
 }
