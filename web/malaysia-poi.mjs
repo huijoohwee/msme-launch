@@ -51,14 +51,18 @@ export function selectPoiRows(parts, bounds, accepts = () => true, limit = 180) 
 }
 export async function loadMalaysiaPoi(bounds, feature, zoom = 10) {
   const data = await index();
-  const level = zoom < 8 ? data.overviewParts : zoom < 11 ? data.mediumParts : data.parts;
+  const level = zoom < 8 ? data.overviewParts : zoom < 10 ? data.mediumParts : data.parts;
   const overlaps = ({bounds:[w,s,e,n]}) =>
     w <= bounds[1][0] && e >= bounds[0][0] && s <= bounds[1][1] && n >= bounds[0][1];
   const selected = level.filter(overlaps);
   let accepts = () => true;
   if (feature) {
-    const {createBoundaryIndex} = await import('boundaries-owner');
-    const boundary = createBoundaryIndex({type:'FeatureCollection', features:[feature]});
+    if (!boundaries.has(feature)) {
+      const {createBoundaryIndex} = await import('boundaries-owner');
+      boundaries.set(feature, createBoundaryIndex({type:'FeatureCollection',
+        features:Array.isArray(feature) ? feature : [feature]}));
+    }
+    const boundary = boundaries.get(feature);
     accepts = point => Boolean(boundary.lookupPoint(point));
   }
   async function readParts(selected) {

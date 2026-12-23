@@ -1,6 +1,6 @@
 import {validMalaysiaPoi, writeMalaysiaSelections} from './malaysia-saved.mjs';
 
-export function createRegionalListings({rows, validIds, shortlist, enabled, clearArea, addCategory, render}) {
+export function createRegionalListings({rows, validIds, shortlist, enabled, addCategory, render}) {
   let ids = new Set(), active = false, compared = [];
   function persist() {
     if (!enabled) return;
@@ -11,7 +11,6 @@ export function createRegionalListings({rows, validIds, shortlist, enabled, clea
   function onRows(next, enabled = true) {
     const nextIds = new Set(next.map(row => row.id));
     if (enabled === active && nextIds.size === ids.size && [...nextIds].every(id => ids.has(id))) return;
-    if (enabled && !active) clearArea();
     active = enabled;
     const retained = new Set([...shortlist.list(), ...compared]);
     for (let i = rows.length-1; i >= 0; i--) if (ids.has(rows[i].id) && !retained.has(rows[i].id)) {
@@ -25,8 +24,8 @@ export function createRegionalListings({rows, validIds, shortlist, enabled, clea
     render();
   }
   function sourceRows(state) {
-    return rows.filter(row => active ? ids.has(row.id) :
-      !validMalaysiaPoi(row) || state.savedOnly || state.selected === row.id);
+    return rows.filter(row => !validMalaysiaPoi(row) || ids.has(row.id) ||
+      state.savedOnly || state.selected === row.id);
   }
   return {onRows, onComparisonChange, persist, sourceRows};
 }

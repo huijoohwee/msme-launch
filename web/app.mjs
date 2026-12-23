@@ -106,7 +106,6 @@ for (const key of ['area', 'category']) for (const value of labelsFor(key)) $(ke
 const validListingIds = new Set(rows.map(row => row.id));
 const shortlist = createShortlist(validListingIds);
 const regional = createRegionalListings({rows, validIds:validListingIds, shortlist, enabled:review?.malaysiaPoi,
-  clearArea() { setFilter($('area'), ''); state.linkArea = false; },
   addCategory(category) {
     if (![...$('category').options].some(option => option.value === category)) $('category').add(new Option(category, category));
   }, render});

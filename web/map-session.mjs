@@ -16,7 +16,7 @@ export function createMapSession({
   let viewChoices = null, viewNotice = '', malaysiaRequest = 0, regionFocused = false;
   let needsPhoneSelectionRoom = false;
   const poi = createMalaysiaPoiSession({review, getView:() => mapView, getState:() => state,
-    isRegionFocused:() => regionFocused, onRegionalRows, setStatus:text => { if (mapPanel) mapPanel.status.textContent = text; }});
+    onRegionalRows, setStatus:text => { if (mapPanel) mapPanel.status.textContent = text; }});
   document.querySelector('.feed').addEventListener('click', event => {
     if (!event.isTrusted || !event.target.closest('.phone-bar, .transit-filter')) return;
     needsPhoneSelectionRoom = false;
@@ -476,7 +476,7 @@ export function createMapSession({
       pick(state.selected, false, keepList, hasPendingCamera);
       if (camera) mapView.restoreCamera?.(camera);
       $('map-area-filter').hidden = !mapView.inView || Boolean(mapIssue);
-      syncOnline(); syncCardPreview(); onDrawResults();
+      syncOnline(); syncCardPreview(); onDrawResults(); poi.viewport();
       if (!hasPendingCamera && !activeWalk) fitPhoneMap();
     } catch {
       state.followMap = false; pendingCamera = null; onDrawResults();
@@ -522,11 +522,9 @@ export function createMapSession({
       if (token !== malaysiaRequest || !state.mapMode) return;
       if (view.online) selectView('offline-directory');
       cancelPhoneFit(); phoneFitDone = true; regionFocused = true;
-      if (poi.automatic) poi.clear();
       view.focusRegion(region);
-      if (stateName === 'Singapore') poi.clear();
-      else if (review?.malaysiaPoi) {
-        if (phone.matches) onPanelRequest(false);
+      if (review?.malaysiaPoi) {
+        if (phone.matches && stateName !== 'Singapore') onPanelRequest(false);
         poi.focus(region);
       }
       if (overview) void view.selectBoundary();
@@ -539,10 +537,10 @@ export function createMapSession({
   }
   function focusSingapore(name, region) {
     ++malaysiaRequest;
-    poi.clear();
     if (regionFocused) { mapView?.focusRegion(null); regionFocused = false; }
     if (name) void mapView?.selectBoundary('Singapore', 2, name, region);
     else void mapView?.selectBoundary();
+    poi.focus(mapView?.singaporeOverview());
   }
 
   return {

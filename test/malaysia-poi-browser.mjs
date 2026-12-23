@@ -10,24 +10,49 @@ try {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(url + '/#map');
+  await page.locator('#detail-drawer button[aria-label="Close"]').first().click();
+  await page.locator('.maplibregl-ctrl-zoom-out').click();
+  await page.waitForTimeout(800);
+  const canvas = await page.locator('.maplibregl-canvas').boundingBox();
+  await page.mouse.move(canvas.x + canvas.width * .4, canvas.y + canvas.height * .4);
+  await page.mouse.down();
+  await page.mouse.move(canvas.x + canvas.width * .4, canvas.y + canvas.height * .52, {steps:10});
+  await page.mouse.up();
+  await page.waitForFunction(() => {
+    const box = document.querySelector('.maplibregl-canvas').getBoundingClientRect();
+    const visible = [...document.querySelectorAll('.agentic-map-marker[data-id]')].filter(node => {
+      const r = node.getBoundingClientRect();
+      return r.width && r.height && r.x > box.x && r.x < box.right && r.y > box.y && r.y < box.bottom &&
+        getComputedStyle(node).display !== 'none';
+    });
+    return visible.some(node => node.dataset.id.startsWith('nea-')) &&
+      visible.some(node => node.dataset.id.startsWith('osm-'));
+  }, null, {timeout:30000});
   await page.getByRole('button', {name:/^Area/}).first().click();
   const menu = page.locator('.toolbar-area-menu');
   await menu.getByRole('menuitem', {name:'Malaysia',exact:true}).click();
   await menu.getByRole('menuitem', {name:'Pahang',exact:true}).click();
   await menu.getByText('All Pahang', {exact:true}).click();
+  await page.locator('.malaysia-focus-marker').filter({hasText:'Pahang'}).waitFor();
+  await page.waitForTimeout(1000);
   await page.getByText(/[1-9]\d* Malaysian POIs shown in this view/).waitFor({timeout:45000});
   const pins = page.locator('.agentic-map-marker[data-id^="osm-"]');
   assert.ok(await pins.count(), 'Malaysian POIs are present on the map');
   assert.ok(await page.locator('.agentic-map-marker--group:visible').count(), 'Nearby POIs are grouped');
-  const target = await pins.evaluateAll(nodes => nodes.find(node => {
-    const r = node.getBoundingClientRect(), hit = document.elementFromPoint(r.x+r.width/2, r.y+r.height/2);
-    return r.width && r.height && hit?.closest('[data-id]') === node;
-  })?.dataset.id);
-  assert.ok(target, 'A Malaysian POI is reachable on the map');
-  await page.locator('.agentic-map-marker[data-id="' + target + '"]').click();
+  const groups = page.locator('.agentic-map-marker--group');
+  const reachableGroup = () => [...document.querySelectorAll('.agentic-map-marker--group')].findIndex(node => {
+    const r = node.getBoundingClientRect();
+    return r.width && node.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2));
+  });
+  await page.waitForFunction(reachableGroup, null, {timeout:30000});
+  const groupIndex = await page.evaluate(reachableGroup);
+  await groups.nth(groupIndex).click();
+  await page.locator('.drawer-group button').first().click();
   await page.locator('.agentic-map-selection-actions').getByRole('button', {name:/Save/}).click();
+  await page.waitForFunction(() => Boolean(localStorage.getItem('msme-launch.malaysia-selected-pois')));
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('msme-launch.malaysia-selected-pois')));
-  assert.ok(saved.some(row => row.id === target), 'Saved POI persists on the device');
+  assert.ok(saved.some(row => row.id.startsWith('osm-')), 'Saved POI persists on the device');
+  const target = saved[0].id;
   await page.reload();
   await page.getByRole('button', {name:/^Shortlist/}).first().click();
   assert.ok(await page.getByText(saved.find(row => row.id === target).name, {exact:true}).count(), 'Saved POI is restored');

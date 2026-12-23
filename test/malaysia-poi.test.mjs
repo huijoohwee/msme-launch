@@ -36,3 +36,17 @@ test('selected Malaysian POIs survive device storage with invalid entries discar
   writeMalaysiaSelections([], storage);
   assert.deepEqual(readMalaysiaSelections(storage), []);
 });
+
+test('regional POIs share the existing Singapore listing collection', async () => {
+  const {createRegionalListings} = await import('../web/regional-listings.mjs');
+  const sg = {id:'nea-123',name:'Singapore centre',area:'Singapore'};
+  const my = {id:'osm-node-1',name:'Johor market',category:'shop',area:'Malaysia',coords:[103.8,1.5]};
+  const rows = [sg], validIds = new Set([sg.id]);
+  const regional = createRegionalListings({rows, validIds, shortlist:{list:()=>[]}, enabled:true,
+    addCategory:()=>{}, render:()=>{}});
+  regional.onRows([my]);
+  assert.deepEqual(regional.sourceRows({}), [sg,my]);
+  assert.ok(validIds.has(my.id));
+  regional.onRows([], false);
+  assert.deepEqual(regional.sourceRows({}), [sg]);
+});
