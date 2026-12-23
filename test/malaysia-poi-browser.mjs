@@ -5,6 +5,28 @@ import {ownerFile} from '../scripts/owners.mjs';
 
 const owned = process.env.MSME_PREVIEW_URL ? null : await serve({venues:['--shared'], dev:true, port:0});
 const url = process.env.MSME_PREVIEW_URL || owned.url;
+async function verifySelectableTitle(browser) {
+  const page = await browser.newPage({viewport:{width:1044,height:953}, colorScheme:'dark'});
+  try {
+    await page.goto(url + '/#map');
+    const card = page.locator('#card-nea-289876');
+    const title = card.getByRole('heading', {name:'Adam Road Food Centre'});
+    await title.scrollIntoViewIfNeeded();
+    const original = await card.elementHandle();
+    await title.click();
+    assert.equal(new URL(page.url()).hash, '#map', 'Selecting a title must not navigate');
+    const box = await title.evaluate(node => {
+      const range = document.createRange(); range.selectNodeContents(node);
+      const r = range.getBoundingClientRect(); return {x:r.x, y:r.y, width:r.width, height:r.height};
+    });
+    await page.mouse.move(box.x + 0.1, box.y + box.height / 2); await page.mouse.down();
+    await page.mouse.move(box.x + box.width - 0.1, box.y + box.height / 2, {steps:20}); await page.mouse.up();
+    assert.equal(await page.evaluate(() => getSelection().toString()), 'Adam Road Food Centre', 'Real pointer drag selects the title');
+    assert.equal(await card.evaluate((node, previous) => node === previous, original), true, 'The annotated card remains connected');
+    await card.getByRole('link', {name:'Locate on map'}).click();
+    await page.locator('#selection[data-id="nea-289876"]').waitFor({state:'visible'});
+  } finally { await page.close(); }
+}
 async function verifyListingMark(browser, area, id, name) {
   const page = await browser.newPage({viewport:{width:1044,height:953}});
   try {
@@ -28,6 +50,16 @@ async function verifyListingMark(browser, area, id, name) {
       const r = node.getBoundingClientRect();
       return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === node;
     }), true, 'The visible initials are the hit target');
+    const original = await mark.elementHandle();
+    await mark.click();
+    const text = await mark.evaluate(node => {
+      const range = document.createRange(); range.selectNodeContents(node);
+      const r = range.getBoundingClientRect(); return {x:r.x, y:r.y, width:r.width, height:r.height, value:node.textContent};
+    });
+    await page.mouse.move(text.x + 0.1, text.y + text.height / 2); await page.mouse.down();
+    await page.mouse.move(text.x + text.width - 0.1, text.y + text.height / 2, {steps:12}); await page.mouse.up();
+    assert.equal(await page.evaluate(() => getSelection().toString()), text.value, 'The initials remain selectable with a pointer');
+    assert.equal(await mark.evaluate((node, previous) => node === previous, original), true, 'The annotation target stays connected');
   } finally { await page.close(); }
 }
 async function verifyRedhillTargets(browser) {
@@ -71,6 +103,7 @@ async function verifyListingTarget(page, prefix) {
 }
 const browser = await chromium.launch({executablePath:process.env.CHROME_PATH, headless:true});
 try {
+  await verifySelectableTitle(browser);
   await verifyListingMark(browser, 'Bukit Merah', 'nea-150085', 'Redhill Lane Blk 85 (Redhill Food Centre)');
   await verifyListingMark(browser, 'Malaysia', 'osm-node-5199169121', 'Johor Waterworks');
   await verifyRedhillTargets(browser);
@@ -136,7 +169,7 @@ try {
   const nextGroupIndex = await page.evaluate(reachableGroup);
   await groups.nth(nextGroupIndex).click();
   await page.locator('.drawer-group').waitFor({state:'visible'});
-  await page.locator('#results .row .row-title').first().click();
+  await page.locator('#results .row').first().getByRole('link',{name:'Locate on map'}).click();
   await page.locator('.agentic-map-selection-actions').getByRole('button', {name:/Save/}).click();
   await page.waitForFunction(() => Boolean(localStorage.getItem('msme-launch.malaysia-selected-pois')));
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('msme-launch.malaysia-selected-pois')));

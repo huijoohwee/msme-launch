@@ -244,7 +244,7 @@ async function checkReachSelection(browser,url,width,{grouped=false}={}) {
       const panel=p.getByRole('dialog',{name:'Listings'});
       await panel.waitFor({state:'visible'});
       assert.equal(await group.locator('.agentic-map-group-list').count(),0);
-      const choice=panel.locator('.row-title').filter({hasText:/^Hall$/});
+      const choice=panel.locator('.row').filter({has:p.getByRole('heading',{name:'Hall',exact:true})}).getByRole('link',{name:'Locate on map'});
       await choice.waitFor({state:'visible'});
       if (mobile) await choice.tap(); else await choice.press('Enter');
     } else if (mobile) await pin.tap();
@@ -345,7 +345,7 @@ async function checkSelectedCamera(browser,url,{id='place-1',mapped=1,fallback=f
   const p=await ctx.newPage(); p.setDefaultTimeout(10000);
   try {
     await p.goto(url+'/#map');
-    await p.locator('#card-'+id+' .row-title').click();
+    await p.locator('#card-'+id).getByRole('link',{name:'Locate on map'}).click();
     await p.locator('#selection[data-id="'+id+'"]').waitFor({state:'visible'});
     await showVenues(p);
     if (travel) await showTravel(p);
@@ -467,7 +467,7 @@ export async function checkGroupClearance(browser) {
     await p.getByRole('button',{name:'All (8)',exact:true}).click();
     await ctx.setOffline(true);
     await clear(); await hideVenues(p); await group.locator('.agentic-map-marker--group').click();
-    await panel.locator('.row-title').filter({hasText:/^Hall$/}).click();
+    await panel.locator('.row').filter({has:p.getByRole('heading',{name:'Hall',exact:true})}).getByRole('link',{name:'Locate on map'}).click();
     await p.locator('#selection[data-id="place-5"]').waitFor({state:'visible'});
     assert.equal(await p.evaluate(()=>window.scrollY),before);
   } finally {
