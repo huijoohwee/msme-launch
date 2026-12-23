@@ -26,7 +26,13 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
   prepareOwners();
   for (const path of ['site/panel-section.js','site/panel-section.css','site/skills-commands.css']) extractAsset('agentic-design-system',path);
   const areas=planningPack();
-  const staged=venues && await importVenues(venues[0],venues[1],areas,venues[2]);
+  let staged;
+  if (venues?.[0] === '--shared') {
+    if (venues.length !== 1) throw Error('Shared edition takes no source overrides');
+    const {readSharedProject} = await import('./shared-data.mjs');
+    const {restoreRailTransit} = await import('./transit.mjs');
+    staged = await restoreRailTransit(readSharedProject());
+  } else if (venues) staged = await importVenues(venues[0],venues[1],areas,venues[2]);
   const snapshot=staged ? reviewSnapshot(staged) : await snapshotFor(sample);
   if (snapshot.review) snapshot.review.planningAreas=areas.features.map(({properties:{name,region}})=>({name,region}));
   const transit=staged?.network;

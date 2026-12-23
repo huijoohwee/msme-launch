@@ -110,3 +110,14 @@ export function transitCollection(network) {
   if (Buffer.byteLength(JSON.stringify(result))>=500000) throw Error('Stop exchange exceeds byte budget');
   return result;
 }
+
+// Rehydrate the reviewed model without re-reading or re-matching source downloads.
+export async function restoreRailTransit(project) {
+  const {attribution, transit} = project.featureCollection;
+  if (attribution?.transit?.kind !== 'model' || !transit?.stops?.length || !transit.routes?.length)
+    throw Error('Expected reviewed rail model');
+  const paths = stage();
+  const {transitAssumptions} = await import(pathToFileURL(paths['transit.mjs']));
+  return {...project, paths, walkSpeed:transitAssumptions.walkMetersPerMinute,
+    network:{kind:'model', credit:attribution.transit, ...transit}};
+}
