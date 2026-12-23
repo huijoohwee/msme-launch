@@ -312,12 +312,34 @@ async function checkRegionOverview(browser, url, width, noWebgl) {
   const {ctx,page,errors,seen}=await open(browser,url,width,{noWebgl});
   try {
     await page.goto(url+'/#map'); await mapReady(page);
+    const area = page.getByRole('button',{name:/^Area(?:\:|$)/});
+    await area.click();
+    const hierarchy = page.getByRole('menu',{name:'Area',exact:true});
+    await hierarchy.getByRole('menuitem',{name:'Malaysia',exact:true}).click();
+    const country = hierarchy.getByRole('group',{name:'Malaysia',exact:true});
+    await country.getByRole('menuitem',{name:'All Malaysia',exact:true}).waitFor();
+    const order = await country.locator(':scope > li > button').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('aria-label')));
+    assert.deepEqual(order,['All Malaysia','West Malaysia','East Malaysia']);
+    const west = country.getByRole('group',{name:'West Malaysia',exact:true});
+    const east = country.getByRole('group',{name:'East Malaysia',exact:true});
+    assert.equal(await west.getByRole('menuitem',{name:'Johor',exact:true}).isVisible(),true);
+    assert.equal(await east.getByRole('menuitem',{name:'Sabah',exact:true}).isVisible(),true);
+    assert.equal(await west.getByRole('menuitem',{name:'Sabah',exact:true}).count(),0);
+    assert.equal(await east.getByRole('menuitem',{name:'Labuan',exact:true}).isVisible(),true);
+    await country.getByRole('menuitem',{name:'West Malaysia',exact:true}).click();
+    assert.equal(await west.getByRole('menuitem',{name:'Johor',exact:true}).isVisible(),false);
+    await country.getByRole('menuitem',{name:'West Malaysia',exact:true}).click();
+    await page.keyboard.press('Escape');
     let previousPath;
     for (const [name, state] of [['West Malaysia','Selangor'], ['East Malaysia','Sabah'], ['Singapore (Default)',null]]) {
       const area=page.getByRole('button',{name:/^Area(?:\:|$)/});
       await area.click();
       const menu=page.getByRole('menu',{name:'Area',exact:true});
-      const choice=menu.getByRole('menuitem',{name,exact:true});
+      if (name !== 'Singapore (Default)') {
+        const country=menu.getByRole('menuitem',{name:'Malaysia',exact:true});
+        if (await country.getAttribute('aria-expanded') !== 'true') await country.click();
+      }
+      const choice=menu.getByRole('menuitem',{name:name === 'Singapore (Default)' ? name : 'All '+name,exact:true});
       await choice.click();
       if (noWebgl) {
         const svg=page.locator('#map svg.agentic-geo-svg');
@@ -340,7 +362,7 @@ async function checkRegionOverview(browser, url, width, noWebgl) {
         }
       }
       await area.click();
-      assert.equal(await menu.getByRole('menuitem',{name,exact:true}).getAttribute('aria-current'),'true');
+      assert.equal(await menu.getByRole('menuitem',{name:name === 'Singapore (Default)' ? name : 'All '+name,exact:true}).getAttribute('aria-current'),'true');
       await page.keyboard.press('Escape');
     }
     assert.deepEqual(seen,[]); assert.deepEqual(errors,[]);

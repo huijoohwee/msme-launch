@@ -34,8 +34,8 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
   if (!single) trigger.append(chevron);
   select.after(trigger);
   let menu = null, release, showAllPlanning = false, showMalaysia = false;
-  let malaysiaStates, malaysiaError = false, overview = 'Singapore';
-  const expandedStates = new Set(), expandedDun = new Set();
+  let malaysiaStates, eastStates, malaysiaError = false, overview = 'Singapore';
+  const expandedStates = new Set(), expandedDun = new Set(), expandedRegions = new Set(['West Malaysia', 'East Malaysia']);
   function close(focus = false) {
     release?.(); release = undefined; menu?.remove(); menu = null;
     trigger.setAttribute('aria-expanded', 'false'); trigger.removeAttribute('aria-controls');
@@ -72,17 +72,16 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
         choice.addEventListener('click', activate); parent.append(element);
         return choice;
       }
-      if (onOverview) {
-        for (const [name, label] of [['Singapore','Singapore (Default)'], ['West Malaysia','West Malaysia'], ['East Malaysia','East Malaysia']]) {
-          const choice = action(label, () => {
-            setFilter(select, '');
-            select.dispatchEvent(new Event('input', {bubbles:true}));
-            select.dispatchEvent(new Event('change', {bubbles:true}));
-            overview = name; refresh(); onOverview(name); close(true);
-          }, options, '', true);
-          choice.dataset.overview = name;
-        }
+      function chooseOverview(name, label, parent) {
+        const choice = action(label, () => {
+          setFilter(select, '');
+          select.dispatchEvent(new Event('input', {bubbles:true}));
+          select.dispatchEvent(new Event('change', {bubbles:true}));
+          overview = name; refresh(); onOverview(name); close(true);
+        }, parent, '', true);
+        choice.dataset.overview = name;
       }
+      if (onOverview) chooseOverview('Singapore', 'Singapore (Default)', options);
       const chooseMalaysia = (...args) => { overview = null; onMalaysia?.(...args); };
       if (onMalaysia) {
         const country = createMenuSection({id:menu.id + '-malaysia', label:'Malaysia', description:'Adm 0', expanded:showMalaysia,
@@ -91,6 +90,14 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
         function renderMalaysia() {
           country.group.replaceChildren();
           action('All Malaysia', () => { chooseMalaysia(); close(true); }, country.group);
+          const regions = new Map();
+          for (const name of ['West Malaysia', 'East Malaysia']) {
+            const region = createMenuSection({id:menu.id + '-' + name.toLowerCase().replaceAll(' ', '-'), label:name,
+              expanded:expandedRegions.has(name),
+              onExpandedChange: expanded => expanded ? expandedRegions.add(name) : expandedRegions.delete(name)});
+            country.group.append(region.element); regions.set(name, region.group);
+            if (onOverview) chooseOverview(name, 'All ' + name, region.group);
+          }
           for (const [index, state] of [...malaysiaStates].sort((a,b) => a.name.localeCompare(b.name)).entries()) {
             const section = createMenuSection({id:menu.id + '-malaysia-state-' + index, label:state.name,
               description:'Adm 1', expanded:expandedStates.has(state.name),
@@ -135,20 +142,24 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
               section.group.append(dun.element);
               if (expandedDun.has(state.name)) queueMicrotask(() => { void fillDun(); });
             }
-            country.group.append(section.element);
+            regions.get(eastStates.has(state.name) ? 'East Malaysia' : 'West Malaysia').append(section.element);
           }
         }
         async function fillMalaysia() {
-          if (!malaysiaStates) {
+          if (!malaysiaStates || !eastStates) {
             const opened = menu;
-            try { malaysiaStates = (await import('./malaysia-areas.mjs')).malaysiaStates; malaysiaError = false; }
-            catch (error) { console.error('Malaysia areas unavailable', error); malaysiaError = true; }
+            try {
+              const areas = await import('./malaysia-areas.mjs');
+              const east = await areas.loadMalaysiaOverview('East Malaysia');
+              malaysiaStates = areas.malaysiaStates; eastStates = new Set(east.labels.map(label => label.name));
+              malaysiaError = false;
+            } catch (error) { console.error('Malaysia areas unavailable', error); malaysiaError = true; }
             if (menu !== opened || !country.element.isConnected) return;
           }
           if (malaysiaError) {
             country.group.replaceChildren();
             action('Retry Malaysia areas', () => { void fillMalaysia(); }, country.group);
-          } else renderMalaysia();
+          } else { renderMalaysia(); refresh(); }
         }
         if (showMalaysia) queueMicrotask(() => { if (country.element.isConnected) void fillMalaysia(); });
       }
