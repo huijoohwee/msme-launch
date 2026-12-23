@@ -17,7 +17,8 @@ const modules = {
   "agentic-design-system/site/transit-control.css": "17bffb724dda9af41df1958cb84ced2c8db8d9ef14cc8ba8d94a76a031b2ae15"
 };
 function stage() {
-  extractAsset('agentic-gateway','connectors/open-data-sg-rail.mjs');
+  for (const name of ['open-data-sg-rail','open-data-catalog','open-data-http'])
+    extractAsset('agentic-gateway','connectors/'+name+'.mjs');
   const dest=join(root,'.cache','owners','transit',sha(JSON.stringify(modules)));
   mkdirSync(dest,{recursive:true});
   const paths={};

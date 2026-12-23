@@ -1,10 +1,11 @@
+import {createMalaysiaPoiSession} from './malaysia-poi-session.mjs';
 import {createDesignIcon, updatePanelControlGroup} from 'design-icons';
 import {menuOptionClassName} from 'menu-owner';
 import {mountGeoViewChoices} from './map-view-choices.mjs';
 import {mountMapFilterOptions, setMapOptionChecked} from './toolbar-controls.mjs';
 export function createMapSession({
   $, el, button, rows, phone, shortlist, metadata, saveButton, review,
-  walkingActions, profileLink, state, onDrawResults, onSyncBrowseUrl, onGroup, onShowList, onPanelRequest,
+  walkingActions, profileLink, state, onRegionalRows, onDrawResults, onSyncBrowseUrl, onGroup, onShowList, onPanelRequest,
 }) {
   const onlineState = $('online-map-state'), badgesToggle = $('map-badges-toggle');
   let mapView = null, mapPanel, loading = null, mapIssue = '', reachOverlay = null, reachLegend;
@@ -14,12 +15,13 @@ export function createMapSession({
   let selectionEdge = null, selectionFrame = 0, selectionPlacement = null, compactSelection = null;
   let viewChoices = null, viewNotice = '', malaysiaRequest = 0, regionFocused = false;
   let needsPhoneSelectionRoom = false;
+  const poi = createMalaysiaPoiSession({review, getView:() => mapView, getState:() => state,
+    onRegionalRows, setStatus:text => { if (mapPanel) mapPanel.status.textContent = text; }});
   document.querySelector('.feed').addEventListener('click', event => {
     if (!event.isTrusted || !event.target.closest('.phone-bar, .transit-filter')) return;
     needsPhoneSelectionRoom = false;
     if (phoneSelectionRoomTimer) { clearTimeout(phoneSelectionRoomTimer); phoneSelectionRoomTimer = 0; }
   }, true);
-
   function cancelPhoneFit() {
     if (!autoFit && phoneFitTimer) { clearTimeout(phoneFitTimer); phoneFitTimer = 0; phoneFitDone = true; }
   }
@@ -242,7 +244,6 @@ export function createMapSession({
       card.toggleAttribute('data-preview', Boolean(pinPreviewId) && card.dataset.id === pinPreviewId);
     }
   }
-
   function syncFullMap() {
     $('workspace').classList.toggle('map-full', Boolean(state.mapMode && !phone.matches && state.fullMap));
     if (mapPanel) {
@@ -250,7 +251,6 @@ export function createMapSession({
       if (mapPanel.expanded !== state.fullMap) mapPanel.setExpanded(state.fullMap);
     }
   }
-
   function setFullMap(next) {
     state.fullMap = Boolean(next);
     syncFullMap();
@@ -266,7 +266,6 @@ export function createMapSession({
     if (state.followMap && mapView.inView && !mapView.inView(row.coords)) $('browse-map').focus();
     else mapView.focusPin(row.id);
   }
-
   function scrollResultIntoView(id) {
     const list = review ? document.querySelector('.feed') : $('results'), card = document.getElementById('card-' + id);
     if (!card || !list.contains(card) || !list.getClientRects().length) return;
@@ -274,14 +273,12 @@ export function createMapSession({
     if (item.top < frame.top || item.height > frame.height) list.scrollTop += item.top - frame.top;
     else if (item.bottom > frame.bottom) list.scrollTop += item.bottom - frame.bottom;
   }
-
   function showSelection(show) {
     const detail = mapPanel.selection;
     detail.hidden = !show;
     detail.classList.toggle('agentic-selection-outline', show);
     if (show) detail.dataset.agenticSelected = 'true'; else delete detail.dataset.agenticSelected;
   }
-
   function pick(id, fromMap = false, keepList = false, restoredSelection = false) {
     const row = state.visible.find(item => item.id === id && item.coords);
     if (activeWalk && activeWalk.fromId !== row?.id) { activeWalk = null; mapView?.setWalk(null); }
@@ -331,19 +328,17 @@ export function createMapSession({
       }
     }
     makeSelectionRoom();
-    mapView?.update(state.visible, state.selected, !state.followMap && (autoFit || !mapInitialized));
+    mapView?.update(state.visible, state.selected, !regionFocused && !poi.automatic && !state.followMap && (autoFit || !mapInitialized));
     if (mapView) mapInitialized = true;
     queueSelectionEdge();
     queuePhoneSelectionRoom();
     if (fromMap && row && !phone.matches && !state.fullMap) scrollResultIntoView(row.id);
     if (fromMap && row) detail.querySelector('a')?.focus({preventScroll: true});
   }
-
   function choose(id, fromMap) {
     pick(id, fromMap);
     if (state.mapMode) onSyncBrowseUrl(true);
   }
-
   function mapStatus(shown) {
     const located = state.visible.filter(row => row.coords).length;
     if (mapIssue) return mapIssue;
@@ -358,21 +353,18 @@ export function createMapSession({
     const label = mapView?.renderer === 'svg' ? 'Offline directory · SVG fallback · ' : '';
     return label + located + ' mapped ' + (located === 1 ? 'business' : 'businesses') + (missing ? ' · ' + missing + ' in the list only.' : '.');
   }
-
   function syncOnline() {
     const off = !navigator.onLine || !$('connection').hidden;
     $('online-map').hidden = Boolean(review) || !mapView?.setView || Boolean(mapIssue);
     viewChoices?.sync(mapView?.viewId ?? 'offline-directory', Boolean(mapView?.setView && !off && !mapIssue));
     if (off !== wasOffline) { wasOffline = off; onlineState.textContent = off ? 'Unavailable while you are offline.' : ''; }
   }
-
   function showView() {
     $('online-credit').hidden = !mapView.online;
     syncOnline();
     activeWalk = null;
     delete mapPanel.selection.dataset.id; pick(state.selected); onDrawResults();
   }
-
   function selectView(id) {
     if (!mapView?.setView || mapView.viewId === id) return;
     viewNotice = ''; onlineState.textContent = '';
@@ -451,6 +443,7 @@ export function createMapSession({
       mapPanel.status.textContent = mapIssue;
     }, () => {
       queueSelectionEdge();
+      poi.viewport();
       if (state.mapMode && state.followMap && mapView && !pendingCamera) {
         onDrawResults();
       }
@@ -483,7 +476,7 @@ export function createMapSession({
       pick(state.selected, false, keepList, hasPendingCamera);
       if (camera) mapView.restoreCamera?.(camera);
       $('map-area-filter').hidden = !mapView.inView || Boolean(mapIssue);
-      syncOnline(); syncCardPreview(); onDrawResults();
+      syncOnline(); syncCardPreview(); onDrawResults(); poi.viewport();
       if (!hasPendingCamera && !activeWalk) fitPhoneMap();
     } catch {
       state.followMap = false; pendingCamera = null; onDrawResults();
@@ -499,7 +492,6 @@ export function createMapSession({
     focusedCardId = $('results').contains(event.relatedTarget) ? event.relatedTarget.closest?.('.row')?.dataset.id ?? null : null;
     syncCardPreview();
   });
-
   function positionMap() {
     if (phone.matches) $('workspace').prepend($('map-dock'));
     else document.querySelector('.side').prepend($('map-dock'));
@@ -509,7 +501,7 @@ export function createMapSession({
         phoneFitDone = mapInitialized && !autoFit;
         if (phoneFitDone && phoneFitTimer) { clearTimeout(phoneFitTimer); phoneFitTimer = 0; }
       }
-      mapView?.update(state.visible, state.selected, !state.followMap && autoFit);
+      mapView?.update(state.visible, state.selected, !regionFocused && !poi.automatic && !state.followMap && autoFit);
       fitPhoneMap();
       if (phone.matches && state.selected) {
         needsPhoneSelectionRoom = true;
@@ -529,7 +521,12 @@ export function createMapSession({
         ? await areas.loadMalaysiaOverview(stateName) : await areas.loadMalaysiaRegion(stateName, districtName, constituencyName);
       if (token !== malaysiaRequest || !state.mapMode) return;
       if (view.online) selectView('offline-directory');
-      cancelPhoneFit(); phoneFitDone = true; view.focusRegion(region); regionFocused = true;
+      cancelPhoneFit(); phoneFitDone = true; regionFocused = true;
+      view.focusRegion(region);
+      if (review?.malaysiaPoi) {
+        if (phone.matches && stateName !== 'Singapore') onPanelRequest(false);
+        poi.focus(region);
+      }
       if (overview) void view.selectBoundary();
       else view.selectBoundary('Malaysia', region.level,
         constituencyName ?? districtName ?? stateName ?? 'Malaysia', constituencyName || districtName ? stateName : '');
@@ -538,12 +535,12 @@ export function createMapSession({
       if (token === malaysiaRequest) (mapPanel?.status ?? $('map-loading')).textContent = 'Map region unavailable. Try again.';
     }
   }
-
   function focusSingapore(name, region) {
     ++malaysiaRequest;
     if (regionFocused) { mapView?.focusRegion(null); regionFocused = false; }
     if (name) void mapView?.selectBoundary('Singapore', 2, name, region);
     else void mapView?.selectBoundary();
+    poi.focus(mapView?.singaporeOverview());
   }
 
   return {

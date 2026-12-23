@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright-core';
+import {serve} from '../scripts/serve.mjs';
+
+const owned = process.env.MSME_PREVIEW_URL ? null : await serve({venues:['--shared'], dev:true, port:0});
+const url = process.env.MSME_PREVIEW_URL || owned.url;
+const browser = await chromium.launch({executablePath:process.env.CHROME_PATH, headless:true});
+try {
+  const page = await browser.newPage({viewport:{width:1044,height:953}});
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(url + '/#map');
+  await page.locator('#detail-drawer button[aria-label="Close"]').first().click();
+  await page.locator('.maplibregl-ctrl-zoom-out').click();
+  await page.waitForTimeout(800);
+  const canvas = await page.locator('.maplibregl-canvas').boundingBox();
+  await page.mouse.move(canvas.x + canvas.width * .4, canvas.y + canvas.height * .4);
+  await page.mouse.down();
+  await page.mouse.move(canvas.x + canvas.width * .4, canvas.y + canvas.height * .52, {steps:10});
+  await page.mouse.up();
+  await page.waitForFunction(() => {
+    const box = document.querySelector('.maplibregl-canvas').getBoundingClientRect();
+    const visible = [...document.querySelectorAll('.agentic-map-marker[data-id]')].filter(node => {
+      const r = node.getBoundingClientRect();
+      return r.width && r.height && r.x > box.x && r.x < box.right && r.y > box.y && r.y < box.bottom &&
+        getComputedStyle(node).display !== 'none';
+    });
+    return visible.some(node => node.dataset.id.startsWith('nea-')) &&
+      visible.some(node => node.dataset.id.startsWith('osm-'));
+  }, null, {timeout:30000});
+  await page.getByRole('button', {name:/^Area/}).first().click();
+  const menu = page.locator('.toolbar-area-menu');
+  await menu.getByRole('menuitem', {name:'Malaysia',exact:true}).click();
+  await menu.getByRole('menuitem', {name:'Pahang',exact:true}).click();
+  await menu.getByText('All Pahang', {exact:true}).click();
+  await page.locator('.malaysia-focus-marker').filter({hasText:'Pahang'}).waitFor();
+  await page.waitForTimeout(1000);
+  await page.getByText(/[1-9]\d* Malaysian POIs shown in this view/).waitFor({timeout:45000});
+  const pins = page.locator('.agentic-map-marker[data-id^="osm-"]');
+  assert.ok(await pins.count(), 'Malaysian POIs are present on the map');
+  assert.ok(await page.locator('.agentic-map-marker--group:visible').count(), 'Nearby POIs are grouped');
+  const groups = page.locator('.agentic-map-marker--group');
+  const reachableGroup = () => [...document.querySelectorAll('.agentic-map-marker--group')].findIndex(node => {
+    const r = node.getBoundingClientRect();
+    return r.width && node.contains(document.elementFromPoint(r.x+r.width/2, r.y+r.height/2));
+  });
+  await page.waitForFunction(reachableGroup, null, {timeout:30000});
+  const groupIndex = await page.evaluate(reachableGroup);
+  const memberIds = (await groups.nth(groupIndex).locator('..').getAttribute('data-member-ids')).split(' ');
+  await groups.nth(groupIndex).click();
+  await page.locator('.drawer-group').waitFor({state:'visible'});
+  const displayedIds = await page.locator('#results .row').evaluateAll(cards => cards.map(card => card.dataset.id));
+  assert.deepEqual(displayedIds.sort(), memberIds.sort(), 'Only the selected map group appears in Listings');
+  await page.getByRole('button', {name:'Show all listings'}).click();
+  await page.locator('.drawer-group').waitFor({state:'detached'});
+  await page.waitForFunction(count => document.querySelectorAll('#results .row').length > count, memberIds.length);
+  const nextGroupIndex = await page.evaluate(reachableGroup);
+  await groups.nth(nextGroupIndex).click();
+  await page.locator('.drawer-group').waitFor({state:'visible'});
+  await page.locator('#results .row .row-title').first().click();
+  await page.locator('.agentic-map-selection-actions').getByRole('button', {name:/Save/}).click();
+  await page.waitForFunction(() => Boolean(localStorage.getItem('msme-launch.malaysia-selected-pois')));
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('msme-launch.malaysia-selected-pois')));
+  assert.ok(saved.some(row => row.id.startsWith('osm-')), 'Saved POI persists on the device');
+  const target = saved[0].id;
+  await page.reload();
+  await page.getByRole('button', {name:/^Shortlist/}).first().click();
+  assert.ok(await page.getByText(saved.find(row => row.id === target).name, {exact:true}).count(), 'Saved POI is restored');
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+  await page.context().setOffline(true);
+  await page.goto(url + '/#map');
+  await page.getByRole('button', {name:/^Area/}).first().click();
+  await page.locator('.toolbar-area-menu').getByRole('menuitem', {name:'Malaysia',exact:true}).click();
+  await page.locator('.toolbar-area-menu').getByRole('menuitem', {name:'Pahang',exact:true}).click();
+  await page.locator('.toolbar-area-menu').getByText('All Pahang', {exact:true}).click();
+  await page.getByText(/[1-9]\d* Malaysian POIs shown in this view/).waitFor({timeout:30000});
+  assert.ok(await page.locator('.agentic-map-marker[data-id^="osm-"]').count(), 'Offline overview shows POIs');
+  const mobileBrowser = await chromium.launch({executablePath:process.env.CHROME_PATH, headless:true, args:['--disable-webgl']});
+  try {
+    const mobile = await mobileBrowser.newPage({viewport:{width:390,height:844}, hasTouch:true});
+    await mobile.goto(url + '/#map');
+    await mobile.getByRole('button', {name:/^Area/}).first().click();
+    const areas = mobile.locator('.toolbar-area-menu');
+    await areas.getByRole('menuitem', {name:'Malaysia',exact:true}).click();
+    await areas.getByRole('menuitem', {name:'Pahang',exact:true}).click();
+    await areas.getByText('All Pahang', {exact:true}).click();
+    await mobile.locator('[data-place-id^="osm-"]').first().waitFor({state:'attached', timeout:30000});
+    assert.ok(await mobile.locator('[data-place-id^="osm-"]').count(), 'Mobile SVG map shows POIs');
+  } finally { await mobileBrowser.close(); }
+  assert.deepEqual(errors, []);
+  console.log('Malaysian map markers and device shortlist verified');
+} finally {
+  await browser.close();
+  if (owned) await new Promise(resolve => owned.server.close(resolve));
+}
