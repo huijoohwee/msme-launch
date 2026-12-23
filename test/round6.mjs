@@ -316,7 +316,7 @@ async function checkRegionOverview(browser, url, width, noWebgl) {
       const area=page.getByRole('button',{name:/^Area(?:\:|$)/});
       await area.click();
       const menu=page.getByRole('menu',{name:'Area',exact:true});
-      const choice=menu.getByRole('menuitemradio',{name,exact:true});
+      const choice=menu.getByRole('menuitem',{name,exact:true});
       await choice.click();
       if (noWebgl) {
         const svg=page.locator('#map svg.agentic-geo-svg');
@@ -339,7 +339,7 @@ async function checkRegionOverview(browser, url, width, noWebgl) {
         }
       }
       await area.click();
-      assert.equal(await menu.getByRole('menuitemradio',{name,exact:true}).getAttribute('aria-checked'),'true');
+      assert.equal(await menu.getByRole('menuitem',{name,exact:true}).getAttribute('aria-current'),'true');
       await page.keyboard.press('Escape');
     }
     assert.deepEqual(seen,[]); assert.deepEqual(errors,[]);

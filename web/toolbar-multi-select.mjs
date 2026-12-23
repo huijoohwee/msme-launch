@@ -50,9 +50,10 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
     trigger.setAttribute('aria-label', label + (!single && values.length ? ': ' + values.join(', ') : ''));
     trigger.title = label + ': ' + (values.join(', ') || 'All');
     if (!menu) return;
-    for (const choice of menu.querySelectorAll('[role="menuitemcheckbox"], [role="menuitemradio"]')) {
-      const checked = choice.dataset.overview ? choice.dataset.overview === overview : choice.hasAttribute('data-planning-toggle') ? showAllPlanning : choice.value ? values.includes(choice.value) : !values.length && (!single || !overview);
-      choice.setAttribute('aria-checked', String(checked));
+    for (const choice of menu.querySelectorAll('[role="menuitemcheckbox"], [role="menuitemradio"], [data-overview]')) {
+      const checked = choice.dataset.overview ? choice.dataset.overview === overview : choice.hasAttribute('data-planning-toggle') ? showAllPlanning : choice.value ? values.includes(choice.value) : !values.length;
+      if (choice.dataset.overview) choice.setAttribute('aria-current', String(checked));
+      else choice.setAttribute('aria-checked', String(checked));
       choice.className = menuOptionClassName(checked) + ' touch-action';
       choice.querySelector('.agentic-menu-mark').style.visibility = checked ? 'visible' : 'hidden';
     }
@@ -89,7 +90,7 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
             select.dispatchEvent(new Event('change', {bubbles:true}));
             overview = name; refresh(); onOverview(name); close(true);
           });
-          choice.dataset.overview = name; choice.setAttribute('role', 'menuitemradio');
+          choice.dataset.overview = name;
           choice.append(createMenuIndicator('check', 'Selected'));
         }
       }
