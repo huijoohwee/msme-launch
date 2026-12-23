@@ -98,6 +98,12 @@ export async function checkVenueReview(browser) {
         await page.keyboard.press('Escape');
         await areaButton.focus(); await page.keyboard.press('ArrowDown');
         let menu=page.getByRole('menu',{name:'Area',exact:true});
+        const nestedMenuSpacing=await menu.evaluate(node=>({
+          root:getComputedStyle(node).rowGap,
+          items:getComputedStyle(node.querySelector('.agentic-menu-items')).rowGap
+        }));
+        assert.equal(nestedMenuSpacing.items,nestedMenuSpacing.root);
+        assert.notEqual(nestedMenuSpacing.items,'normal');
         const areaOptions=page.locator('#area option:not([data-no-venues])');
         const area=await areaOptions.nth(1).textContent(), secondArea=await areaOptions.nth(2).textContent();
         const emptyArea=await page.locator('#area option[data-no-venues]').first().textContent();

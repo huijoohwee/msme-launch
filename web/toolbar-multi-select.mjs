@@ -64,7 +64,7 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
     menu.className = MENU_CLASS_NAME + ' agentic-menu-popup' + (planning?.length ? ' toolbar-area-menu' : '');
     menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', label);
     const container = document.createElement('li'), options = document.createElement('ul');
-    container.setAttribute('role', 'none'); options.className = 'toolbar-multi-options'; options.setAttribute('role', 'none');
+    container.setAttribute('role', 'none'); options.className = 'agentic-menu-items toolbar-multi-options'; options.setAttribute('role', 'none');
     function populate() {
       options.replaceChildren();
       function action(name, tag, activate, parent = options, description = '') {
