@@ -10,6 +10,15 @@ try {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(url + '/#map');
+  await page.locator('.shop-mark').first().waitFor({state:'attached'});
+  await page.locator('.agentic-floating-panel-tab .agentic-icon').first().waitFor({state:'attached'});
+  const sizes = await page.evaluate(() => {
+    const mark = document.querySelector('.shop-mark').getBoundingClientRect();
+    const icon = document.querySelector('.agentic-floating-panel-tab .agentic-icon')?.getBoundingClientRect();
+    return {mark: [mark.width, mark.height], icon: icon && [icon.width, icon.height]};
+  });
+  assert.ok(sizes.icon, 'The shared panel icon is present');
+  assert.deepEqual(sizes.mark, sizes.icon, 'Listing marks use the shared square icon size');
   await page.locator('#detail-drawer button[aria-label="Close"]').first().click();
   await page.locator('.maplibregl-ctrl-zoom-out').click();
   await page.waitForTimeout(800);

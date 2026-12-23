@@ -1,7 +1,7 @@
 @import './style.css';
 @import 'transit-theme';
 
-.shop-mark { display:grid; place-items:center; width:2rem; height:2rem; border-radius:var(--agentic-control-radius); background:var(--kg-accent-soft-bg); color:var(--agentic-control-selected-foreground); font-weight:650; font-size:var(--kg-text-xs) }
+.shop-mark { display:grid; place-items:center; inline-size:var(--agentic-icon-size-default); block-size:var(--agentic-icon-size-default); border-radius:var(--agentic-control-radius); background:var(--kg-accent-soft-bg); color:var(--agentic-control-selected-foreground); font-weight:650; font-size:var(--agentic-icon-size-compact); line-height:1 }
 .row .listing-meta { margin-bottom:.35rem }
 .row .row-title { font-size:var(--kg-text-lg) }
 .row > div { min-width:0; overflow-wrap:anywhere }
