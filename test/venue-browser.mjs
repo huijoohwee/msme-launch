@@ -163,7 +163,7 @@ export async function checkVenueReview(browser) {
         assert.match(await page.locator('.venue-credit').innerText(),/Synthetic source.*Test only/);
         assert.match(await page.locator('.venue-credit').innerText(),/Singapore\s*\/\s*Review\s*·\s*As of 2020-01-01/);
         assert.equal(await page.locator('.venue-credit a[href="./NOTICE.txt"]').count(),1);
-        assert.match(await page.locator('.venue-credit').innerText(),/Natural Earth.*URA 2019.*Singapore Open Data Licence/s);
+        assert.match(await page.locator('.venue-credit').innerText(),/Natural Earth.*URA Master Plan 2019.*Singapore Open Data Licence/s);
         assert.equal(await page.locator('.venue-credit a[href="https://data.gov.sg/open-data-licence"]').count(),1);
         await venuesPanel.getByRole('tab',{name:'Listings',exact:true}).click();
         const ids=()=>page.locator('.row').evaluateAll(nodes=>nodes.map(n=>n.dataset.id).sort());
@@ -266,6 +266,12 @@ export async function checkVenueReview(browser) {
         await page.getByRole('button',{name:'Listings',exact:true}).click();
         await page.getByRole('tab',{name:'Info',exact:true}).click();
         await page.locator('#detail-drawer-info').getByText('Modern views load tiles',{exact:false}).waitFor({state:'visible'});
+        const geoInfo=page.locator('#detail-drawer-info #info-map-credit');
+        assert.match(await geoInfo.innerText(),/Adm 0 country.*Adm 1 states and territories.*Adm 2 districts.*Adm 3 DUN constituencies/s);
+        assert.match(await geoInfo.innerText(),/electoral and can cross districts/);
+        assert.match(await geoInfo.getByRole('link',{name:'DOSM sources and Open Data License'}).getAttribute('href'),
+          /86fcf02919d040f64efb741d40272cd161174d4d\/docs\/malaysia-administrative\.md$/);
+        await geoInfo.getByRole('link',{name:'URA Master Plan 2019'}).waitFor({state:'visible'});
         await page.getByRole('tab',{name:'Listings',exact:true}).click();
         await searchButton.click(); await search.fill('012341');
         await page.evaluate(()=>navigator.serviceWorker.ready);
