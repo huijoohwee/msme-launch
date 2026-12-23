@@ -23,7 +23,7 @@ button:where(:not(.agentic-form-control, .agentic-toolbar-item)) { font:inherit;
 .toolbar-filter-field { display:contents }
 .toolbar-filter-control { inline-size:auto; white-space:nowrap }
 .toolbar-menu-anchor { position:fixed; block-size:1px; pointer-events:none }
-.toolbar-multi-options { list-style:none; margin:0; padding:0; overflow:auto; overscroll-behavior:contain; max-block-size:max(var(--agentic-control-height-touch), calc(100dvh - var(--app-bar-height, 3.5rem) - 2 * var(--agentic-menu-edge-gap) - 16px)) }
+.toolbar-multi-options { overflow:auto; overscroll-behavior:contain; max-block-size:max(var(--agentic-control-height-touch), calc(100dvh - var(--app-bar-height, 3.5rem) - 2 * var(--agentic-menu-edge-gap) - 16px)) }
 .toolbar-area-menu { min-inline-size:min(26rem, calc(100vw - 2 * var(--agentic-menu-edge-gap))) }
 .planning-area-tag { flex:none; padding:1px 4px; border:var(--kg-surface-border); border-radius:var(--agentic-control-radius); color:var(--kg-text-secondary); font-size:var(--kg-text-xs); white-space:nowrap }
 :is(.toolbar-filter-control, #venue-search-toggle, #travel-toggle)[data-active] { color:var(--agentic-control-selected-foreground); background:var(--kg-accent-soft-bg) }
