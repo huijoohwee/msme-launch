@@ -21,7 +21,7 @@
       <button id="travel-toggle" type="button" class="agentic-toolbar-item" aria-label="Travel time" title="Travel time" aria-expanded="false" hidden><i data-agentic-design-icon="CalendarClock"></i>Travel</button>
       <button id="venue-search-toggle" type="button" class="agentic-toolbar-item" data-icon-only aria-label="Search venues" title="Search venues" aria-expanded="false" hidden><i data-agentic-design-icon="Search"></i></button>
       <button id="venues-toggle" type="button" class="agentic-toolbar-item" data-icon-only aria-label="Listings" title="Listings" hidden><i data-agentic-design-icon="List"></i></button>
-      <button id="shortlist-toggle" type="button" class="agentic-toolbar-item" data-icon-only aria-label="Shortlist" title="Shortlist" aria-expanded="false" hidden><i data-agentic-design-icon="ListChecks"></i></button>
+      <button id="shortlist-toggle" type="button" class="agentic-toolbar-item" aria-label="Shortlist" title="Shortlist" aria-expanded="false" hidden><i data-agentic-design-icon="ListChecks"></i>Shortlist</button>
       <button id="theme" type="button" class="agentic-toolbar-item" data-icon-only aria-label="Theme: System"><i data-agentic-design-icon="Palette"></i></button>
     </nav>
   </div>
@@ -41,7 +41,6 @@
         <label>Area <select id="area" name="area"><option value="">All areas</option></select></label>
         <div id="since-label" class="filter-field" hidden><span aria-hidden="true">Launched since</span></div>
         <label id="sort-label" hidden>Sort <select id="sort" name="sort"><option value="launch">Newest launch</option><option value="opened">Opening date</option><option value="name">Name (A–Z)</option></select></label>
-        <button id="saved-filter" type="button" class="agentic-toolbar-item" aria-pressed="false" hidden><i data-agentic-design-icon="ListChecks"></i>Saved</button>
         <button id="map-area-filter" type="button" class="agentic-toolbar-item" aria-pressed="false" hidden><i data-agentic-design-icon="Map"></i>Limit to map area</button>
         <button id="map-badges-toggle" type="button" class="agentic-toolbar-item touch-action" aria-pressed="false" hidden><i data-agentic-design-icon="Pin"></i>Category badges</button>
       </div>
@@ -75,7 +74,7 @@
         <summary>Planning areas</summary>
         <div id="planning-areas-table"></div>
       </details>
-      <details id="shortlist"><summary>My shortlist</summary></details>
+      <details id="shortlist"><summary>My shortlist</summary><button id="shortlist-filter" type="button" class="agentic-toolbar-item" aria-pressed="false" hidden><i data-agentic-design-icon="ListChecks"></i>Shortlist only</button></details>
       <section class="pack-link">
         <h2>Opening a business?</h2>
         <p>Prepare a free launch brief or get hands-on help with an Opening Pack.</p>

@@ -107,7 +107,7 @@ async function checkShortlist(browser,url,width) {
   await page.locator('.row').first().waitFor();
   await page.waitForFunction(()=>navigator.serviceWorker.controller || navigator.serviceWorker.ready.then(()=>true));
   const panel=page.locator('#shortlist');
-  await panel.locator('summary').click();
+  await page.locator('#shortlist-toggle').click();
   assert.match(await panel.innerText(),/stays on this device only/);
   assert.equal(await panel.locator('li').count(),0);
   const save=name=>page.locator('#results').getByRole('button',{name:'Save to shortlist: '+name,exact:true});
@@ -120,7 +120,7 @@ async function checkShortlist(browser,url,width) {
   await ctx.setOffline(true);
   await page.reload();
   await page.locator('.row').first().waitFor();
-  await panel.locator('summary').click();
+  await page.locator('#shortlist-toggle').click();
   assert.deepEqual(await panel.locator('li a').allInnerTexts(),['Common Loaf','Little Mill']);
   await panel.getByRole('button',{name:'Remove from shortlist: Little Mill',exact:true}).click();
   assert.deepEqual(await panel.locator('li a').allInnerTexts(),['Common Loaf']);
@@ -132,7 +132,7 @@ async function checkShortlist(browser,url,width) {
   await page.evaluate(()=>localStorage.setItem('msme-launch.shortlist',JSON.stringify(['common-loaf','gone-shop'])));
   await page.goto(url+'/#directory');
   await page.reload();
-  await page.locator('#shortlist summary').click();
+  await page.locator('#shortlist-toggle').click();
   assert.deepEqual(await page.locator('#shortlist li a').allInnerTexts(),['Common Loaf']);
   assert.deepEqual(sent,[]);
   assert.deepEqual(errors,[]);
@@ -545,7 +545,8 @@ try {
   await plain.waitForFunction(()=>{const box=document.querySelector('svg.agentic-geo-svg [aria-label="Select Second Stitch"]')?.getBoundingClientRect();
     return box && box.width>=44 && box.height>=44;});
   const target=await pin.boundingBox();
-  assert.ok(target && target.width >= 44 && target.height >= 44, 'SVG business pin touch target');
+  // SVG transforms can round a 44px box down by a few millionths in Playwright.
+  assert.ok(target && target.width >= 43.95 && target.height >= 43.95, 'SVG business pin touch target');
   await pin.press('Enter');
   assert.equal(await pin.getAttribute('aria-pressed'),'true');
   assert.equal(await plain.getByRole('button',{name:'Filters',exact:true}).isVisible(),true);

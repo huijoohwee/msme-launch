@@ -78,8 +78,12 @@ export async function checkMapArea(browser,url,width) {
     page.on('pageerror',error=>errors.push(error.message));
     page.on('request',r=>{if (/^https?:/.test(r.url()) && !r.url().startsWith(url+'/')) outside.push(r.url());});
     await page.goto(url+'/#map');
-    const control=page.getByRole('button',{name:'Limit to map area'});
-    await control.waitFor();
+    const control=page.locator('#map-area-filter');
+    const toggleControl=async()=>{
+      if (!await control.isVisible()) await page.locator('#browse-map').click();
+      await control.click(); await page.keyboard.press('Escape');
+    };
+    await page.waitForFunction(()=>document.getElementById('map-area-filter')?.hidden===false);
     await page.evaluate(async()=>{await navigator.serviceWorker.ready; if(!navigator.serviceWorker.controller)
       await new Promise(done=>navigator.serviceWorker.addEventListener('controllerchange',done,{once:true}));});
     // Common Loaf and Paper Harbour share a group at the fitted zoom; zoom in until the pin is separate.
@@ -99,13 +103,13 @@ export async function checkMapArea(browser,url,width) {
     assert.deepEqual([expected[0],expected.at(-1)],track.waypoints);
     assert.equal(await walk.getAttribute('aria-pressed'),'true');
     await page.getByText('Saved walking path between the mapped street access points.').waitFor();
-    await control.click();
+    await toggleControl();
     await screenMatches(page);
     const cards=page.locator('#results article');
     assert.deepEqual((await cards.evaluateAll(nodes=>nodes.map(n=>n.dataset.id))).sort(),['common-loaf','paper-harbour']);
     assert.equal(await page.locator('.agentic-map-marker[data-id]').count(),5);
     await ctx.setOffline(true); await page.reload();
-    await page.waitForFunction(()=>document.getElementById('map-area-filter')?.getAttribute('aria-pressed')==='true');
+    await page.waitForFunction(()=>document.getElementById('map-area-filter')?.getAttribute('aria-checked')==='true');
     await screenMatches(page);
     assert.equal(await cards.count(),2);
     assert.equal(await walk.getAttribute('aria-pressed'),'true');
@@ -158,7 +162,7 @@ export async function checkMapArea(browser,url,width) {
     await page.getByRole('button',{name:'Fit locations'}).click();
     await screenMatches(page);
     assert.equal(await cards.count(),5);
-    await control.click();
+    await toggleControl();
     assert.equal(await cards.count(),6);
     if (width===360) {
       const list=page.getByRole('button',{name:'List',exact:true});
@@ -167,9 +171,9 @@ export async function checkMapArea(browser,url,width) {
     }
     await page.getByRole('searchbox').fill('Roving');
     assert.equal(await page.getByRole('region',{name:'Selected business'}).isVisible(),false);
-    await control.click();
+    await toggleControl();
     assert.equal(await cards.count(),0);
-    await control.click();
+    await toggleControl();
     await page.locator('#card-roving-repair').waitFor();
     assert.deepEqual(errors,[]); assert.deepEqual(outside,[]);
     console.log(width+'px live drag, zoom, saved route offscreen and offline reload, fit walk, list focus and list-only recovery: passed');

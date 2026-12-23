@@ -67,7 +67,6 @@ button:where(:not(.agentic-form-control, .agentic-toolbar-item)) { font:inherit;
 .panel-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 18px 12px }
 .panel-heading h2 { margin:0; font:600 var(--kg-text-lg)/1.25 var(--agentic-font-sans); letter-spacing:-.02em }
 .panel-heading > svg, .count { color:var(--kg-text-tertiary) }
-.filters > #map-area-filter, .filters > #saved-filter, .filters > #map-badges-toggle { align-self:end }
 .count, .area-count, .position { font-family:var(--agentic-font-mono); font-variant-numeric:tabular-nums; font-size:var(--kg-text-xs) }
 .filters { display:flex; flex-wrap:wrap; gap:8px 12px; padding:0 18px 14px; border-bottom:var(--kg-surface-border) }
 .filters > label, .filter-field, .radius-field { display:grid; min-width:0; gap:4px; font-size:var(--kg-text-xs); font-weight:550; color:var(--kg-text-secondary) }

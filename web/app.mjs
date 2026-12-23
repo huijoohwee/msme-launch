@@ -2,7 +2,7 @@ import snapshot from 'edition-data';
 import {mountDashboard} from './dashboard.mjs';
 import {createDesignIcon} from 'design-icons';
 import {createCalendarNavigator} from 'calendar-owner';
-import {mountBrowseFilters} from './toolbar-controls.mjs';
+import {mountBrowseFilters, setMapOptionChecked} from './toolbar-controls.mjs';
 import {board, sortListings, validDay} from '../src/launches.mjs';
 import {readFilter, setFilter, removeFilter, filterWithSelections} from './filter-values.mjs';
 import {examplePhrases, phraseFilters} from '../src/phrase.mjs';
@@ -113,9 +113,9 @@ const shortlist = createShortlist(new Set(rows.map(row => row.id)));
 mountShortlistPanel($('shortlist'), shortlist, rows, row => profileLink(row));
 const filterMenus = mountBrowseFilters({review, state, mapSession:() => mapSession, render, reachPanel, hasCoordinates:rows.some(row => row.coords)});
 const categoryChips = mountCategoryChips($('filters'), $('category'), labelsFor('category'), review ? rows : null);
-const savedToggle = $('saved-filter');
-const syncSavedToggle = () => savedToggle.setAttribute('aria-pressed', String(state.savedOnly));
-savedToggle.addEventListener('click', () => { state.savedOnly = !state.savedOnly; syncSavedToggle(); render(); });
+const shortlistFilter = $('shortlist-filter');
+const syncShortlistFilter = () => { shortlistFilter.setAttribute('aria-pressed', String(state.savedOnly)); $('shortlist-toggle').toggleAttribute('data-active', state.savedOnly); };
+shortlistFilter.addEventListener('click', () => { state.savedOnly = !state.savedOnly; syncShortlistFilter(); render(); });
 shortlist.subscribe(() => { if (state.savedOnly) render(); });
 const phraseLabels = {categories: labelsFor('category'), areas: labelsFor('area')};
 const examples = $('phrase-examples');
@@ -130,11 +130,11 @@ const browseBrief = review ? null : mountBrowseBrief($('browse-discovery'), {
   },
 });
 const chips = mountFilterChips($('filters'), (key, value) => {
-  if (key === 'saved') { state.savedOnly = false; syncSavedToggle(); }
+  if (key === 'saved') { state.savedOnly = false; syncShortlistFilter(); }
   else { if (key === 'area') state.linkArea = false; removeFilter($(key), value); }
-  render(); syncBrowseUrl(); (review ? (key === 'saved' ? savedToggle : document.querySelector('[data-filter-control="' + key + '"]')) : $('search'))?.focus();
+  render(); syncBrowseUrl(); (key === 'saved' ? $('shortlist-toggle') : review ? document.querySelector('[data-filter-control="' + key + '"]') : $('search'))?.focus();
 });
-const phoneSheet = mountPhoneSheet(document.querySelector('.feed'), $('map-area-filter'), () => $('search').focus());
+const phoneSheet = mountPhoneSheet(document.querySelector('.feed'), () => $('search').focus());
 // A phrase such as "food & drink in tiong bahru" sets exact category and area labels. Other words stay as the name search.
 function applyPhrase() {
   const parsed = phraseFilters($('search').value, phraseLabels);
@@ -210,7 +210,7 @@ function showOnMap(row) {
   state.linkArea = true; setFilters({area: row.area}); location.hash = links.href({listing: row.id, area: row.area});
 }
 function showReachable(row) {
-  state.linkArea = false; state.savedOnly = false; state.followMap = false; syncSavedToggle(); setFilters({});
+  state.linkArea = false; state.savedOnly = false; state.followMap = false; syncShortlistFilter(); setFilters({});
   if (reachView && state.mapMode && state.selected === row.id) reachView.set({mode:'walk',origin:row.id,radius:5},true);
   else location.hash = links.href({listing: row.id, walk: row.id, radius: 5});
   if (review) void listingView.showVenues(false).then(() => { if ($('travel-toggle').getAttribute('aria-expanded') !== 'true') $('travel-toggle').click(); });
@@ -263,7 +263,7 @@ function drawResults() {
   }
   mapSession.syncStatus(shown);
   const control = $('map-area-filter');
-  if (control.getAttribute('aria-pressed') !== String(limited)) control.setAttribute('aria-pressed', String(limited));
+  setMapOptionChecked(control, limited);
 }
 function resultRow(row) {
   const card = el('article', undefined, 'row'); card.id = 'card-' + row.id; card.dataset.id = row.id;
@@ -307,7 +307,7 @@ function render() {
   reachPanel.hidden = daily || !rows.some(row => row.coords);
   categoryChips.update(readFilter($('category')));
   chips.update({category: readFilter($('category')), area: readFilter($('area')), saved: useSaved});
-  phoneSheet.setFilters([readFilter($('category')), readFilter($('area')), useSaved ? 'Saved' : ''].filter(Boolean));
+  phoneSheet.setFilters([readFilter($('category')), readFilter($('area')), useSaved ? 'Shortlist' : ''].filter(Boolean));
   if (!review) $('planning-areas').hidden = !state.mapMode;
   $('map-area-filter').hidden = !state.mapMode || !mapSession.canFilterByView() || mapSession.hasMapIssue();
   $('map-badges-toggle').hidden = !state.mapMode || mapSession.hasMapIssue();
@@ -321,7 +321,7 @@ function render() {
   $('workspace').hidden = isPack; $('pack').hidden = !isPack;
   skipList.hidden = isPack;
   $('date-label').hidden = !daily; $('since-label').hidden = daily || Boolean(review);
-  $('sort-label').hidden = daily || Boolean(review); savedToggle.hidden = daily;
+  $('sort-label').hidden = daily || Boolean(review); shortlistFilter.hidden = daily;
   for (const menu of filterMenus) menu.refresh();
   listingView.clear();
   if (!daily || isPack) boardCalendar.close();
@@ -401,7 +401,7 @@ async function enterRoute(returning = false, browse = history.state?.browse, old
     if (reachView && !reachView.set(reach)) reachView.set(null);
     state.linkArea = false;
     setFilters(browse.filters); state.selected = browse.selected; state.followMap = browse.followMap === true;
-    state.savedOnly = browse.savedOnly === true; state.fullMap = browse.fullMap === true; syncSavedToggle();
+    state.savedOnly = browse.savedOnly === true; state.fullMap = browse.fullMap === true; syncShortlistFilter();
     if (hasOption($('sort'), browse.sort)) $('sort').value = browse.sort;
     const onMap = browse.hash.startsWith('#map');
     mapSession.setPending(onMap ? browse.camera : null, onMap ? browse.walkTo : null);
@@ -420,7 +420,7 @@ $('search').addEventListener('input', applyPhrase);
 $('map-area-filter').addEventListener('click', () => { state.followMap = !state.followMap; render(); });
 $('clear-filters').addEventListener('click', () => {
   if (state.mapMode) state.followMap = false;
-  state.savedOnly = false; state.linkArea = false; syncSavedToggle();
+  state.savedOnly = false; state.linkArea = false; syncShortlistFilter();
   reachView?.set(null);
   browseBrief?.reset(); mapSession.resetBadges();
   $('sort').value = 'launch';
