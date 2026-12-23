@@ -37,7 +37,7 @@ const reachReady = (review?.transit ? import('transit-preview') : Promise.resolv
   console.error(error);
 });
 const edition = review ? 'Local venue review' : snapshot.sample ? 'Sample edition' : 'Local edition';
-let boardDay = snapshot.day, sinceDay = '';
+let boardDay = snapshot.day, sinceDay = '', groupIds = null;
 const boardCalendar = createCalendarNavigator(document, {
   label: 'Board date', value: boardDay, max: snapshot.day, showLabel: false, onSelect: selectBoardDay,
 });
@@ -229,6 +229,7 @@ function walkOnMap(row, toId) {
 }
 const listingView = createListingView({
   snapshot, shortlist, profileLink, showOnMap, walkOnMap, showReachable, stationLink, validListingIds, onComparisonChange,
+  onGroupFilter: ids => { groupIds = ids ? new Set(ids) : null; drawResults(); },
   onDismiss: () => { if (location.hash.startsWith('#listing/')) location.hash = review ? '#map' : '#directory'; },
   onPanelChange: open => { if (review && state.mapMode) mapSession.notePanelVisible(open); },
 });
@@ -242,9 +243,10 @@ function drawResults() {
   const limited = Boolean(state.mapMode && state.followMap && mapSession.canFilterByView());
   const useSaved = state.route !== 'board' && state.savedOnly, reach = state.route !== 'board' ? reachView : null;
   const filters = currentFilters();
-  $('clear-filters').hidden = !(limited || useSaved || reach?.state || filters.query || filters.category || filters.area || (state.route !== 'board' && filters.since));
-  const shown = limited ? state.visible.filter(row => mapSession.inView(row.coords)) : state.visible;
-  if (limited && state.selected && !mapSession.hasActiveWalk() && !shown.some(row => row.id === state.selected)) mapSession.pick(null);
+  $('clear-filters').hidden = !(groupIds || limited || useSaved || reach?.state || filters.query || filters.category || filters.area || (state.route !== 'board' && filters.since));
+  const inView = limited ? state.visible.filter(row => mapSession.inView(row.coords)) : state.visible;
+  const shown = groupIds ? inView.filter(row => groupIds.has(row.id)) : inView;
+  if (limited && state.selected && !mapSession.hasActiveWalk() && !inView.some(row => row.id === state.selected)) mapSession.pick(null);
   const empty = limited && state.visible.length && state.visible.every(row => !row.coords) ? 'Matching businesses have no published locations. Turn off the map-area filter to see them.' :
     limited && state.visible.length ? 'No businesses in this map area. Move the map, fit locations, or turn off the map-area filter.' :
     useSaved ? (shortlist.list().length ? 'No saved businesses match these filters.' : 'No saved businesses yet. Save a business to find it here.') :
@@ -261,7 +263,7 @@ function drawResults() {
     listingView.reconcile();
     mapSession.applyCardAttributes();
   }
-  mapSession.syncStatus(shown);
+  mapSession.syncStatus(inView);
   const control = $('map-area-filter');
   setMapOptionChecked(control, limited);
 }
@@ -420,6 +422,7 @@ mountBriefForm($('brief-form'), $('brief-status'));
 $('search').addEventListener('input', applyPhrase);
 $('map-area-filter').addEventListener('click', () => { state.followMap = !state.followMap; render(); });
 $('clear-filters').addEventListener('click', () => {
+  listingView.clearGroup();
   if (state.mapMode) state.followMap = false;
   state.savedOnly = false; state.linkArea = false; syncShortlistFilter();
   reachView?.set(null);

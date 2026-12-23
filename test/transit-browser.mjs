@@ -244,7 +244,7 @@ async function checkReachSelection(browser,url,width,{grouped=false}={}) {
       const panel=p.getByRole('dialog',{name:'Listings'});
       await panel.waitFor({state:'visible'});
       assert.equal(await group.locator('.agentic-map-group-list').count(),0);
-      const choice=panel.getByRole('button',{name:'Hall',exact:true});
+      const choice=panel.locator('.row-title').filter({hasText:/^Hall$/});
       await choice.waitFor({state:'visible'});
       if (mobile) await choice.tap(); else await choice.press('Enter');
     } else if (mobile) await pin.tap();
@@ -467,7 +467,7 @@ export async function checkGroupClearance(browser) {
     await p.getByRole('button',{name:'All (8)',exact:true}).click();
     await ctx.setOffline(true);
     await clear(); await hideVenues(p); await group.locator('.agentic-map-marker--group').click();
-    await panel.getByRole('button',{name:'Hall',exact:true}).click();
+    await panel.locator('.row-title').filter({hasText:/^Hall$/}).click();
     await p.locator('#selection[data-id="place-5"]').waitFor({state:'visible'});
     assert.equal(await p.evaluate(()=>window.scrollY),before);
   } finally {

@@ -111,13 +111,13 @@ function currentSurface() {
   return 'board';
 }
 
-export function createListingView({snapshot, shortlist, profileLink, showOnMap, walkOnMap, showReachable, stationLink, onDismiss, onPanelChange, validListingIds, onComparisonChange}) {
+export function createListingView({snapshot, shortlist, profileLink, showOnMap, walkOnMap, showReachable, stationLink, onDismiss, onPanelChange, onGroupFilter, validListingIds, onComparisonChange}) {
   const rows = snapshot.listings;
   const comparison = createComparison(validListingIds ?? new Set(rows.map(row => row.id)));
   if (onComparisonChange) { onComparisonChange(comparison.list()); comparison.subscribe(() => onComparisonChange(comparison.list())); }
   const drawerHost = document.getElementById('detail-drawer');
   const drawer = drawerHost ? mountDetailDrawer(drawerHost, {
-    snapshot, shortlist, comparison, profileLink, showOnMap, walkOnMap, showReachable, metadata, formatWalkSummary, stationLink, onDismiss, onPanelChange,
+    snapshot, shortlist, comparison, profileLink, showOnMap, walkOnMap, showReachable, metadata, formatWalkSummary, stationLink, onDismiss, onPanelChange, onGroupFilter,
   }) : null;
   const trayHost = document.getElementById('comparison-tray');
   if (trayHost) mountComparisonTray(trayHost, {createComparisonTray, store: comparison, rows, profileLink, showOnMap});
@@ -136,6 +136,7 @@ export function createListingView({snapshot, shortlist, profileLink, showOnMap, 
   let lastSurface = currentSurface();
   return {
     openGroup(members, trigger, onSelect) { return drawer?.openGroup(members, trigger, onSelect); },
+    clearGroup() { drawer?.clearGroup(); },
     open(row, trigger) { return drawer?.open(row, trigger); },
     showVenues(focus = true, id = null) { return drawer?.showVenues(focus, id); },
     reconcile() { drawer?.reconcile(); },

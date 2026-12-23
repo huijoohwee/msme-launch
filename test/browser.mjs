@@ -84,6 +84,8 @@ async function checkWiring(browser,url,width) {
   const panel=page.getByRole('dialog',{name:'Locations here'});
   const choice=panel.locator('.drawer-options button').first();
   await choice.waitFor();
+  const listedIds=await page.locator('#results .row').evaluateAll(cards=>cards.map(card=>card.dataset.id));
+  assert.ok(listedIds.length && listedIds.every(id=>memberIds.includes(id)), 'Unrelated listings are excluded from the selected group');
   assert.equal(await page.locator('.agentic-map-group-list').count(),0);
   const memberName=await choice.innerText();
   await choice.click();

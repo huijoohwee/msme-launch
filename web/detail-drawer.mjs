@@ -15,7 +15,7 @@ const button = (title, cls, action) => {
 };
 const time = day => Object.assign(el('time', day), {dateTime: day});
 
-export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profileLink, showOnMap, walkOnMap, showReachable, metadata, formatWalkSummary, stationLink, onDismiss, onPanelChange}) {
+export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profileLink, showOnMap, walkOnMap, showReachable, metadata, formatWalkSummary, stationLink, onDismiss, onPanelChange, onGroupFilter}) {
   const rows = snapshot.listings;
   const units = new Map(rows.flatMap(venue => (venue.units ?? []).map(unit => [unit.id, {unit, venue}])));
   const feed = snapshot.review ? document.querySelector('.feed') : null;
@@ -34,7 +34,7 @@ export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profil
   if (feed) { page.hidden = true; feed.append(page); }
   host.replaceChildren(...(feed ? [feed, shortlistPage, info] : [page, shortlistPage]));
   let currentId = null, opener = null, groupOpener = null, groupWatcher = null, shared, loading, revision = 0, closing = false;
-  let groupContent = null;
+  let groupContent = null, groupFiltered = false;
   let detailLabel = 'Listing preview';
 
   function clearGroupOpener() {
@@ -42,6 +42,7 @@ export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profil
     groupOpener?.setAttribute('aria-expanded', 'false');
     groupOpener = null;
     groupContent?.remove(); groupContent = null;
+    if (groupFiltered) { groupFiltered = false; onGroupFilter?.(null); }
   }
 
   function syncTriggers() {
@@ -184,20 +185,25 @@ export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profil
     if (!triggerNode?.isConnected) { close(); return; }
     groupOpener = triggerNode; groupOpener?.setAttribute('aria-expanded', 'true');
     const title = el('h2', members.length + ' locations here'); title.tabIndex = -1;
-    const list = el('ul', undefined, 'drawer-options');
-    for (const member of members) {
-      const item = el('li');
-      item.append(button(member.label, 'agentic-toolbar-item touch-action', () => { close(false); onSelect(member.id); }));
-      list.append(item);
-    }
+    groupFiltered = true; onGroupFilter?.(members.map(member => member.id));
     if (feed) {
       groupContent = el('section', undefined, 'drawer-group');
-      groupContent.append(title, list);
+      groupContent.append(title, button('Show all listings', 'agentic-toolbar-item touch-action', () => {
+        clearGroupOpener(); document.getElementById('results-title')?.focus();
+      }));
       feed.insertBefore(groupContent, document.getElementById('results'));
       panel.open('venues', {focus:false});
       if (panel.isMinimized) panel.setMinimized(false, {focusControl:false});
       syncTriggers(); groupContent.scrollIntoView({block:'nearest'}); title.focus({preventScroll:true});
-    } else { page.replaceChildren(title, list); showPage(panel, title, 'Locations here', 'Locations here'); }
+    } else {
+      const list = el('ul', undefined, 'drawer-options');
+      for (const member of members) {
+        const item = el('li');
+        item.append(button(member.label, 'agentic-toolbar-item touch-action', () => { close(false); onSelect(member.id); }));
+        list.append(item);
+      }
+      page.replaceChildren(title, list); showPage(panel, title, 'Locations here', 'Locations here');
+    }
     const map = document.getElementById('map');
     if (map) {
       groupWatcher = new MutationObserver(() => {
@@ -215,7 +221,7 @@ export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profil
     const id = typeof rowOrId === 'string' ? rowOrId : rowOrId?.id;
     const unit = units.get(id);
     const row = unit?.unit ?? rows.find(r => r.id === id);
-    clearGroupOpener();
+    if (!feed) clearGroupOpener();
     if (feed && currentId === id && !page.hidden && triggerNode?.closest?.('.row')) {
       revision++; currentId = null; page.hidden = true; feed.append(page); syncTriggers(); return;
     }
@@ -324,5 +330,5 @@ export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profil
     else { currentId = null; page.hidden = true; feed.append(page); }
     syncTriggers();
   }
-  return {open, openGroup, showVenues, close, reconcile, get currentId() { return currentId; }};
+  return {open, openGroup, showVenues, close, reconcile, clearGroup:clearGroupOpener, get currentId() { return currentId; }};
 }
