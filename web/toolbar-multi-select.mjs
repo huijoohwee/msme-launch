@@ -185,13 +185,12 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
         }
         choice.append(createMenuIndicator('check', 'Selected'));
         choice.addEventListener('click', () => {
-          overview = option.value ? null : 'Singapore';
+          if (option.value) overview = null;
           onSingapore?.(option.value, option.dataset.region);
           if (single) {
             setFilter(select, option.value);
             select.dispatchEvent(new Event('input', {bubbles:true}));
             select.dispatchEvent(new Event('change', {bubbles:true}));
-            if (!option.value) onOverview?.('Singapore');
             close(true); return;
           }
           const current = readFilter(select), values = new Set(Array.isArray(current) ? current : current ? [current] : []);
@@ -199,7 +198,6 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
           setFilter(select, [...values]);
           select.dispatchEvent(new Event('input', {bubbles:true}));
           select.dispatchEvent(new Event('change', {bubbles:true}));
-          if (!option.value) onOverview?.('Singapore');
           refresh();
         });
         item.append(choice); options.append(item);
