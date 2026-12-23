@@ -290,3 +290,7 @@ In the kiosk fixture the open items are **1. Sales and margin evidence**, **2. S
 Use the existing registered lane. Keep files under 600 lines, chunks under 500,000 bytes and initial load within 200,000 gzip bytes. Load private review and MCP views on demand. Record runtime verification, release, deployment and demand separately. Require exact candidate, passing checks, publication authority, enforced CSP and confirmed $0 provider cap before deployment. Unknown quota or spend blocks provider effects. Roll back the private feature independently of the existing directory.
 
 Revision 0.24.0 supersedes 0.23.0. It adds a way to pair agents’ permitted records and expertise with separately attributed third-party observations. Moderated community contributions are deferred to R4. Online, premises-based and hybrid deals remain in scope. Partner use, fieldwork and runtime acceptance await evidence.
+
+## Shared reviewed venue edition
+
+Agentic Data owns the versioned Singapore venue, registration and rail-model export. MSME Launch pins its manifest and commit for the local shared review. Source imports remain available for curators. The public board retains its separate publication decisions. The shared edition is read locally and supports the existing offline map and transit views.

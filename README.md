@@ -182,3 +182,9 @@ npm run check:browser
 `npm run check` runs domain, concierge, phrase, daily-rebuild, MCP route-parity, skill/manifest budget, Streamable HTTP, static build, and live MCP `stdio` SDK checks. The browser check needs locally installed Chrome or a Chromium executable selected with `CHROME_PATH`; it exercises fresh `360 px` and `1280 px` contexts, enforced CSP, service-worker offline updates, SVG WebGL fallback, and all three WebMCP tools. The build enforces a 200,000-byte gzip initial-load ceiling and a 500,000-byte maximum for each map or application asset.
 
 [Daily rebuild and publish](docs/daily-rebuild.md) keeps the board day current. · [Implementation evidence and release gates](docs/handoff.md) · [Product brief](prd-tad-adr-mvp-gtm-msme-launch.md)
+
+### Shared reviewed venue edition
+
+The private [Agentic Data](https://github.com/huijoohwee/agentic-data) repository owns the reviewed Singapore directory and its attribution. Clone it beside this checkout, or set `MSME_DATA_ROOT` to its local path. The exact commit and manifest digest are pinned in `data/shared-data.json`.
+
+Run `npm run dev -- --shared` to open the shared review. To make it the local default, run `npm run dev -- --configure --shared`. The build reads the pinned local Git objects and makes no GitHub requests. Custom source reviews remain available through the existing configure command. The public board continues to use its separately curated launch records.

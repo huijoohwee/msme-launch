@@ -8,6 +8,7 @@ export function parseDevArgs(args, cwd = process.cwd()) {
   if (args.length === 1 && args[0] === '--sample') return {sample: true};
   const configure = args[0] === '--configure';
   const input = configure ? args.slice(1) : args;
+  if (input.length === 1 && input[0] === '--shared') return {venues: ['--shared'], configure};
   if (!input.length && !configure) return {};
   const [centre, ...options] = input;
   const transit = options.at(-1);
