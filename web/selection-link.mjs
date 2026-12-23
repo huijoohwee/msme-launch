@@ -5,6 +5,12 @@ export function selectionTargetToken(value) {
   return Array.from(String(value ?? ''), character => character.codePointAt(0).toString(36)).join('-') || '0';
 }
 
+export function bindListingTargets(card, attribute, id) {
+  const target = 'directory.listing.' + selectionTargetToken(id);
+  card.setAttribute(attribute, target);
+  card.querySelector('.listing-meta .tag').setAttribute(attribute, target + '.category');
+}
+
 const listingPresentations = new WeakMap();
 // Keep existing card targets connected while the map changes the visible listings.
 export function reconcileListingTargets(host, rows, createCard, presentation) {

@@ -5,6 +5,25 @@ import {ownerFile} from '../scripts/owners.mjs';
 
 const owned = process.env.MSME_PREVIEW_URL ? null : await serve({venues:['--shared'], dev:true, port:0});
 const url = process.env.MSME_PREVIEW_URL || owned.url;
+async function verifyRedhillTargets(browser) {
+  const page = await browser.newPage({viewport:{width:1044,height:953}});
+  try {
+    await page.goto(url + '/#map?area=Bukit+Merah&listing=nea-150085');
+    const card = page.locator('#card-nea-150085');
+    await card.waitFor({state:'attached'});
+    if (!await card.isVisible()) await page.getByRole('button', {name:'Listings', exact:true}).click();
+    await card.waitFor({state:'visible'});
+    const category = card.getByRole('button', {name:'Hawker centre', exact:true});
+    const target = await card.getAttribute('data-selection-target');
+    assert.ok(target);
+    assert.equal(await category.getAttribute('data-selection-target'), target + '.category');
+    const {assertAnnotationTargets} = await import(ownerFile('agentic-design-system', 'site/annotation-targets.js'));
+    const report = await card.evaluate(assertAnnotationTargets, {requiredTargets:[target, target + '.category'], scrollIntoView:true});
+    assert.equal(report.ok, true, 'Redhill card and category are shared annotation targets');
+    await category.click();
+    assert.deepEqual(await page.locator('#category').evaluate(select => [...select.selectedOptions].map(option => option.value)), ['Hawker centre']);
+  } finally { await page.close(); }
+}
 async function verifyListingTarget(page, prefix) {
   await page.getByRole('button', {name:'Listings', exact:true}).click();
   const card = page.locator('#results .row[data-id^="' + prefix + '"]').first();
@@ -27,6 +46,7 @@ async function verifyListingTarget(page, prefix) {
 }
 const browser = await chromium.launch({executablePath:process.env.CHROME_PATH, headless:true});
 try {
+  await verifyRedhillTargets(browser);
   const page = await browser.newPage({viewport:{width:1044,height:953}});
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));

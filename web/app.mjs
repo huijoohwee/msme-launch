@@ -8,7 +8,7 @@ import {board, sortListings, validDay} from '../src/launches.mjs';
 import {readFilter, setFilter, removeFilter, filterWithSelections} from './filter-values.mjs';
 import {examplePhrases, phraseFilters} from '../src/phrase.mjs';
 import {createRecordLinkCodec} from 'record-links-owner';
-import {createSelectionLinks, migrateTransitHash, selectionTargetToken, reconcileListingTargets} from './selection-link.mjs';
+import {createSelectionLinks, migrateTransitHash, bindListingTargets, reconcileListingTargets} from './selection-link.mjs';
 import {mountCategoryChips} from './category-chips.mjs';
 import {mountFilterChips} from './filter-chips.mjs';
 import {mountPhoneSheet} from './phone-sheet.mjs';
@@ -270,13 +270,13 @@ function drawResults() {
 }
 function resultRow(row) {
   const card = el('article', undefined, 'row'); card.id = 'card-' + row.id; card.dataset.id = row.id;
-  card.setAttribute(SELECTION_TARGET_ATTRIBUTE, 'directory.listing.' + selectionTargetToken(row.id)); card.setAttribute('aria-label', row.name);
+  card.setAttribute('aria-label', row.name);
   const mark = el('span', row.name.split(/\s+/).filter(word => /[\p{Letter}\p{Number}]/u.test(word)).slice(0, 2).map(word => [...word][0]).join(''), 'shop-mark'); mark.setAttribute('aria-hidden', 'true');
-  const info = el('div'); info.append(metadata(row), profileLink(row, 'row-title', {locate:Boolean(review)}), el('p', row.summary));
+  const info = el('div'); info.append(metadata(row, () => { setFilter($('category'), row.category); $('category').dispatchEvent(new Event('change', {bubbles:true})); }), profileLink(row, 'row-title', {locate:Boolean(review)}), el('p', row.summary));
   if (state.route !== 'board' && reachView?.state) info.append(el('p', reachView.detail(row.id), 'reach-time'));
   if (review?.transit && row.area !== 'Malaysia') info.append(stationLink(row));
   info.append(saveButton(shortlist, row));
-  card.append(mark, info);
+  card.append(mark, info); bindListingTargets(card, SELECTION_TARGET_ATTRIBUTE, row.id);
   if (state.mapMode && row.coords) {
     card.addEventListener('pointerenter', () => mapSession.setHoveredCard(row.id));
     card.addEventListener('pointerleave', () => mapSession.setHoveredCard(null, row.id));
