@@ -5,6 +5,31 @@ import {ownerFile} from '../scripts/owners.mjs';
 
 const owned = process.env.MSME_PREVIEW_URL ? null : await serve({venues:['--shared'], dev:true, port:0});
 const url = process.env.MSME_PREVIEW_URL || owned.url;
+async function verifyListingMark(browser, area, id, name) {
+  const page = await browser.newPage({viewport:{width:1044,height:953}});
+  try {
+    if (area === 'Malaysia') {
+      await page.goto(url + '/#map');
+      await page.getByRole('button', {name:/^Area/}).first().click();
+      const menu = page.locator('.toolbar-area-menu');
+      for (const region of ['Malaysia', 'Johor', 'Kota Tinggi']) await menu.getByRole('menuitem', {name:region, exact:true}).click();
+    } else await page.goto(url + '/#map?area=' + encodeURIComponent(area) + '&listing=' + id);
+    const card = page.locator('#card-' + id);
+    await card.waitFor({state:'attached'});
+    if (!await card.isVisible()) await page.getByRole('button', {name:'Listings', exact:true}).click();
+    const mark = card.getByRole('figure', {name:name + ' initials'});
+    await mark.scrollIntoViewIfNeeded();
+    await mark.hover();
+    const target = await card.getAttribute('data-selection-target');
+    assert.equal(await mark.getAttribute('data-selection-target'), target + '.mark');
+    const {assertAnnotationTargets} = await import(ownerFile('agentic-design-system', 'site/annotation-targets.js'));
+    assert.equal((await mark.evaluate(assertAnnotationTargets, {requiredTargets:[target + '.mark']})).ok, true);
+    assert.equal(await mark.evaluate(node => {
+      const r = node.getBoundingClientRect();
+      return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === node;
+    }), true, 'The visible initials are the hit target');
+  } finally { await page.close(); }
+}
 async function verifyRedhillTargets(browser) {
   const page = await browser.newPage({viewport:{width:1044,height:953}});
   try {
@@ -46,6 +71,8 @@ async function verifyListingTarget(page, prefix) {
 }
 const browser = await chromium.launch({executablePath:process.env.CHROME_PATH, headless:true});
 try {
+  await verifyListingMark(browser, 'Bukit Merah', 'nea-150085', 'Redhill Lane Blk 85 (Redhill Food Centre)');
+  await verifyListingMark(browser, 'Malaysia', 'osm-node-5199169121', 'Johor Waterworks');
   await verifyRedhillTargets(browser);
   const page = await browser.newPage({viewport:{width:1044,height:953}});
   const errors = [];
