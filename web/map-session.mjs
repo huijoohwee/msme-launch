@@ -1,4 +1,5 @@
 import {createDesignIcon, updatePanelControlGroup} from 'design-icons';
+import {menuOptionClassName} from 'menu-owner';
 import {mountGeoViewChoices} from './map-view-choices.mjs';
 
 export function createMapSession({
@@ -411,7 +412,7 @@ export function createMapSession({
       if (review) {
         autoFitButton.setAttribute('role', 'menuitemcheckbox'); mapPanel.fit.setAttribute('role', 'menuitem');
         autoFitButton.prepend(createDesignIcon('Maximize2'));
-        autoFitButton.classList.add('agentic-menu-option'); mapPanel.fit.classList.add('agentic-menu-option');
+        autoFitButton.className = mapPanel.fit.className = menuOptionClassName(false);
         const options = document.getElementById('map-options-popup');
         viewChoices = mountGeoViewChoices(options, {menu: true, onSelect: selectView});
         options.append(autoFitButton, mapPanel.fit);
