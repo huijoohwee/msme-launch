@@ -13,7 +13,7 @@ export function mountFilterChips(anchor, onRemove) {
       const items = [
         ...list(category).map(value => ['category', value, 'Remove category filter ' + value]),
         ...list(area).map(value => ['area', value, 'Remove area filter ' + value]),
-        ['saved', saved ? 'Saved' : '', 'Remove saved filter'],
+        ['saved', saved ? 'Shortlist' : '', 'Remove shortlist filter'],
       ];
       const chips = items.filter(([, value]) => value).map(([key, value, label]) => {
         const chip = document.createElement('button');

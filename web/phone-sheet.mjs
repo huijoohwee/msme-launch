@@ -1,12 +1,11 @@
 // Phone map sheet (ML-F12) and browse bar (ML-F21). At 768 px and below, in map view, the result list becomes the
 // design system's bottom dock. The design system's mountBottomSheet owns the handle, keyboard steps, Escape and focus
-// return; this host only decides when the sheet applies and fills the bar: list toggle, Filters and the map-area control.
+// return; this host only decides when the sheet applies and fills the bar: list toggle, Filters and the map controls in the toolbar.
 const phone = matchMedia('(max-width:768px)');
 const DOCK = 'agentic-panel-bottom-dock';
 
-export function mountPhoneSheet(sheet, mapArea, focusFilters) {
+export function mountPhoneSheet(sheet, focusFilters) {
   let active = false, shown = false, sheetControl, loading, origin;
-  const home = mapArea.parentNode;
   const bar = document.createElement('div');
   bar.className = 'phone-bar';
   bar.setAttribute('role', 'group');
@@ -30,7 +29,6 @@ export function mountPhoneSheet(sheet, mapArea, focusFilters) {
     if (on) { if (!shown) sheetControl.setPosition('half'); }
     else { sheetControl.setPosition('collapsed'); delete sheet.dataset.agenticSheetPosition; }
     bar.hidden = !on;
-    (on ? bar : home).append(mapArea);
     shown = on;
     // The map covers the page below the app bar, so the bar height is measured for the map's top edge.
     document.documentElement.style.setProperty('--app-bar-height', document.querySelector('.app-bar').offsetHeight + 'px');

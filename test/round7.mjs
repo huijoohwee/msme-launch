@@ -56,7 +56,6 @@ async function checkLayoutAndSheet(browser, url, width) {
     const handle = page.getByRole('button', {name: 'Resize list', exact: true});
     const listBtn = page.getByRole('button', {name: 'List', exact: true});
     const filtersBtn = page.locator('.phone-bar > button', {hasText: 'Filters'});
-    const mapAreaBtn = page.locator('#map-area-filter');
     // Real hit-tested pointer drag half -> full; wait for 200ms CSS transition to settle below .app-bar.
     await dragSheetHandle(page, -260);
     assert.equal(await sheet.getAttribute('data-agentic-sheet-position'), 'full');
@@ -67,7 +66,7 @@ async function checkLayoutAndSheet(browser, url, width) {
       return {appBottom: appBar.bottom, dockTop: dock.top, dockHeight: dock.height};
     });
     assert.ok(clearance.dockTop >= clearance.appBottom - 0.5 && clearance.dockHeight > 600, JSON.stringify(clearance));
-    for (const [ctrl, name] of [[handle, 'handle'], [listBtn, 'List'], [filtersBtn, 'Filters'], [mapAreaBtn, 'Limit to map area']]) {
+    for (const [ctrl, name] of [[handle, 'handle'], [listBtn, 'List'], [filtersBtn, 'Filters']]) {
       await assertHitTarget(page, ctrl, 'full-sheet ' + name);
     }
     // Scrolling .feed at full keeps the handle and phone-bar sticky and tappable.
@@ -142,7 +141,7 @@ async function checkSavedFilterAndSort(browser, url, width) {
     if (!navigator.serviceWorker.controller) await new Promise(done => navigator.serviceWorker.addEventListener('controllerchange', done, {once: true}));
   });
   assert.equal(await page.locator('#sort-label').isVisible(), false, 'Board keeps strict alphabetical order');
-  assert.equal(await page.locator('#saved-filter').isVisible(), false);
+  assert.equal(await page.locator('#shortlist-filter').isVisible(), false);
 
   await page.getByRole('link', {name: 'Directory', exact: true}).click();
   await page.getByRole('heading', {name: 'Business directory', exact: true}).waitFor();
@@ -161,11 +160,11 @@ async function checkSavedFilterAndSort(browser, url, width) {
 
   await page.locator('#results').getByRole('button', {name: 'Save to shortlist: Second Stitch', exact: true}).click();
   await page.locator('#results').getByRole('button', {name: 'Save to shortlist: Common Loaf', exact: true}).click();
-  const savedBtn = page.getByRole('button', {name: 'Saved', exact: true});
-  await savedBtn.click();
+  const savedBtn = page.locator('#shortlist-filter');
+  await page.locator('#shortlist-toggle').click(); await savedBtn.click(); await page.keyboard.press('Escape');
   assert.equal(await savedBtn.getAttribute('aria-pressed'), 'true');
   assert.deepEqual(await ids(), ['common-loaf', 'second-stitch']);
-  assert.equal(await page.getByRole('button', {name: 'Remove saved filter', exact: true}).isVisible(), true);
+  assert.equal(await page.locator('#shortlist-toggle').getAttribute('data-active'), '');
   assert.equal(/saved|shortlist/i.test(await page.evaluate(() => location.hash)), false);
   if (width === 360) assert.deepEqual(await scanTouchTargets(page), []);
   await assertNoPopularity(page);
@@ -184,10 +183,10 @@ async function checkSavedFilterAndSort(browser, url, width) {
   await page.locator('#results').getByRole('button', {name: 'Remove from shortlist: Second Stitch', exact: true}).click();
   assert.deepEqual(await ids(), ['common-loaf']);
   assert.deepEqual(await page.locator('.agentic-map-marker[data-id]').evaluateAll(nodes => nodes.map(n => n.dataset.id)), ['common-loaf']);
-  await page.getByRole('button', {name: 'Remove saved filter', exact: true}).click();
+  await page.locator('#shortlist-toggle').click(); await savedBtn.click(); await page.keyboard.press('Escape');
   assert.equal(await savedBtn.getAttribute('aria-pressed'), 'false');
   assert.equal((await ids()).length, 6);
-  await page.getByRole('button', {name: 'Saved', exact: true}).click();
+  await page.locator('#shortlist-toggle').click(); await savedBtn.click(); await page.keyboard.press('Escape');
   await page.getByRole('button', {name: 'Clear filters', exact: true}).click();
   assert.equal(await savedBtn.getAttribute('aria-pressed'), 'false');
   assert.deepEqual(await ids(), ['common-loaf', 'moss-and-mortar', 'second-stitch', 'little-mill', 'paper-harbour', 'roving-repair']);

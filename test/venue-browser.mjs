@@ -248,9 +248,16 @@ export async function checkVenueReview(browser) {
         assert.equal(await page.locator('#map-panel [data-agentic-map-toggle], #map-panel .agentic-map-actions button').count(),0);
         assert.equal(await page.locator('#map-panel .agentic-map-attribution').count(),0);
         if (!await page.locator('#map-options-popup').isVisible()) await page.locator('#browse-map').click();
-        assert.equal(await page.getByRole('menu',{name:'Map options'}).locator('button').count(),5);
+        assert.equal(await page.getByRole('menu',{name:'Map options'}).locator('button').count(),7);
         assert.equal(await page.getByRole('menu',{name:'Map options'}).getByText('Modern views load tiles',{exact:false}).count(),0);
-        assert.equal(await page.getByRole('menu',{name:'Map options'}).locator('button svg:not(.agentic-menu-mark)').count(),5);
+        assert.equal(await page.getByRole('menu',{name:'Map options'}).locator('button svg:not(.agentic-menu-mark)').count(),7);
+        const mapOptions=page.getByRole('menu',{name:'Map options'});
+        for (const name of ['Limit to map area','Category badges']) {
+          assert.equal(await mapOptions.getByRole('menuitemcheckbox',{name,exact:true}).getAttribute('aria-checked'),'false');
+        }
+        assert.equal((await page.locator('#shortlist-toggle').textContent()).trim(),'Shortlist');
+        assert.equal(await page.locator('#shortlist-toggle svg').count(),1);
+        assert.equal(await page.locator('#saved-filter').count(),0);
         const offlineMap=page.getByRole('menuitemradio',{name:'Offline directory'});
         assert.equal(await offlineMap.getAttribute('aria-checked'),'true');
         for (const name of ['2D Modern','3D Modern']) {

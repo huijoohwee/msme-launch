@@ -16,17 +16,18 @@ export async function checkPhoneBar(browser,url,width) {
     // Desktop is unchanged: no bar, no handle, the map-area control stays among the filters, no sheet attribute.
     assert.equal(await list.count(),0); assert.equal(await handle.count(),0); assert.equal(await filters.count(),0);
     assert.equal(await position(page),null);
-    assert.equal(await mapArea.evaluate(node=>node.parentElement.id),'filters');
+    assert.equal(await mapArea.evaluate(node=>node.parentElement.id),'map-options-popup');
     await ctx.close(); return;
   }
   await page.waitForFunction(()=>document.querySelector('.feed')?.dataset.agenticSheetPosition==='half');
-  await mapArea.waitFor({state:'visible'});
+  await page.locator('#browse-map').click(); await mapArea.waitFor({state:'visible'});
+  assert.equal(await mapArea.getAttribute('role'),'menuitemcheckbox'); await page.keyboard.press('Escape');
   await list.click();
   assert.equal(await position(page),'collapsed');
   assert.equal(await list.getAttribute('aria-expanded'),'false');
   // Collapsed: one bar, each control at least 48 px, no result count.
   const bar=await page.locator('.phone-bar').boundingBox();
-  for (const control of [list,filters,mapArea]) {
+  for (const control of [list,filters]) {
     const box=await control.boundingBox();
     assert.ok(box.width>=48 && box.height>=48,'touch target '+JSON.stringify(box));
     assert.ok(box.x>=bar.x-1 && box.x+box.width<=bar.x+bar.width+1 && box.y>=0 && box.y+box.height<=850);
@@ -69,7 +70,7 @@ export async function checkPhoneBar(browser,url,width) {
   await page.waitForFunction(()=>!document.querySelector('.feed').dataset.agenticSheetPosition);
   assert.equal(await page.locator('.phone-bar').isVisible(),false);
   assert.equal(await handle.isVisible(),false);
-  assert.equal(await mapArea.evaluate(node=>node.parentElement.id),'filters');
+  assert.equal(await mapArea.evaluate(node=>node.parentElement.id),'map-options-popup');
   await page.keyboard.press('Escape');
   assert.equal(await position(page),null);
   // Offline reload keeps the bar.
