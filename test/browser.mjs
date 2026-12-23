@@ -110,13 +110,15 @@ async function checkShortlist(browser,url,width) {
   await page.locator('#shortlist-toggle').click();
   assert.match(await panel.innerText(),/stays on this device only/);
   assert.equal(await panel.locator('li').count(),0);
+  await page.locator('#shortlist-toggle').click();
   const save=name=>page.locator('#results').getByRole('button',{name:'Save to shortlist: '+name,exact:true});
   await save('Common Loaf').click();
   await save('Little Mill').click();
+  await page.locator('#shortlist-toggle').click();
   assert.equal(await page.getByRole('button',{name:'Remove from shortlist: Common Loaf',exact:true}).first().getAttribute('aria-pressed'),'true');
   assert.deepEqual(await panel.locator('li a').allInnerTexts(),['Common Loaf','Little Mill']);
   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('msme-launch.shortlist'))),['common-loaf','little-mill']);
-  assert.equal(await page.locator('#shortlist summary').innerText(),'My shortlist');
+  assert.equal(await page.getByRole('tab',{name:'Shortlist',exact:true}).getAttribute('aria-selected'),'true');
   await ctx.setOffline(true);
   await page.reload();
   await page.locator('.row').first().waitFor();

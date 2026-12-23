@@ -164,7 +164,7 @@ async function checkSavedFilterAndSort(browser, url, width) {
   await page.locator('#shortlist-toggle').click(); await savedBtn.click(); await page.keyboard.press('Escape');
   assert.equal(await savedBtn.getAttribute('aria-pressed'), 'true');
   assert.deepEqual(await ids(), ['common-loaf', 'second-stitch']);
-  assert.equal(await page.locator('#shortlist-toggle').getAttribute('data-active'), '');
+  assert.equal(await page.locator('#shortlist-toggle').getAttribute('data-active'), null, 'Closed panel leaves the filter applied');
   assert.equal(/saved|shortlist/i.test(await page.evaluate(() => location.hash)), false);
   if (width === 360) assert.deepEqual(await scanTouchTargets(page), []);
   await assertNoPopularity(page);

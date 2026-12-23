@@ -20,15 +20,19 @@ export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profil
   const units = new Map(rows.flatMap(venue => (venue.units ?? []).map(unit => [unit.id, {unit, venue}])));
   const feed = snapshot.review ? document.querySelector('.feed') : null;
   const trigger = feed ? document.getElementById('venues-toggle') : el('button');
+  const shortlistPage = document.getElementById('shortlist');
+  const shortlistTrigger = document.getElementById('shortlist-toggle');
+  shortlistPage.dataset.panelTab = 'shortlist'; shortlistPage.dataset.panelLabel = 'Shortlist';
+  shortlistPage.dataset.panelIcon = 'ListChecks'; shortlistPage.hidden = true;
   const info = feed ? host.querySelector('.venue-credit') : null;
   if (!feed) { trigger.type = 'button'; trigger.hidden = true; host.before(trigger); }
-  else { feed.dataset.panelTab = 'venues'; feed.dataset.panelLabel = 'Listings'; feed.dataset.panelIcon = 'List'; info.dataset.panelTab = 'info'; info.dataset.panelLabel = 'Info'; info.dataset.panelIcon = 'HelpCircle'; }
+  else { feed.dataset.panelTab = 'venues'; feed.dataset.panelLabel = 'Listings'; feed.dataset.panelIcon = 'Square'; info.dataset.panelTab = 'info'; info.dataset.panelLabel = 'Info'; info.dataset.panelIcon = 'HelpCircle'; }
   const page = el('section', undefined, 'detail-drawer-body');
   page.id = 'listing';
   if (!feed) { page.dataset.panelTab = 'details'; page.dataset.panelLabel = 'Preview details'; }
   page.append(el('p', 'Select a venue to see its details.'));
   if (feed) { page.hidden = true; feed.append(page); }
-  host.replaceChildren(...(feed ? [feed, info] : [page]));
+  host.replaceChildren(...(feed ? [feed, shortlistPage, info] : [page, shortlistPage]));
   let currentId = null, opener = null, groupOpener = null, groupWatcher = null, shared, loading, revision = 0, closing = false;
   let groupContent = null;
   let detailLabel = 'Listing preview';
@@ -49,13 +53,19 @@ export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profil
     else (feed ? trigger : document.getElementById('search'))?.focus({preventScroll:true});
     opener = null;
   }
+  function syncPanelTriggers(open, key) {
+    shortlistTrigger.setAttribute('aria-expanded', String(open));
+    shortlistTrigger.toggleAttribute('data-active', open && key === 'shortlist');
+    if (feed) trigger.toggleAttribute('data-active', open && key === 'venues');
+  }
   function ensurePanel() {
     loading ??= import('floating-panel-owner').then(({mountFloatingPanel}) => {
       shared = mountFloatingPanel(trigger, host, {
         label: feed ? 'Listings' : 'Listing preview', tablistLabel: feed ? 'Listings' : 'Preview', activeKey: feed ? 'venues' : 'details', returnFocus,
         onChange({open, key}) {
+          syncPanelTriggers(open, key);
           if (!open) { revision++; currentId = null; clearGroupOpener(); page.replaceChildren(el('p', 'Select a venue to see its details.')); if (feed) { page.hidden = true; feed.append(page); } detailLabel = 'Listing preview'; setDetailsLabel('Preview details'); if (!closing) onDismiss?.(); }
-          else host.querySelector('[role="dialog"]')?.setAttribute('aria-label', feed ? 'Listings' : detailLabel);
+          else host.querySelector('[role="dialog"]')?.setAttribute('aria-label', key === 'shortlist' ? 'Shortlist' : feed ? 'Listings' : detailLabel);
           if (feed) onPanelChange?.(open);
           syncTriggers();
         },
@@ -138,7 +148,32 @@ export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profil
     if (focus && target) { if (id) target.scrollIntoView({block:'nearest'}); target.focus({preventScroll:true}); }
   }
 
-  if (feed) trigger.addEventListener('click', () => { if (!shared) void showVenues(); });
+  async function showShortlist() {
+    const pending = ++revision;
+    opener = shortlistTrigger;
+    syncAppBarOffset();
+    let panel;
+    try { panel = await ensurePanel(); } catch (error) { console.error(error); return; }
+    if (pending !== revision) return;
+    panel.open('shortlist');
+    if (panel.isMinimized) panel.setMinimized(false, {focusControl:false});
+    host.querySelector('[role="dialog"]')?.setAttribute('aria-label', 'Shortlist');
+  }
+  shortlistTrigger.hidden = false;
+  shortlistTrigger.setAttribute('aria-controls', host.id);
+  shortlistTrigger.setAttribute('aria-haspopup', 'dialog');
+  shortlistTrigger.addEventListener('click', () => {
+    if (shared?.isOpen && shared.activeKey === 'shortlist') shared.close();
+    else void showShortlist();
+  });
+  if (feed) {
+    trigger.addEventListener('click', event => {
+      if (shared?.isOpen && shared.activeKey !== 'venues') {
+        opener = trigger; event.stopImmediatePropagation(); void showVenues();
+      }
+    }, {capture:true});
+    trigger.addEventListener('click', () => { if (!shared) void showVenues(); });
+  }
 
   async function openGroup(members, triggerNode, onSelect) {
     clearGroupOpener();
