@@ -118,7 +118,7 @@ export async function checkVenueReview(browser) {
         await areaButton.focus(); await page.keyboard.press('ArrowDown'); menu=page.getByRole('menu',{name:'Area',exact:true});
         const areaTop=(await menu.boundingBox()).y;
         await menu.getByRole('menuitemcheckbox',{name:area,exact:true}).waitFor({state:'visible'});
-        await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
+        await menu.getByRole('menuitemcheckbox',{name:area,exact:true}).focus(); await page.keyboard.press('Enter');
         assert.equal(await page.locator('#area').inputValue(),area);
         assert.equal(await areaButton.getAttribute('data-active'),'');
         assert.equal(new URLSearchParams(new URL(page.url()).hash.split('?')[1]).get('area'),area);

@@ -307,6 +307,45 @@ async function checkMalaysiaExplorer(browser,url,width,noWebgl) {
   await ctx.close();
 }
 
+async function checkRegionOverview(browser, url, width, noWebgl) {
+  const {ctx,page,errors,seen}=await open(browser,url,width,{noWebgl});
+  try {
+    await page.goto(url+'/#map'); await mapReady(page);
+    let previousPath;
+    for (const [name, state] of [['West Malaysia','Selangor'], ['East Malaysia','Sabah'], ['Singapore (Default)',null]]) {
+      const area=page.getByRole('button',{name:/^Area(?:\:|$)/});
+      await area.click();
+      const menu=page.getByRole('menu',{name:'Area',exact:true});
+      const choice=menu.getByRole('menuitem',{name,exact:true});
+      await choice.click();
+      if (noWebgl) {
+        const svg=page.locator('#map svg.agentic-geo-svg');
+        if (state) await svg.locator('[data-place-id="malaysia-area:'+state+'"]').waitFor();
+        else await svg.locator('[data-place-id^="malaysia-area:"]').first().waitFor({state:'detached'});
+        const path=await svg.locator('path.agentic-geo-area').first().getAttribute('d');
+        if (previousPath) assert.notEqual(path,previousPath,'The regional camera changes the SVG projection');
+        previousPath=path;
+      } else {
+        if (state) await page.locator('.malaysia-area-label[aria-label="'+state+'"]:visible').waitFor();
+        else await page.locator('.directory-area-label:visible').first().waitFor();
+        if (state) {
+          const centered=await page.locator('#map').evaluate(node=>{
+            const map=node.getBoundingClientRect();
+            const labels=[...node.querySelectorAll('.malaysia-area-label')].filter(x=>getComputedStyle(x).visibility!=='hidden').map(x=>x.getBoundingClientRect()).filter(r=>r.width&&r.height);
+            const mid=(Math.min(...labels.map(r=>r.left))+Math.max(...labels.map(r=>r.right)))/2;
+            return Math.abs(mid-(map.left+map.width/2)) < map.width*.35;
+          });
+          assert.ok(centered,'Regional labels are centered in the map');
+        }
+      }
+      await area.click();
+      assert.equal(await menu.getByRole('menuitem',{name,exact:true}).getAttribute('aria-current'),'true');
+      await page.keyboard.press('Escape');
+    }
+    assert.deepEqual(seen,[]); assert.deepEqual(errors,[]);
+  } finally { await ctx.close(); }
+}
+
 async function checkMalaysiaOffline(browser, url) {
   const ctx=await browser.newContext({serviceWorkers:'allow',viewport:{width:360,height:850},hasTouch:true});
   try {
@@ -336,6 +375,7 @@ async function checkMalaysiaOffline(browser, url) {
 
 export async function checkRound6(browser,url,width) {
   if (width === 360) await checkMalaysiaOffline(browser,url);
+  for (const noWebgl of [false,true]) await checkRegionOverview(browser,url,width,noWebgl);
   await checkMalaysiaExplorer(browser,url,width,false);
   await checkMalaysiaExplorer(browser,url,width,true);
   if (width === 1280) for (const noWebgl of [false,true]) {

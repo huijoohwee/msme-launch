@@ -18,6 +18,12 @@ import {mountMapBoundaryInteraction, mountSvgBoundaryInteraction} from './direct
 import {createReachLayer} from './transit-map.mjs';
 import 'map-panel-style';
 import 'map-style';
+function singaporeOverview() {
+  const {geometry} = directory.land.features[0];
+  const bounds = geographicBounds(geometry.coordinates.flat(geometry.type === 'Polygon' ? 1 : 2));
+  const [[west,south],[east,north]] = bounds;
+  return {overview:true, point:[(west+east)/2,(south+north)/2], bounds, zoom:12, level:0, labels:[]};
+}
 const home = {center: [103.846, 1.33], zoom: 10};
 // PRD ML-V11 fixes 32 px. shortcut: phone markers are 44 px, so pins 32-44 px apart still overlap. Upgrade if ML-V11 changes.
 const GROUP_RADIUS_PX = 32;
@@ -46,7 +52,7 @@ function regionPadding(container) {
   const rect = container.getBoundingClientRect(), w = container.clientWidth, h = container.clientHeight;
   const base = safePadding(container, {top:38, right:48, bottom:38 + sheetOverlap(container), left:38});
   let free = {left:base.left, right:w-base.right, top:base.top, bottom:h-base.bottom};
-  let occluded = false;
+  let occluded = base.bottom > 38;
   const panels = container.ownerDocument.querySelectorAll(
     '[data-agentic-floating-panel-placement="viewport-overlay"] > .agentic-base-floating-panel');
   for (const panel of panels) {
@@ -105,13 +111,12 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
   container.dataset.view = 'offline-directory';
   const markers = new Map(), rowsById = new Map();
   const callout = createMapRouteCallout(container.ownerDocument, {label: 'Active walking route'});
-  let edgeMarker = null, regionMarker = null, regionState = null, regionLevel = 0;
+  let edgeMarker = null, regionMarker = null, regionOverview = false, regionState = null, regionLevel = 0;
   let unmountAreas = null, malaysiaLayers = null, boundaryInteraction = null, boundarySelection = null;
   function selectBoundary(...args) { boundarySelection = args.length ? args : null; void boundaryInteraction?.select(...args); }
   let located = [], selectedId = null, previewId = null, groups = [], groupOf = new Map(), loaded = false;
   let activeWalk = null, showBadges = false, onFail, reachOverlay = null, reachLayer;
   let viewportWidth = container.clientWidth, viewportHeight = container.clientHeight;
-  // Pixel distances change only with zoom, so groups are rebuilt on zoom and not on every pan frame.
   let viewportFrame = 0;
   function syncCallout() {
     if (online || !activeWalk) {
@@ -215,8 +220,8 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     if (!['offline-directory', '2d-modern', '3d-modern'].includes(id)) throw new RangeError('Unsupported map view: ' + id);
     if (id === viewId) return;
     let camera = {center: map.getCenter().toArray(), zoom: map.getZoom()};
-    if (viewId === 'offline-directory') offlineCamera = regionMarker ? home : camera;
-    regionMarker?.remove(); regionMarker = null; regionState = null; regionLevel = 0;
+    if (viewId === 'offline-directory') offlineCamera = regionMarker || regionOverview ? home : camera;
+    regionMarker?.remove(); regionMarker = null; regionOverview = false; regionState = null; regionLevel = 0;
     if (id === 'offline-directory' && offlineCamera) { camera = offlineCamera; offlineCamera = null; flatCamera = null; }
     else if (id === '3d-modern') { flatCamera = camera; camera = {...camera, zoom: 6}; }
     else if (viewId === '3d-modern' && flatCamera) { camera = flatCamera; flatCamera = null; }
@@ -287,7 +292,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     onPreview?.(id);
   }
   function fit() {
-    if (regionMarker) focusRegion(null);
+    if (regionMarker || regionOverview) focusRegion(null);
     resizeMap(null);
     const points = [...markers.values()].map(marker => marker.getLngLat().toArray());
     if (!points.length) { map.jumpTo(home); return; }
@@ -381,7 +386,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
       Math.abs(camera.center[1]) <= 85.1 && Number.isFinite(camera.zoom) && Number.isFinite(camera.bearing) && Number.isFinite(camera.pitch)) map.jumpTo(camera);
   }
   function focusRegion(region) {
-    regionMarker?.remove(); regionMarker = null;
+    regionMarker?.remove(); regionMarker = null; regionOverview = Boolean(region?.overview);
     regionState = region?.state ?? null;
     regionLevel = region?.level ?? 0;
     malaysiaLayers?.focus(regionState, regionLevel);
@@ -391,11 +396,13 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     if (online) return;
     // Allow the full country to fit narrow viewports while keeping the camera regional.
     const [[west,south],[east,north]] = directory.bounds;
-    const label = container.ownerDocument.createElement('div');
-    label.className = 'malaysia-focus-marker';
-    label.setAttribute('role', 'img'); label.setAttribute('aria-label', region.label);
-    label.textContent = region.label;
-    regionMarker = new Marker({element: label}).setLngLat(region.point).addTo(map);
+    if (!region.overview) {
+      const label = container.ownerDocument.createElement('div');
+      label.className = 'malaysia-focus-marker';
+      label.setAttribute('role', 'img'); label.setAttribute('aria-label', region.label);
+      label.textContent = region.label;
+      regionMarker = new Marker({element: label}).setLngLat(region.point).addTo(map);
+    }
     const sheet = container.ownerDocument.querySelector('.feed[data-agentic-sheet-position]');
     const mapRect = container.getBoundingClientRect(), sheetRect = sheet?.getBoundingClientRect();
     const overlap = sheetRect && sheetRect.left < mapRect.right && sheetRect.right > mapRect.left &&
@@ -411,7 +418,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     else map.jumpTo({center: region.point, zoom: region.zoom});
   }
   return {
-    renderer: 'maplibre', updateTheme, update, fit, focusPin, focusRegion, selectBoundary, preview, walks,
+    renderer: 'maplibre', updateTheme, update, fit, focusPin, focusRegion, singaporeOverview, selectBoundary, preview, walks,
     setWalk, setBadges, restoreCamera, setView,
     setReach(value) { reachOverlay = value; reachLayer.set(value); }, get online() { return online; }, get viewId() { return viewId; },
     inView: point => isPointInMapViewport(map, point),
@@ -423,7 +430,6 @@ function svgDirectory(container, onPick, palette, onPreview, onError) {
   let currentRows = [], ids = null, activeWalk = null, previewId = null, selectedEdgeId = null, reachOverlay = null, selectedId, lastAnchor = null;
   const targets = new Map(), callout = createMapRouteCallout(container.ownerDocument, {label: 'Active walking route'});
   let renderedSvg = null, boundaryInteraction = null;
-  // Preserve the renderer's existing geographic frame when its filtered data is redrawn.
   function frame(svg) {
     const path = svg?.querySelector('.agentic-geo-area'), rect = svg?.getBoundingClientRect(), matrix = path?.getScreenCTM();
     if (!path || !matrix || !rect.width || !rect.height) return null;
@@ -461,7 +467,7 @@ function svgDirectory(container, onPick, palette, onPreview, onError) {
     const previous = preserve && !regionFocus ? frame(renderedSvg) : null;
     const anchor = preserve && lastAnchor?.id === selectedId ? lastAnchor : null;
     const places = regionFocus
-      ? [{id:'malaysia-focus', label:regionFocus.label, point:regionFocus.point, selectable:false},
+      ? [...(regionFocus.overview ? [] : [{id:'malaysia-focus', label:regionFocus.label, point:regionFocus.point, selectable:false}]),
         ...regionFocus.labels.filter(item => item.name !== regionFocus.label).map(item => ({
           id:'malaysia-area:'+item.name, label:item.name, point:item.point, selectable:false}))]
       : currentRows.map(row => ({id: row.id, label: 'Select ' + row.name, point: row.coords}));
@@ -471,10 +477,9 @@ function svgDirectory(container, onPick, palette, onPreview, onError) {
     if (stateBoundary) layers.push(svgMalaysiaBoundary(stateBoundary, colors));
     if (regionFocus?.boundary) layers.push(svgMalaysiaBoundary(regionFocus.boundary, colors));
     if (regionFocus) {
-      // A non-painted extent gives the SVG renderer the same regional zoom scale.
       const [lng, lat] = regionFocus.point, world = 512 * 2 ** regionFocus.zoom;
       const dx = 180 * container.clientWidth / world, dy = 180 * container.clientHeight / world;
-      layers.push({lines:[regionFocus.bounds ?? [[lng-dx,lat-dy],[lng+dx,lat+dy]]], stroke:'none'});
+      layers.push({lines:[regionFocus.bounds ?? [[lng-dx,lat-dy],[lng+dx,lat+dy]]], stroke:'none', strokeOpacity:0});
     }
     if (reachOverlay) {
       layers.push({polygons:reachOverlay.areas,fill:'rgba(66,181,216,.27)',stroke:'none',fit:false});
@@ -586,7 +591,7 @@ function svgDirectory(container, onPick, palette, onPreview, onError) {
   boundaryInteraction = mountSvgBoundaryInteraction(container, () => renderedSvg, () => regionFocus?.level === 3 ? 10 : regionFocus?.state ? Math.max(8, regionFocus.zoom) : regionFocus?.zoom ?? 8,
     pack, palette, () => {}, onError);
   return {
-    renderer: 'svg', selectBoundary: (...args) => boundaryInteraction.select(...args), update, focusRegion(region) { regionFocus = region; fit(); syncSelection(); }, fit() { regionFocus = null; fit(); syncSelection(); }, updateTheme() { fit(true); syncSelection(); },
+    renderer: 'svg', singaporeOverview, selectBoundary: (...args) => boundaryInteraction.select(...args), update, focusRegion(region) { regionFocus = region; fit(); syncSelection(); }, fit() { regionFocus = null; fit(); syncSelection(); }, updateTheme() { fit(true); syncSelection(); },
     focusPin: id => targets.get(id)?.focus(), preview, walks,
     setWalk(walk) { selectedEdgeId = null; activeWalk = walk; fit(); syncSelection(); },
     setBadges() {},

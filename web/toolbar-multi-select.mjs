@@ -4,7 +4,7 @@ import {readFilter, setFilter} from './filter-values.mjs';
 import {bindToolbarPopover} from './toolbar-popover.mjs';
 
 // Shared menu behavior with the native multiple select as the only filter state.
-export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, planning, onMalaysia, onSingapore, single = false}) {
+export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, planning, onMalaysia, onSingapore, onOverview, single = false}) {
   const field = select.closest('label');
   for (const node of [...field.childNodes]) if (node.nodeType === Node.TEXT_NODE) node.remove();
   field.classList.add('toolbar-filter-field'); searchTrigger.before(field);
@@ -34,7 +34,7 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
   if (!single) trigger.append(chevron);
   select.after(trigger);
   let menu = null, release, showAllPlanning = false, showMalaysia = false;
-  let malaysiaStates, malaysiaError = false;
+  let malaysiaStates, malaysiaError = false, overview = 'Singapore';
   const expandedStates = new Set(), expandedDun = new Set();
   function close(focus = false) {
     release?.(); release = undefined; menu?.remove(); menu = null;
@@ -43,14 +43,17 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
   }
   function refresh() {
     const value = readFilter(select), values = Array.isArray(value) ? value : value ? [value] : [];
-    trigger.toggleAttribute('data-active', values.length > 0);
-    if (single) text.textContent = select.selectedOptions[0]?.label ?? label;
+    if (values.length) overview = null;
+    trigger.toggleAttribute('data-active', values.length > 0 || Boolean(overview && overview !== 'Singapore'));
+    if (single) text.textContent = !values.length && overview && overview !== 'Singapore'
+      ? overview : select.selectedOptions[0]?.label ?? label;
     trigger.setAttribute('aria-label', label + (!single && values.length ? ': ' + values.join(', ') : ''));
     trigger.title = label + ': ' + (values.join(', ') || 'All');
     if (!menu) return;
-    for (const choice of menu.querySelectorAll('[role="menuitemcheckbox"], [role="menuitemradio"]')) {
-      const checked = choice.hasAttribute('data-planning-toggle') ? showAllPlanning : choice.value ? values.includes(choice.value) : !values.length;
-      choice.setAttribute('aria-checked', String(checked));
+    for (const choice of menu.querySelectorAll('[role="menuitemcheckbox"], [role="menuitemradio"], [data-overview]')) {
+      const checked = choice.dataset.overview ? choice.dataset.overview === overview : choice.hasAttribute('data-planning-toggle') ? showAllPlanning : choice.value ? values.includes(choice.value) : !values.length;
+      if (choice.dataset.overview) choice.setAttribute('aria-current', String(checked));
+      else choice.setAttribute('aria-checked', String(checked));
       choice.className = menuOptionClassName(checked) + ' touch-action';
       choice.querySelector('.agentic-menu-mark').style.visibility = checked ? 'visible' : 'hidden';
     }
@@ -79,20 +82,33 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
         choice.addEventListener('click', activate); item.append(choice); parent.append(item);
         return choice;
       }
+      if (onOverview) {
+        for (const [name, label] of [['Singapore','Singapore (Default)'], ['West Malaysia','West Malaysia'], ['East Malaysia','East Malaysia']]) {
+          const choice = action(label, '', () => {
+            setFilter(select, '');
+            select.dispatchEvent(new Event('input', {bubbles:true}));
+            select.dispatchEvent(new Event('change', {bubbles:true}));
+            overview = name; refresh(); onOverview(name); close(true);
+          });
+          choice.dataset.overview = name;
+          choice.append(createMenuIndicator('check', 'Selected'));
+        }
+      }
+      const chooseMalaysia = (...args) => { overview = null; onMalaysia?.(...args); };
       if (onMalaysia) {
         const country = createMenuSection({id:menu.id + '-malaysia', label:'Malaysia', description:'Adm 0', expanded:showMalaysia,
           onExpandedChange: expanded => { showMalaysia = expanded; if (expanded) void fillMalaysia(); }});
         options.append(country.element);
         function renderMalaysia() {
           country.group.replaceChildren();
-          action('All Malaysia', '', () => { onMalaysia(); close(true); }, country.group);
+          action('All Malaysia', '', () => { chooseMalaysia(); close(true); }, country.group);
           for (const [index, state] of [...malaysiaStates].sort((a,b) => a.name.localeCompare(b.name)).entries()) {
             const section = createMenuSection({id:menu.id + '-malaysia-state-' + index, label:state.name,
               description:'Adm 1', expanded:expandedStates.has(state.name),
               onExpandedChange: expanded => expanded ? expandedStates.add(state.name) : expandedStates.delete(state.name)});
-            action('All ' + state.name, '', () => { onMalaysia(state.name); close(true); }, section.group);
+            action('All ' + state.name, '', () => { chooseMalaysia(state.name); close(true); }, section.group);
             for (const district of state.districts) action(district.name, '', () => {
-              onMalaysia(state.name, district.name); close(true);
+              chooseMalaysia(state.name, district.name); close(true);
             }, section.group, 'Adm 2');
             {
               let loaded = false, loading = false;
@@ -111,7 +127,7 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
                   if (!dun.element.isConnected) return;
                   dun.group.replaceChildren();
                   for (const {properties:{name}} of features) action(name, '', () => {
-                    onMalaysia(state.name, null, name); close(true);
+                    chooseMalaysia(state.name, null, name); close(true);
                   }, dun.group);
                   if (!features.length) {
                     const note = document.createElement('li');
@@ -169,6 +185,7 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
         }
         choice.append(createMenuIndicator('check', 'Selected'));
         choice.addEventListener('click', () => {
+          if (option.value) overview = null;
           onSingapore?.(option.value, option.dataset.region);
           if (single) {
             setFilter(select, option.value);
