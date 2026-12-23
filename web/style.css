@@ -35,8 +35,8 @@ button:where(:not(.agentic-form-control, .agentic-toolbar-item)) { font:inherit;
 .travel-popup { min-inline-size:min(24rem, calc(100vw - 2 * var(--agentic-menu-edge-gap))) }
 .travel-popup .transit-filter { overflow:auto; overscroll-behavior:contain; max-block-size:max(var(--agentic-control-height-touch), calc(100dvh - var(--app-bar-height, 3.5rem) - 2 * var(--agentic-menu-edge-gap) - 16px)) }
 .travel-popup .reach-settings { border:0 }
-.map-options-popup { min-inline-size:12rem; padding:4px }
-.map-options-popup button { display:flex; align-items:center; justify-content:flex-start; width:100%; text-align:start }
+.map-options-popup { min-inline-size:12rem }
+.map-options-popup [role="group"] { display:contents }
 .map-options-popup .agentic-menu-mark { margin-inline-start:auto }
 @media (max-width:768px) {
   .app-bar nav:has(.toolbar-filter-control) { flex-wrap:wrap; justify-content:center; gap:0; padding-inline:0; overflow:visible; max-inline-size:100% }

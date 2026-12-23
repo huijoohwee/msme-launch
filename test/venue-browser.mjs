@@ -258,6 +258,17 @@ export async function checkVenueReview(browser) {
           return parseFloat(gap)*(gap.endsWith('rem')?parseFloat(getComputedStyle(document.documentElement).fontSize):1);
         });
         assert.ok(Math.abs((await page.locator('#map-options-popup').boundingBox()).y-toolbarBox.y-toolbarBox.height-menuEdge)<=1,'Menu aligns below the toolbar with the shared gap');
+        const menuSpacing=await page.locator('#map-options-popup').evaluate(menu=>{
+          const style=getComputedStyle(menu), token=name=>{const probe=document.createElement('span');
+            probe.style.width='var('+name+')'; menu.append(probe); const width=probe.getBoundingClientRect().width; probe.remove(); return width;};
+          const rows=[...menu.querySelectorAll('button')].map(row=>row.getBoundingClientRect());
+          return {gap:parseFloat(style.rowGap), padding:parseFloat(style.paddingTop), bottom:parseFloat(style.paddingBottom),
+            sharedGap:token('--agentic-menu-gap'), sharedPadding:token('--agentic-menu-padding'),
+            rowGaps:rows.slice(1).map((row,i)=>row.top-rows[i].bottom)};
+        });
+        assert.equal(menuSpacing.gap,menuSpacing.sharedGap);
+        assert.equal(menuSpacing.padding,menuSpacing.sharedPadding); assert.equal(menuSpacing.bottom,menuSpacing.sharedPadding);
+        assert.ok(menuSpacing.rowGaps.every(gap=>Math.abs(gap-menuSpacing.sharedGap)<=1),'Every map option uses the shared menu gap');
         const autoFit=page.getByRole('menuitemcheckbox',{name:'Automatic map fitting'});
         assert.equal(await autoFit.getAttribute('aria-checked'),'false');
         assert.equal(await autoFit.evaluate(node=>{const style=getComputedStyle(node);return style.borderTopWidth==='0px' || style.borderTopColor==='rgba(0, 0, 0, 0)';}),true);
