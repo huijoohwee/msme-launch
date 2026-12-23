@@ -111,9 +111,10 @@ function currentSurface() {
   return 'board';
 }
 
-export function createListingView({snapshot, shortlist, profileLink, showOnMap, walkOnMap, showReachable, stationLink, onDismiss, onPanelChange}) {
+export function createListingView({snapshot, shortlist, profileLink, showOnMap, walkOnMap, showReachable, stationLink, onDismiss, onPanelChange, validListingIds, onComparisonChange}) {
   const rows = snapshot.listings;
-  const comparison = createComparison(new Set(rows.map(row => row.id)));
+  const comparison = createComparison(validListingIds ?? new Set(rows.map(row => row.id)));
+  if (onComparisonChange) { onComparisonChange(comparison.list()); comparison.subscribe(() => onComparisonChange(comparison.list())); }
   const drawerHost = document.getElementById('detail-drawer');
   const drawer = drawerHost ? mountDetailDrawer(drawerHost, {
     snapshot, shortlist, comparison, profileLink, showOnMap, walkOnMap, showReachable, metadata, formatWalkSummary, stationLink, onDismiss, onPanelChange,

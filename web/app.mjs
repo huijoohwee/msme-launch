@@ -16,19 +16,12 @@ import {createListingView, metadata, mountBriefForm, mountTheme, walkingActions}
 import {mountBrowseBrief} from './browse-brief.mjs';
 import {createMapSession} from './map-session.mjs';
 import {mountTravel} from './travel.mjs';
-const $ = id => document.getElementById(id);
-const el = (tag, text, cls) => {
-  const node = document.createElement(tag);
-  if (text !== undefined) node.textContent = text;
-  if (cls) node.className = cls;
-  return node;
-};
-const link = (title, href, cls) => Object.assign(el('a', title, cls), {href});
-const button = (title, cls, action) => {
-  const node = el('button', title, cls); node.type = 'button'; node.addEventListener('click', action); return node;
-};
+import {readMalaysiaSelections} from './malaysia-saved.mjs';
+import {createRegionalListings, appendMalaysiaCredit} from './regional-listings.mjs';
+import {$, el, link, button} from './dom.mjs';
 const rows = snapshot.listings, links = createSelectionLinks(createRecordLinkCodec);
 const review = snapshot.review;
+if (review?.malaysiaPoi) rows.push(...readMalaysiaSelections().filter((row, i, all) => all.findIndex(other => other.id === row.id) === i));
 const units = review?.attribution.units;
 const landingVenue = review && !location.hash ? rows.find(row => row.coords && row.name.startsWith('Maxwell Food Centre')) : null;
 const reachPanel = Object.assign(el('div', 'Loading travel-time controls…', 'transit-filter'), {hidden: true});
@@ -86,6 +79,7 @@ if (review) {
       ' matched registrations. Current occupancy is unverified.');
     content.append(note);
   }
+  if (review.malaysiaPoi) appendMalaysiaCredit(content, review.malaysiaPoi, el, credit);
   const mapCredit = el('div', undefined, 'source-map-credit agentic-panel-section-description'); mapCredit.id = 'info-map-credit';
   const mapRendererInfo = el('div', $('online-map-note').textContent, 'agentic-panel-section-description');
   mapRendererInfo.append(' ', ...[...$('online-credit').childNodes].map(node => node.cloneNode(true)));
@@ -109,14 +103,21 @@ skipList.addEventListener('click', event => {
 });
 const labelsFor = key => [...new Set(rows.map(r => r[key]))].sort();
 for (const key of ['area', 'category']) for (const value of labelsFor(key)) $(key).add(new Option(value, value));
-const shortlist = createShortlist(new Set(rows.map(row => row.id)));
+const validListingIds = new Set(rows.map(row => row.id));
+const shortlist = createShortlist(validListingIds);
+const regional = createRegionalListings({rows, validIds:validListingIds, shortlist, enabled:review?.malaysiaPoi,
+  clearArea() { setFilter($('area'), ''); state.linkArea = false; },
+  addCategory(category) {
+    if (![...$('category').options].some(option => option.value === category)) $('category').add(new Option(category, category));
+  }, render});
+const {onRows:onRegionalRows, onComparisonChange} = regional;
 mountShortlistPanel($('shortlist'), shortlist, rows, row => profileLink(row));
 const filterMenus = mountBrowseFilters({review, state, mapSession:() => mapSession, render, reachPanel, hasCoordinates:rows.some(row => row.coords)});
 const categoryChips = mountCategoryChips($('filters'), $('category'), labelsFor('category'), review ? rows : null);
 const shortlistFilter = $('shortlist-filter');
 const syncShortlistFilter = () => shortlistFilter.setAttribute('aria-pressed', String(state.savedOnly));
 shortlistFilter.addEventListener('click', () => { state.savedOnly = !state.savedOnly; syncShortlistFilter(); render(); });
-shortlist.subscribe(() => { if (state.savedOnly) render(); });
+shortlist.subscribe(() => { regional.persist(); if (state.savedOnly) render(); });
 const phraseLabels = {categories: labelsFor('category'), areas: labelsFor('area')};
 const examples = $('phrase-examples');
 for (const phrase of review ? [] : examplePhrases(rows)) examples.append(button(phrase, 'text-button', () => { $('search').value = phrase; applyPhrase(); $('search').focus(); }));
@@ -228,13 +229,13 @@ function walkOnMap(row, toId) {
   }
 }
 const listingView = createListingView({
-  snapshot, shortlist, profileLink, showOnMap, walkOnMap, showReachable, stationLink,
+  snapshot, shortlist, profileLink, showOnMap, walkOnMap, showReachable, stationLink, validListingIds, onComparisonChange,
   onDismiss: () => { if (location.hash.startsWith('#listing/')) location.hash = review ? '#map' : '#directory'; },
   onPanelChange: open => { if (review && state.mapMode) mapSession.notePanelVisible(open); },
 });
 if (review && !location.hash.startsWith('#listing/')) void listingView.showVenues(false);
 const mapSession = createMapSession({
-  $, el, button, rows, phone, shortlist, metadata, saveButton, review,
+  $, el, button, rows, phone, shortlist, metadata, saveButton, review, onRegionalRows,
   walkingActions, profileLink, state, onDrawResults: drawResults, onSyncBrowseUrl: syncBrowseUrl, onGroup: (...args) => listingView.openGroup(...args), onShowList: id => listingView.showVenues(true, id), onPanelRequest: open => open ? listingView.showVenues(false) : listingView.closePanel(),
 });
 let resultKey = '';
@@ -251,7 +252,7 @@ function drawResults() {
     reach?.state ? 'No venues match these travel filters. Try a different origin or limit.' :
     review ? 'No venues match these filters.' : rows.length ? 'No launches match this date and these filters.' : 'The first approved launch will appear here.';
   if (reach?.state) $('results-title').textContent = 'Reachable venues · ' + shown.length;
-  else if (review) $('results-title').textContent = 'Listings · ' + shown.length + ' of ' + rows.length;
+  else if (review) $('results-title').textContent = 'Listings · ' + shown.length + ' of ' + regional.sourceRows(state).length;
   const key = JSON.stringify([state.mapMode, reach?.state, review?.stalls ? filters.query : '', shown.map(row => row.id), shown.length ? '' : empty]);
   if (key !== resultKey) {
     resultKey = key;
@@ -272,7 +273,7 @@ function resultRow(row) {
   const info = el('div');
   info.append(metadata(row), profileLink(row, 'row-title', {locate:Boolean(review)}), el('p', row.summary));
   if (state.route !== 'board' && reachView?.state) info.append(el('p', reachView.detail(row.id), 'reach-time'));
-  if (review?.transit) info.append(stationLink(row));
+  if (review?.transit && row.area !== 'Malaysia') info.append(stationLink(row));
   info.append(saveButton(shortlist, row));
   card.append(mark, info);
   if (state.mapMode && row.coords) {
@@ -305,7 +306,7 @@ function render() {
   state.route = state.mapMode || state.dirMode || isListing ? 'directory' : 'board';
   const daily = state.route === 'board', useSaved = !daily && state.savedOnly;
   reachPanel.hidden = daily || !rows.some(row => row.coords);
-  categoryChips.update(readFilter($('category')));
+  categoryChips.update(readFilter($('category')), regional.sourceRows(state));
   chips.update({category: readFilter($('category')), area: readFilter($('area')), saved: useSaved});
   phoneSheet.setFilters([readFilter($('category')), readFilter($('area')), useSaved ? 'Shortlist' : ''].filter(Boolean));
   if (!review) $('planning-areas').hidden = !state.mapMode;
@@ -337,7 +338,8 @@ function render() {
     $('intro').textContent = daily ? 'Singapore openings for the selected day, in alphabetical order.' : state.mapMode ? 'Explore mapped businesses and their neighbourhoods.' : 'Browse independent businesses by neighbourhood and category.';
     $('results-title').textContent = daily ? 'Daily launches' : 'Business listings';
   }
-  const ordered = review ? rows : daily ? board(rows, boardDay) : sortListings(rows, $('sort').value);
+  const sourceRows = regional.sourceRows(state);
+  const ordered = review ? sourceRows : daily ? board(sourceRows, boardDay) : sortListings(sourceRows, $('sort').value);
   const filters = currentFilters();
   if (daily) filters.since = '';
   else if (state.savedOnly) filters.savedIds = new Set(shortlist.list());

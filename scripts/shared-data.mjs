@@ -7,7 +7,9 @@ import {root, workspace} from './owners.mjs';
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const pinFile = join(root, 'data/shared-data.json');
 
-export function readSharedProject({pin = JSON.parse(readFileSync(pinFile, 'utf8')),
+export const sharedPin = () => JSON.parse(readFileSync(pinFile, 'utf8'));
+
+export function readSharedProject({pin = sharedPin(),
   readAt = (revision, path) => execFileSync('git', ['-C',
     process.env.MSME_DATA_ROOT || join(workspace, 'agentic-data'), 'show', revision + ':' + path],
     {maxBuffer: 1_000_000})} = {}) {

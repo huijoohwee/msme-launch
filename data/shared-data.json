@@ -2,5 +2,10 @@
   "schema": "msme-launch/shared-data/v1",
   "revision": "617e59a129a6cdaf6ef973b3d452c403002a99c4",
   "manifestPath": "datasets/sg/hawker-centres/2026-12-20/manifest.json",
-  "manifestSha256": "b86ed33ac149fed816ed28ea3a5791c37f815fd945838b1d5752010f1eed0910"
+  "manifestSha256": "b86ed33ac149fed816ed28ea3a5791c37f815fd945838b1d5752010f1eed0910",
+  "malaysia": {
+    "revision": "92f0d99d1eea7859d800df6f21fb16406961a8f8",
+    "manifestPath": "datasets/my/osm-poi/2026-12-23/manifest.json",
+    "manifestSha256": "0bfbc8d0c92418763b51075f13e3fcdf953bbc3adcc138afb9f8ca1bb30a85a5"
+  }
 }

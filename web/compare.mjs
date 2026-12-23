@@ -79,7 +79,7 @@ const time = day => Object.assign(el('time', day), {dateTime: day});
 
 export function mountComparisonTray(host, {createComparisonTray, store, rows, profileLink, showOnMap}) {
   const doc = host.ownerDocument;
-  const byId = new Map(rows.map(row => [row.id, row]));
+  const byId = {get: id => rows.find(row => row.id === id)};
   let expanded = false;
   const tray = createComparisonTray(doc, {
     label: 'Business comparison',

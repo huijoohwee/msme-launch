@@ -28,8 +28,7 @@ const home = {center: [103.846, 1.33], zoom: 10};
 // PRD ML-V11 fixes 32 px. shortcut: phone markers are 44 px, so pins 32-44 px apart still overlap. Upgrade if ML-V11 changes.
 const GROUP_RADIUS_PX = 32;
 function mapTargetToken(value) {
-  return Array.from(String(value ?? ''), character => character.codePointAt(0).toString(36)).join('-') || '0';
-}
+  return Array.from(String(value ?? ''), character => character.codePointAt(0).toString(36)).join('-') || '0'; }
 const emptyRoutes = {type: 'FeatureCollection', features: []};
 const pack = {...directory, route: emptyRoutes};
 function sheetOverlap(container) {
@@ -74,8 +73,7 @@ function regionPadding(container) {
     bottom:Math.round(h-free.bottom), left:Math.round(free.left)}), occluded};
 }
 function keepVisibleAnchor(value, oldSize, newSize, inset) {
-  return value >= 0 && value <= oldSize ? Math.max(inset, Math.min(value, Math.max(inset, newSize-inset))) : value;
-}
+  return value >= 0 && value <= oldSize ? Math.max(inset, Math.min(value, Math.max(inset, newSize-inset))) : value; }
 // Modern views use Geo's styles and projections. Failed online views return to the local directory.
 export function openMap(container, onPick, onError, onViewport, onPreview, onGroup) {
   setWorkerUrl(new URL('./maplibre-gl-worker.js', import.meta.url).href);
@@ -421,7 +419,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     renderer: 'maplibre', updateTheme, update, fit, focusPin, focusRegion, singaporeOverview, selectBoundary, preview, walks,
     setWalk, setBadges, restoreCamera, setView,
     setReach(value) { reachOverlay = value; reachLayer.set(value); }, get online() { return online; }, get viewId() { return viewId; },
-    inView: point => isPointInMapViewport(map, point),
+    inView: point => isPointInMapViewport(map, point), bounds: () => { const b = map.getBounds(); return [[b.getWest(),b.getSouth()],[b.getEast(),b.getNorth()]]; },
     camera: () => ({center: map.getCenter().toArray(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch()}),
   };
 }
@@ -469,7 +467,8 @@ function svgDirectory(container, onPick, palette, onPreview, onError) {
     const places = regionFocus
       ? [...(regionFocus.overview ? [] : [{id:'malaysia-focus', label:regionFocus.label, point:regionFocus.point, selectable:false}]),
         ...regionFocus.labels.filter(item => item.name !== regionFocus.label).map(item => ({
-          id:'malaysia-area:'+item.name, label:item.name, point:item.point, selectable:false}))]
+          id:'malaysia-area:'+item.name, label:item.name, point:item.point, selectable:false})),
+        ...currentRows.filter(row => row.area === 'Malaysia').map(row => ({id:row.id, label:'Select '+row.name, point:row.coords}))]
       : currentRows.map(row => ({id: row.id, label: 'Select ' + row.name, point: row.coords}));
     if (reachOverlay && !regionFocus) places.push(...reachOverlay.stops.map(stop => ({id:'reach-stop:'+stop.id, label:'Start at '+stop.name, point:stop.coords})));
     const colors = palette();

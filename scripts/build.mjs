@@ -26,14 +26,16 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
   prepareOwners();
   for (const path of ['site/panel-section.js','site/panel-section.css','site/skills-commands.css']) extractAsset('agentic-design-system',path);
   const areas=planningPack();
-  let staged;
+  let staged, malaysiaPin;
   if (venues?.[0] === '--shared') {
     if (venues.length !== 1) throw Error('Shared edition takes no source overrides');
-    const {readSharedProject} = await import('./shared-data.mjs');
+    const {readSharedProject, sharedPin} = await import('./shared-data.mjs');
+    malaysiaPin = sharedPin().malaysia;
     const {restoreRailTransit} = await import('./transit.mjs');
     staged = await restoreRailTransit(readSharedProject());
   } else if (venues) staged = await importVenues(venues[0],venues[1],areas,venues[2]);
   const snapshot=staged ? reviewSnapshot(staged) : await snapshotFor(sample);
+  if (snapshot.review && malaysiaPin) snapshot.review.malaysiaPoi = (await import('./malaysia-poi.mjs')).readMalaysiaManifest(malaysiaPin).attribution;
   if (snapshot.review) snapshot.review.planningAreas=areas.features.map(({properties:{name,region}})=>({name,region}));
   const transit=staged?.network;
   if (transit) {
@@ -129,6 +131,7 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
     const chunks=await Promise.all(names.map(async name=>[name,await readFile(join(tmp,name))]));
     const oversize=chunks.filter(([,b])=>b.length>=500000);
     if(oversize.length) throw Error('chunk-budget: '+oversize.map(([n,b])=>n+' '+b.length));
+    const malaysia = malaysiaPin ? await (await import('./malaysia-poi.mjs')).buildMalaysiaPoi(malaysiaPin, tmp) : null;
     const template=await readFile(join(root,'web/index.html'),'utf8');
     const swSource=await readFile(join(root,'web/sw.js'),'utf8');
     const outputs=result.metafile.outputs;
@@ -169,6 +172,11 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
     for (const path of Object.keys(outputs)) {
       if (/\/(map-view\.css|maplibre-gl-worker\.js)$/.test(path)) addOffline(path);
     }
+    if (malaysia) {
+      const output = Object.entries(outputs).find(([, item]) => item.entryPoint === 'web/malaysia-poi.mjs');
+      if (!output) throw Error('Missing offline Malaysia POI entry');
+      addOffline(output[0]);
+    }
     if (transit) {
       if (!Object.values(outputs).some(output=>output.entryPoint==='web/transit.mjs')) throw Error('Missing offline transit entry');
       // A transit bookmark opens the shared directory, map and controls on a first offline visit.
@@ -178,10 +186,10 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
     const cached=Array.from(offline,path=>relative(tmp,resolve(root,path))).sort();
     // Cache membership and the HTML response headers are part of the build identity.
     const id=hash([template,swSource,...(dev?['local-dev']:[]),...(venues?[editionPolicy(venues)]:[]),
-      ...chunks.map(([n,b])=>n+':'+hash(b)),...cached].join('\n')).slice(0,20);
+      ...chunks.map(([n,b])=>n+':'+hash(b)),...(malaysia ? [malaysia.sha256] : []),...cached].join('\n')).slice(0,20);
     const base='assets/'+id+'/';
     const html=template.replace('./app.js','./'+base+'app.js').replace('./style.css','./'+base+'style.css');
-    const core=[base+'index.html',...cached.map(name=>base+name)];
+    const core=[base+'index.html',...cached.map(name=>base+name),...(malaysia?.offline ?? []).map(name=>base+'my-poi/'+name)];
     const initialBytes=gzipSync(html).length+Array.from(initial,path=>gzipSync(chunks.find(([n])=>n===relative(tmp,resolve(root,path)))[1]).length).reduce((a,b)=>a+b,0);
     if(initialBytes>200000) throw Error('initial-load-budget');
     const packageNames=new Set(['maplibre-gl']);
@@ -194,6 +202,7 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
     if (venues) {
       const {source,sourceUrl,licence,licenceUrl,accessedOn}=snapshot.review.attribution;
       notices.push([source,sourceUrl,'accessed',accessedOn,licence,licenceUrl].filter(Boolean).join(' '));
+      if (malaysia) { const a=malaysia.attribution; notices.push([a.credit,a.attributionUrl,a.sourceUrl,a.licence,a.licenceUrl,a.changes].join(' ')); }
       const units=snapshot.review.attribution.units;
       if (units) notices.push([units.source,units.sourceUrl,'accessed',units.accessedOn,units.licence,units.licenceUrl].join(' '));
     }

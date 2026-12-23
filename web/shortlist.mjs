@@ -59,7 +59,7 @@ export function saveButton(store, row) {
 
 // The shortlist panel: a plain device-only notice (ML-Q10 default) and one link plus remove button per saved business.
 export function mountShortlistPanel(host, store, rows, makeLink) {
-  const byId = new Map(rows.map(row => [row.id, row]));
+  const byId = {get: id => rows.find(row => row.id === id)};
   const body = document.createElement('div');
   const notice = Object.assign(document.createElement('p'), {textContent: 'Your shortlist stays on this device only.'});
   const list = document.createElement('ul');

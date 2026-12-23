@@ -268,7 +268,7 @@ export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profil
     if (row.coords) actions.append(button('Reachable venues', 'agentic-toolbar-item touch-action', () => { close(false); showReachable(row); }));
     if (!feed) body.append(metadata(row), el('p', row.summary));
     body.append(dates, actions, shareStatus);
-    if (!feed && snapshot.review?.transit) body.append(stationLink(row));
+    if (!feed && snapshot.review?.transit && row.area !== 'Malaysia') body.append(stationLink(row));
     if (row.units) body.append(unitRoster(row, profileLink, {expanded:true, query:document.getElementById('search')?.value ?? ''}));
     if (row.founderNote) body.append(el('h3', 'From the founder'), el('p', row.founderNote));
     if (row.openingOffer) body.append(el('h3', 'Opening offer'), el('p', row.openingOffer));
