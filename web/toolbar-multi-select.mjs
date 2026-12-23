@@ -45,8 +45,8 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
     const value = readFilter(select), values = Array.isArray(value) ? value : value ? [value] : [];
     if (values.length) overview = null;
     trigger.toggleAttribute('data-active', values.length > 0 || Boolean(overview && overview !== 'Singapore'));
-    if (single) text.textContent = !values.length && overview
-      ? overview === 'Singapore' ? 'Singapore (Default)' : overview : select.selectedOptions[0]?.label ?? label;
+    if (single) text.textContent = !values.length && overview && overview !== 'Singapore'
+      ? overview : select.selectedOptions[0]?.label ?? label;
     trigger.setAttribute('aria-label', label + (!single && values.length ? ': ' + values.join(', ') : ''));
     trigger.title = label + ': ' + (values.join(', ') || 'All');
     if (!menu) return;
