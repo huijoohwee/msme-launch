@@ -235,7 +235,7 @@ export async function checkVenueReview(browser) {
         assert.equal(await page.locator('#listing').isVisible(),false);
         await preview.click();
         assert.equal(await page.locator('#listing').evaluate(node=>node===window.listingOwner),true);
-        await card.locator('.row-title').click();
+        await card.getByRole('link',{name:'Locate on map'}).click();
         await page.locator('#selection[data-id="fixture-1"]').waitFor({state:'visible'});
         assert.equal(await venuesPanel.isVisible(),false);
         await page.getByRole('button',{name:'Listings',exact:true}).click();

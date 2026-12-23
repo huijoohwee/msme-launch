@@ -4,6 +4,8 @@
 .shop-mark { display:grid; place-items:center; margin:0; inline-size:var(--agentic-icon-size-default); block-size:var(--agentic-icon-size-default); border-radius:var(--agentic-control-radius); background:var(--kg-accent-soft-bg); color:var(--agentic-control-selected-foreground); font-weight:650; font-size:var(--agentic-icon-size-compact); line-height:1 }
 .row .listing-meta { margin-bottom:.35rem }
 .row .row-title { font-size:var(--kg-text-lg) }
+.row h3.row-title { display:block; margin:0; min-block-size:0; min-inline-size:0 }
+.row h3.row-title:hover { text-decoration:none }
 .row > div { min-width:0; overflow-wrap:anywhere }
 .search-field input, #brief-form input, #brief-form textarea, #brief-form select {
   font:inherit; color:var(--kg-text-primary); background:var(--kg-surface-bg); border:var(--agentic-control-border); border-radius:var(--agentic-control-radius); padding:.45em .65em; min-width:0

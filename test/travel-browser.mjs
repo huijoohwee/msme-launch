@@ -31,8 +31,11 @@ export async function checkWalkingReach(browser, url, width, {rail = true} = {})
     await page.goto(url+'/#map?listing=place-0');
     const selection = page.locator('#selection');
     await selection.waitFor({state:'visible'});
-    const areaFilter=page.getByRole('button',{name:'Limit to map area'});
-    if (!mobile) { await areaFilter.click(); assert.equal(await areaFilter.getAttribute('aria-pressed'),'true'); }
+    const areaFilter=page.locator('#map-area-filter');
+    if (!mobile) {
+      await page.locator('#browse-map').click(); await areaFilter.click();
+      assert.equal(await areaFilter.getAttribute('aria-checked'),'true'); await page.keyboard.press('Escape');
+    }
     const pin=page.locator('.agentic-map-marker[data-id="place-0"]');
     const position=()=>pin.evaluate(node=>{const point=node.getBoundingClientRect(), map=document.getElementById('map').getBoundingClientRect(); return [point.x-map.x,point.y-map.y];});
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -57,7 +60,7 @@ export async function checkWalkingReach(browser, url, width, {rail = true} = {})
     assert.equal(await selection.locator('.unit-roster').count(),0);
     await panel.getByRole('button',{name:'Reachable venues',exact:true}).click();
     await page.waitForFunction(()=>location.hash.includes('walk=place-0') && document.querySelector('.reach-settings')?.open);
-    if (!mobile) assert.equal(await areaFilter.getAttribute('aria-pressed'),'false');
+    if (!mobile) assert.equal(await areaFilter.getAttribute('aria-checked'),'false');
     if (before) {
       const after=await position();
       assert.ok(Math.hypot(after[0]-before[0],after[1]-before[1])<1,JSON.stringify({before,after}));
@@ -82,7 +85,7 @@ export async function checkWalkingReach(browser, url, width, {rail = true} = {})
     await radius.selectOption('5');
     assert.equal(await page.locator('#results .row').count(),2);
     await page.getByRole('button',{name:'Travel time',exact:true}).click();
-    await page.locator('#card-place-1 .row-title').click();
+    await page.locator('#card-place-1').getByRole('link',{name:'Locate on map'}).click();
     await page.locator('#selection[data-id="place-1"]').waitFor({state:'visible'});
     assert.match(await page.locator('.reach-status').last().textContent(),/From Studio/);
     await page.getByRole('button',{name:'Listings',exact:true}).click();

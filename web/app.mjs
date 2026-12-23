@@ -189,10 +189,7 @@ function stationLink({access}) {
 }
 function profileLink(row, cls, {locate = false} = {}) {
   const anchor = link(row.name, locate && row.coords ? links.href({listing:row.id, area:row.area}) : '#listing/' + encodeURIComponent(row.id), cls);
-  if (!locate || !row.coords) {
-    if (!review) anchor.setAttribute('aria-haspopup', 'dialog');
-    anchor.setAttribute('aria-controls', review ? 'listing' : 'detail-drawer');
-  }
+  if (!locate || !row.coords) { if (!review) anchor.setAttribute('aria-haspopup', 'dialog'); anchor.setAttribute('aria-controls', review ? 'listing' : 'detail-drawer'); }
   anchor.addEventListener('click', event => {
     if (!primaryClick(event)) return;
     event.preventDefault();
@@ -272,7 +269,8 @@ function resultRow(row) {
   const card = el('article', undefined, 'row'); card.id = 'card-' + row.id; card.dataset.id = row.id;
   card.setAttribute('aria-label', row.name);
   const mark = el('figure', row.name.split(/\s+/).filter(word => /[\p{Letter}\p{Number}]/u.test(word)).slice(0, 2).map(word => [...word][0]).join(''), 'shop-mark'); mark.setAttribute('aria-label', row.name + ' initials');
-  const info = el('div'); info.append(metadata(row, () => { setFilter($('category'), row.category); $('category').dispatchEvent(new Event('change', {bubbles:true})); }), profileLink(row, 'row-title', {locate:Boolean(review)}), el('p', row.summary));
+  const title = review ? Object.assign(el('h3', row.name, 'row-title'), {tabIndex:-1}) : profileLink(row, 'row-title');
+  const info = el('div'); info.append(metadata(row, () => { setFilter($('category'), row.category); $('category').dispatchEvent(new Event('change', {bubbles:true})); }), title, el('p', row.summary));
   if (state.route !== 'board' && reachView?.state) info.append(el('p', reachView.detail(row.id), 'reach-time'));
   if (review?.transit && row.area !== 'Malaysia') info.append(stationLink(row));
   info.append(saveButton(shortlist, row));
@@ -280,7 +278,8 @@ function resultRow(row) {
   if (state.mapMode && row.coords) {
     card.addEventListener('pointerenter', () => mapSession.setHoveredCard(row.id));
     card.addEventListener('pointerleave', () => mapSession.setHoveredCard(null, row.id));
-    if (!review) info.append(button('Locate on map', 'text-button', () => { mapSession.choose(row.id); mapSession.focusPin(row.id); }));
+    if (review) { const locate = profileLink(row, 'text-button', {locate:true}); locate.textContent = 'Locate on map'; info.append(locate); }
+    else info.append(button('Locate on map', 'text-button', () => { mapSession.choose(row.id); mapSession.focusPin(row.id); }));
   } else if (state.mapMode) info.append(el('small', 'List only · location unavailable'));
   return card;
 }
