@@ -18,9 +18,11 @@ const button = (title, cls, action) => {
 
 export {estimateWalkMinutes, formatDistance, formatWalkSummary};
 
-export function metadata(row) {
+export function metadata(row, onCategory) {
   const meta = el('div', undefined, 'listing-meta');
-  meta.append(el('span', row.category, 'tag'), el('span', row.area));
+  const category = onCategory ? button(row.category, 'tag touch-action', onCategory) : el('span', row.category, 'tag');
+  if (onCategory) category.title = 'Filter by ' + row.category;
+  meta.append(category, el('span', row.area));
   return meta;
 }
 
