@@ -1,39 +1,16 @@
 // Read-only Singapore URA Master Plan 2019 planning-area projection.
 // Spatial containment and distance queries delegate exclusively to agentic-geo (ML-N11).
 
-export const DEFAULT_SG_PLANNING_METADATA = Object.freeze({
-  schemaVersion: 1,
-  id: 'sg-planning-areas',
-  maintainer: 'agentic-geo',
-  dataset: 'Master Plan 2019 Planning Area Boundary (No Sea)',
-  publisher: 'Urban Redevelopment Authority',
-  sourceUrl: 'https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view',
-  sourceAsOf: '2019-12',
-  sourceAccessedOn: '2026-12-03',
-  license: 'Singapore Open Data Licence',
-  licenseUrl: 'https://data.gov.sg/open-data-licence',
-  attribution: 'Contains information from Master Plan 2019 Planning Area Boundary (No Sea), accessed on 3 December 2026 from the Urban Redevelopment Authority and made available under the Singapore Open Data Licence.',
-  geometry: 'Indicative WGS84 boundaries. Rings simplified at 0.00012 degrees and rounded to five decimal places.',
-  caveat: 'Indicative planning-area boundaries simplified from Master Plan 2019 (No Sea); do not use for cadastral, legal, or survey boundary determination.',
-});
-
 const fold = value => String(value ?? '').trim().toLowerCase();
 const slugify = value => fold(value).replace(/^[^:]+:/u, '').replace(/[^a-z0-9]+/gu, '-').replace(/^-|-$/gu, '');
 
+// Project the pinned Geo owner's attribution without maintaining a second copy.
 function buildMetadata(boundaryIndex, manifest) {
-  const base = boundaryIndex?.metadata ?? manifest ?? DEFAULT_SG_PLANNING_METADATA;
-  return {
-    dataset: base.dataset ?? DEFAULT_SG_PLANNING_METADATA.dataset,
-    publisher: base.publisher ?? DEFAULT_SG_PLANNING_METADATA.publisher,
-    sourceUrl: base.sourceUrl ?? DEFAULT_SG_PLANNING_METADATA.sourceUrl,
-    sourceAsOf: base.sourceAsOf ?? DEFAULT_SG_PLANNING_METADATA.sourceAsOf,
-    sourceAccessedOn: base.sourceAccessedOn ?? DEFAULT_SG_PLANNING_METADATA.sourceAccessedOn,
-    license: base.license ?? DEFAULT_SG_PLANNING_METADATA.license,
-    licenseUrl: base.licenseUrl ?? DEFAULT_SG_PLANNING_METADATA.licenseUrl,
-    attribution: base.attribution ?? DEFAULT_SG_PLANNING_METADATA.attribution,
-    geometry: base.geometry ?? DEFAULT_SG_PLANNING_METADATA.geometry,
-    caveat: base.caveat ?? DEFAULT_SG_PLANNING_METADATA.caveat,
-  };
+  const base = boundaryIndex?.metadata ?? manifest;
+  const fields = ['dataset', 'publisher', 'sourceUrl', 'sourceAsOf', 'sourceAccessedOn',
+    'license', 'licenseUrl', 'attribution', 'geometry', 'caveat'];
+  if (!base || fields.some(key => typeof base[key] !== 'string' || !base[key].trim())) return null;
+  return Object.fromEntries(fields.map(key => [key, base[key]]));
 }
 
 function formatSummary(entry) {
@@ -59,6 +36,7 @@ function fallbackEntries(featureCollection) {
 export function queryPlanningAreas(source = {}, input = {}) {
   const { boundaryIndex = null, featureCollection = null, manifest = null } = source ?? {};
   const metadata = buildMetadata(boundaryIndex, manifest);
+  if (!metadata) return {ok: false, reason: 'planning-area-metadata-unavailable'};
   const { region = '', query = '', area = '', point, nearestLimit = 3 } = input ?? {};
 
   if (!Number.isSafeInteger(nearestLimit) || nearestLimit < 1 || nearestLimit > 10) {
@@ -106,5 +84,6 @@ export function queryPlanningAreas(source = {}, input = {}) {
 
 export function planningAreasResourcePayload(source = {}) {
   const result = queryPlanningAreas(source, {});
+  if (!result.ok) throw Error(result.reason);
   return { metadata: result.metadata, regions: result.regions, areas: result.areas };
 }
