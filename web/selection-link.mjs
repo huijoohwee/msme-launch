@@ -8,6 +8,7 @@ export function selectionTargetToken(value) {
 export function bindListingTargets(card, attribute, id) {
   const target = 'directory.listing.' + selectionTargetToken(id);
   card.setAttribute(attribute, target);
+  card.querySelector('.shop-mark').setAttribute(attribute, target + '.mark');
   card.querySelector('.listing-meta .tag').setAttribute(attribute, target + '.category');
 }
 

@@ -271,7 +271,7 @@ function drawResults() {
 function resultRow(row) {
   const card = el('article', undefined, 'row'); card.id = 'card-' + row.id; card.dataset.id = row.id;
   card.setAttribute('aria-label', row.name);
-  const mark = el('span', row.name.split(/\s+/).filter(word => /[\p{Letter}\p{Number}]/u.test(word)).slice(0, 2).map(word => [...word][0]).join(''), 'shop-mark'); mark.setAttribute('aria-hidden', 'true');
+  const mark = el('figure', row.name.split(/\s+/).filter(word => /[\p{Letter}\p{Number}]/u.test(word)).slice(0, 2).map(word => [...word][0]).join(''), 'shop-mark'); mark.setAttribute('aria-label', row.name + ' initials');
   const info = el('div'); info.append(metadata(row, () => { setFilter($('category'), row.category); $('category').dispatchEvent(new Event('change', {bubbles:true})); }), profileLink(row, 'row-title', {locate:Boolean(review)}), el('p', row.summary));
   if (state.route !== 'board' && reachView?.state) info.append(el('p', reachView.detail(row.id), 'reach-time'));
   if (review?.transit && row.area !== 'Malaysia') info.append(stationLink(row));
