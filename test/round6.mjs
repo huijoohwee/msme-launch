@@ -210,7 +210,8 @@ async function checkBlocked(browser,url,width) {
   assert.equal(await pin(page,'second-stitch').getAttribute('aria-pressed'),'true');
   assert.ok((await selected(page).getByRole('button',{name:/Walk to/}).count())>0);
   assert.equal(await page.locator('#map-state').textContent().then(text=>/unavailable/i.test(text)),false);
-  assert.equal(await page.locator('#map-area-filter').isVisible(),true);
+  await page.locator('#browse-map').click();
+  assert.equal(await page.locator('#map-area-filter').isVisible(),true); await page.keyboard.press('Escape');
   assert.ok(await page.locator('#results .row').count()>0);
   assert.deepEqual(errors,[]);
   await ctx.close();

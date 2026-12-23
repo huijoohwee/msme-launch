@@ -79,7 +79,7 @@ async function checkTouchTargets(browser,url) {
   await page.goto(url+'/#directory');
   await page.locator('.row').first().waitFor();
   await page.locator('#card-common-loaf').getByRole('button',{name:/Save to shortlist/}).click();
-  await page.locator('#shortlist summary').click();
+  await page.locator('#shortlist-toggle').click();
   await scan('directory');
   await page.goto(url+'/#map');
   await mapReady(page);

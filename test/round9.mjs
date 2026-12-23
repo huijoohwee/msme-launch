@@ -93,24 +93,25 @@ async function checkNearbyConnectorsAndBadges(browser, url, width) {
   if (width === 360) await page.getByRole('button', {name: 'List', exact: true}).click();
   assert.equal(await selected(page).getByRole('button', {name: 'Nearby distances', exact: true}).count(), 0);
 
-  // Category badges toggle on #filters (expand sheet on 360px to tap #map-badges-toggle).
-  if (width === 360) {
-    await page.locator('.phone-bar > button', {hasText: 'Filters'}).click();
-  }
+  // Map options own the category badge toggle on desktop and phone.
+  await page.locator('#browse-map').click();
   const badgesBtn = page.locator('#map-badges-toggle');
   await badgesBtn.click();
-  assert.equal(await badgesBtn.getAttribute('aria-pressed'), 'true');
+  assert.equal(await badgesBtn.getAttribute('aria-checked'), 'true');
+  await page.keyboard.press('Escape');
   const areaBadges = await page.locator('.agentic-map-marker[data-id] .agentic-map-marker-badge').allTextContents();
   assert.deepEqual([...areaBadges].sort(), ['Food & drink', 'Retail']);
+  if (width === 360 && !await page.locator('#clear-filters').isVisible())
+    await page.locator('.phone-bar').getByRole('button',{name:/^Filters/}).click();
   await page.locator('#clear-filters').click();
-  assert.equal(await badgesBtn.getAttribute('aria-pressed'), 'false', 'Clear filters resets Category badges');
+  assert.equal(await badgesBtn.getAttribute('aria-checked'), 'false', 'Clear filters resets Category badges');
   assert.equal(await page.locator('.agentic-map-marker-badge').count(), 0);
-  if (width === 360) await page.locator('.phone-bar > button', {hasText: 'Filters'}).click();
-  await badgesBtn.click();
+  await page.locator('#browse-map').click();
+  await badgesBtn.click(); await page.keyboard.press('Escape');
   const badges = await page.locator('.agentic-map-marker[data-id] .agentic-map-marker-badge').allTextContents();
   assert.deepEqual([...new Set(badges)].sort(), ['Food & drink', 'Retail', 'Services']);
   assert.ok(badges.every(text => !/\d/.test(text)), JSON.stringify(badges));
-  await badgesBtn.click();
+  await page.locator('#browse-map').click(); await badgesBtn.click(); await page.keyboard.press('Escape');
   assert.equal(await page.locator('.agentic-map-marker-badge').count(), 0);
   assert.deepEqual(warnings, []); assert.deepEqual(external, []); assert.deepEqual(errors, []);
   await ctx.close();

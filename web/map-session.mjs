@@ -1,7 +1,7 @@
 import {createDesignIcon, updatePanelControlGroup} from 'design-icons';
 import {menuOptionClassName} from 'menu-owner';
 import {mountGeoViewChoices} from './map-view-choices.mjs';
-
+import {mountMapFilterOptions, setMapOptionChecked} from './toolbar-controls.mjs';
 export function createMapSession({
   $, el, button, rows, phone, shortlist, metadata, saveButton, review,
   walkingActions, profileLink, state, onDrawResults, onSyncBrowseUrl, onGroup, onShowList, onPanelRequest,
@@ -232,7 +232,7 @@ export function createMapSession({
   }
   badgesToggle?.addEventListener('click', () => {
     showBadges = !showBadges;
-    badgesToggle.setAttribute('aria-pressed', String(showBadges));
+    setMapOptionChecked(badgesToggle, showBadges);
     mapView?.setBadges?.(showBadges);
   });
   const syncCardPreview = () => mapView?.preview?.(state.mapMode ? (hoveredCardId ?? focusedCardId) : null);
@@ -258,12 +258,12 @@ export function createMapSession({
     if (state.mapMode) mapView?.update(state.visible, state.selected, false);
   }
 
-  // Close and Escape (ML-F28) do the same: clear the selection, then return focus to the map area filter or the pin.
+  // Return focus to the Map menu when the selected pin has moved out of view.
   function dismissSelection() {
     const row = rows.find(item => item.id === state.selected);
     if (!row) return;
     choose(null);
-    if (state.followMap && mapView.inView && !mapView.inView(row.coords)) $('map-area-filter').focus();
+    if (state.followMap && mapView.inView && !mapView.inView(row.coords)) $('browse-map').focus();
     else mapView.focusPin(row.id);
   }
 
@@ -409,19 +409,20 @@ export function createMapSession({
       autoFitButton.setAttribute('aria-label', 'Automatic map fitting');
       autoFitButton.setAttribute(review ? 'aria-checked' : 'aria-pressed', 'false');
       autoFitButton.title = 'Automatically fit locations when filters change';
+      const options = document.getElementById('map-options-popup');
       if (review) {
         autoFitButton.setAttribute('role', 'menuitemcheckbox'); mapPanel.fit.setAttribute('role', 'menuitem');
         autoFitButton.prepend(createDesignIcon('Maximize2'));
         autoFitButton.className = mapPanel.fit.className = menuOptionClassName(false);
-        const options = document.getElementById('map-options-popup');
         viewChoices = mountGeoViewChoices(options, {menu: true, onSelect: selectView});
         options.append(autoFitButton, mapPanel.fit);
         if (!options.hidden && document.activeElement === $('browse-map')) autoFitButton.focus({preventScroll:true});
-      }
-      else {
+      } else {
         viewChoices = mountGeoViewChoices($('map-view-choices'), {onSelect: selectView});
         mapPanel.fit.before(autoFitButton);
+        options.replaceChildren();
       }
+      mountMapFilterOptions(options);
       if (review) mapPanel.element.querySelector('.agentic-map-attribution').remove();
       mountSelectionOverlay();
       reachLegend = el('div', undefined, 'reach-map-legend');
@@ -562,7 +563,7 @@ export function createMapSession({
     hasActiveWalk: () => Boolean(activeWalk),
     resetBadges() {
       showBadges = false;
-      badgesToggle?.setAttribute('aria-pressed', 'false');
+      setMapOptionChecked(badgesToggle, false);
       mapView?.setBadges?.(false);
     },
     hasPendingCamera: () => Boolean(pendingCamera),

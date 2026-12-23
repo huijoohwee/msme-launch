@@ -1,8 +1,32 @@
 import {enhanceSelect} from 'dropdown-owner';
-import {MENU_CLASS_NAME} from 'menu-owner';
+import {MENU_CLASS_NAME, menuOptionClassName, createMenuIndicator} from 'menu-owner';
 import {createDesignIcon} from 'design-icons';
 import {mountToolbarMultiSelect} from './toolbar-multi-select.mjs';
 import {bindToolbarPopover} from './toolbar-popover.mjs';
+
+// Map options share the same controls and state as the map session.
+export function setMapOptionChecked(control, checked) {
+  const attribute = control.getAttribute('role') === 'menuitemcheckbox' ? 'aria-checked' : 'aria-pressed';
+  control.setAttribute(attribute, String(checked));
+  if (attribute === 'aria-checked') {
+    control.className = menuOptionClassName(checked);
+    control.querySelector('.agentic-menu-mark')?.remove();
+    if (checked) {
+      const mark = createMenuIndicator('check', 'Selected');
+      mark.setAttribute('aria-hidden', 'true'); control.append(mark);
+    }
+  }
+}
+export function mountMapFilterOptions(options) {
+  for (const id of ['map-area-filter', 'map-badges-toggle']) {
+    const control = document.getElementById(id);
+    control.className = menuOptionClassName(false);
+    control.setAttribute('role', 'menuitemcheckbox');
+    const checked = control.getAttribute('aria-pressed') === 'true';
+    control.removeAttribute('aria-pressed'); setMapOptionChecked(control, checked);
+    options.append(control);
+  }
+}
 
 function mountPopup(trigger, popup, {onOpen, onClose, focus, recoverFocus} = {}) {
   let release;
@@ -29,10 +53,7 @@ function mountPopup(trigger, popup, {onOpen, onClose, focus, recoverFocus} = {})
   return {open, close};
 }
 
-// The original selects and search input remain the authoritative filter controls.
-export function mountToolbarControls(searchTrigger, search, fields, travel, travelAvailable, onMalaysia, onSingapore, onOverview) {
-  const nav = searchTrigger.closest('nav');
-  nav.dataset.venueNavigation = '';
+function mountMapPopup() {
   const mapTrigger = document.getElementById('browse-map');
   mapTrigger.setAttribute('aria-expanded', 'false'); mapTrigger.setAttribute('aria-haspopup', 'menu'); mapTrigger.append(createDesignIcon('ChevronDown'));
   mapTrigger.addEventListener('click', event => {
@@ -45,6 +66,20 @@ export function mountToolbarControls(searchTrigger, search, fields, travel, trav
   mountPopup(mapTrigger, mapPopup, {
     focus: () => mapPopup.querySelector('button:not(:disabled)')?.focus({preventScroll:true}),
   });
+}
+function mountShortlistPopup() {
+  const shortlist = document.getElementById('shortlist'), shortlistTrigger = document.getElementById('shortlist-toggle');
+  const shortlistPopup = document.createElement('section');
+  shortlistPopup.id = 'shortlist-popup'; shortlistPopup.className = MENU_CLASS_NAME + ' agentic-menu-popup shortlist-popup';
+  shortlistPopup.setAttribute('role', 'region'); shortlistPopup.setAttribute('aria-label', 'Shortlist');
+  shortlistPopup.hidden = true; shortlistPopup.append(shortlist); document.body.append(shortlistPopup);
+  shortlistTrigger.hidden = false;
+  mountPopup(shortlistTrigger, shortlistPopup, {onOpen: () => { shortlist.open = true; }, focus: () => shortlist.querySelector('summary').focus()});
+}
+// The original selects and search input remain the authoritative filter controls.
+export function mountToolbarControls(searchTrigger, search, fields, travel, travelAvailable, onMalaysia, onSingapore, onOverview) {
+  const nav = searchTrigger.closest('nav');
+  nav.dataset.venueNavigation = '';
   const travelTrigger = document.getElementById('travel-toggle');
   const controls = fields.map(field => mountToolbarMultiSelect(travelTrigger, {...field, onMalaysia:field.select.id === 'area' ? onMalaysia : null, onSingapore:field.select.id === 'area' ? onSingapore : null, onOverview:field.select.id === 'area' ? onOverview : null}));
 
@@ -80,13 +115,6 @@ export function mountToolbarControls(searchTrigger, search, fields, travel, trav
   search.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !event.isComposing) { event.preventDefault(); event.stopPropagation(); searchPopup.close(true); }
   });
-  const shortlist = document.getElementById('shortlist'), shortlistTrigger = document.getElementById('shortlist-toggle');
-  const shortlistPopup = document.createElement('section');
-  shortlistPopup.id = 'shortlist-popup'; shortlistPopup.className = MENU_CLASS_NAME + ' agentic-menu-popup shortlist-popup';
-  shortlistPopup.setAttribute('role', 'region'); shortlistPopup.setAttribute('aria-label', 'Shortlist');
-  shortlistPopup.hidden = true; shortlistPopup.append(shortlist); document.body.append(shortlistPopup);
-  shortlistTrigger.hidden = false;
-  mountPopup(shortlistTrigger, shortlistPopup, {onOpen: () => { shortlist.open = true; }, focus: () => shortlist.querySelector('summary').focus()});
   const refresh = () => searchTrigger.toggleAttribute('data-active', Boolean(search.value));
   search.addEventListener('input', refresh); refresh();
   const bar = document.querySelector('.app-bar');
@@ -99,6 +127,7 @@ export function mountToolbarControls(searchTrigger, search, fields, travel, trav
 
 export function mountBrowseFilters({review, state, mapSession, render, reachPanel, hasCoordinates}) {
   const $ = id => document.getElementById(id);
+  mountMapPopup(); mountShortlistPopup();
   const controls = (review ? ['sort'] : ['category', 'sort']).map(id => enhanceSelect($(id)));
   const onMalaysia = (area, district, constituency) => {
     if (!state.mapMode) { location.hash = 'map'; render(); }
