@@ -1,20 +1,20 @@
 ---
 title: "MSME Launch — Acquisition diligence for online and offline MSMEs"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.24.0"
-revision: "0.24.0"
-date: "2026-12-20"
+version: "0.25.0"
+revision: "0.25.0"
+date: "2026-12-23"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "MSME Launch product owner"
 continuity_id: "PRD-TAD-ADR-MSME-LAUNCH-001"
-prior_revision: "0.23.0"
-prd_revision: "0.24.0"
-tad_revision: "0.24.0"
-adr_revision: "0.24.0"
-mvp_revision: "0.24.0"
-gtm_revision: "0.24.0"
-grounding_revision: "0.24.0"
+prior_revision: "0.24.0"
+prd_revision: "0.25.0"
+tad_revision: "0.25.0"
+adr_revision: "0.25.0"
+mvp_revision: "0.25.0"
+gtm_revision: "0.25.0"
+grounding_revision: "0.25.0"
 local_rung: "spec-complete"
 delivered_rung: "spec-complete"
 lifecycle_status: "proposed"
@@ -125,9 +125,19 @@ For online channels, review traffic sources, paid acquisition dependence, conver
 
 Compare weekdays and weekends, lunch and evening, promotion and ordinary days, school breaks and holiday periods where observable. Record footfall past the actual kiosk frontage, visibility, dwell time, sale conversions, outages, queue lengths and substitute prices at comparable points. Use approved local POI records to locate candidate competitors. Confirm trading through dated observation. Separate novelty-driven launch sales from sustained sales. A “first” claim has no underwriting value unless evidence supports a transferable advantage such as exclusive rights, durable location access or demonstrated repeat demand.
 
+### Malaysian POIs and commercial listings
+
+Use Malaysian OpenStreetMap (OSM) points from the HOT Malaysia POI export (HDX resource 3f7a8d75-315c-41d1-b2eb-8a4b054a0ac8) as attributed discovery leads for a site visit. A mapped shop, amenity or landmark does not establish current trading, ownership, licence, sale availability or earnings. Coverage is incomplete and varies by area and category. Show the source date and an unverified label in map, list and agent results. Keep the Singapore reviewed venue edition and its verification rules unchanged.
+
+For commercial listings, obtain independently licensed source records or permissioned business submissions and verify the fields with dated evidence. Record who checked each claim and when, and provide correction and withdrawal routes. Keep private seller material in the buyer’s dossier. Hold unsupported claims and show missing coverage explicitly.
+
 ## TAD
 
 Reuse the local form and interface patterns, Gateway resolution and Geo planning areas. The [source ledger](docs/data-sources.md) describes the existing POI data. Private Singapore venue review confirms source-to-place linkage and helps scope a catchment. It cannot establish sales, contracts or the right to operate. The buyer dossier is a separate local data class.
+
+**Shared data boundary.** Reuse the pinned `agentic-geo` geography and `agentic-data` edition workflow. Keep OSM-derived POIs in a source-labelled edition with OSM IDs, source and access dates, licence, attribution, input digest and review status. The map, offline list and MCP read the same admitted edition. Preserve attribution in public outputs and exports. Keep independently sourced commercial records and private dossiers separately governed. A link or join to OSM can still create a derivative database, so record the provenance of each field and review the combined use before publication.
+
+The [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) permits commercial use. Public use of a derivative database or a produced work from one can trigger share-alike and access obligations. Offer the derivative database or qualifying alterations under ODbL when required. Follow the OpenStreetMap Foundation attribution guidance and show [OpenStreetMap contributor credit](https://www.openstreetmap.org/copyright) near public maps. Check rights for other content and personal data separately. Separate storage alone does not establish independence. Escalate uncertain joins or publication plans to qualified counsel before release.
 
 ### Agent and MCP contract v1 · proposed
 
@@ -164,6 +174,7 @@ flowchart LR
 | A3 · Keep financial decisions traceable | Typed inputs and reproducible formulas let the buyer challenge the model. Hold unsupported prices and expose the decisive evidence gaps. Revisit with a qualified reviewer after the first dossier. |
 | A4 · Keep fieldwork and approvals with accountable people | The product links facts to the buyer’s conditions and computes stated scenarios. The buyer or authorised reviewer arranges fieldwork and the buyer decides whether to send an offer, pay or sign. Revisit after the private trial. |
 | A5 · Preserve source ownership and access | Agents and brokers retain control of in-house records. The dossier keeps permitted facts and references alongside independent evidence with source roles and relationships visible. Revisit after an agent-assisted trial tests whether a shareable brief respects source restrictions. |
+| A6 · Separate discovery from verified listings | OSM can support commercial discovery with attribution and applicable share-alike obligations. Independently verify commercial claims and review combined datasets before public release. Revisit when a Malaysian listing edition is proposed for publication. |
 
 ## MVP
 
@@ -172,6 +183,7 @@ flowchart LR
 | R1 · Model and hard gates | Two local build days, up to six authored modules, existing FOSS stack and no paid calls. | V1 reproduces the fixture. V2 verifies every deal-breaker and missing input. |
 | R2 · Field check and reviewed case | Within one seven-day observation window after access and evidence are available, a buyer or authorised reviewer completes one site visit or operator walkthrough on a real deal. Missing seller data pauses evidence-dependent valuation. | V3 and V4 show one auditable decision with three risks, a supported ceiling or pricing blockers, and a completed check tied to the result. |
 | R3 · Repeat | Evaluate a contrasting online or hybrid deal after R2 passes. Test a buyer working with an agent or broker where available. | Verify that digital gates catch prohibited transfer, premises-free cases can reach a condition status, and hybrid sales are counted once. Verify the buyer can share a brief without exposing restricted broker material. |
+| R-MY · Malaysian pilot | After source review, select one bounded locality and a small category sample. Reuse the shared edition and existing map/list path. Cap import size and record excluded or ambiguous matches. | Verify map, offline list and MCP agree on IDs, attribution and unverified status. Check sampled locations and document coverage gaps. Hold public commercial listings until rights and independent evidence are reviewed. |
 | R4 · Future community contributions | Defer until private reviews show that field checks produce useful, verifiable findings and a curator can handle permissions, review and disputes. Start with invited contributors checking a narrowly defined public POI fact. | Trial evidence must show dated observations with known scope, screened for duplication and source relationships, correctable by the affected party and retractable. Reassess capacity and privacy before expanding collection or visibility. |
 
 | VCC | Required observation |
@@ -198,6 +210,10 @@ Start with a Singapore buyer who has an active deal, at least one seller evidenc
 
 Choose a per-deal offer for the trial because purchases are episodic. Keep price, conversion, repeat demand and willingness to subscribe open. Buyers still choose qualified advisers for legal, tax and other specialist work. The product supplies a due-diligence record for those conversations.
 
+### Malaysian expansion
+
+Keep Singapore as the initial market. Test whether attributed discovery leads help buyers plan checks in one Malaysian locality before offering a commercial listing service. Track verified matches, stale or ambiguous records, coverage gaps and reviewer effort. Obtain permission for commercial source reuse and review ODbL obligations before any public directory or MCP export. Demand and commercial viability remain unvalidated.
+
 ### Comparison and willingness-to-pay test
 
 Use an authorized redacted case. Test the buyer’s usual workflow with their preferred assistant, prompts and spreadsheet or other tools. Compare it with the standalone product and, where the buyer wants it, the product plus that same assistant. Give each workflow equivalent evidence, task and time budget. Vary the order or use matched cases to reduce carryover. Have a reviewer score the briefs against the same arithmetic, transfer-rights and provenance checklist before seeing which workflow produced them.
@@ -206,7 +222,7 @@ Measure time to a reviewable decision, material unsupported conclusions and whet
 
 ## Pitch Deck
 
-**Private draft · V1 · PRD-TAD-ADR-MVP-GTM-MSME-LAUNCH-001@0.24.0.** One decision for a prospective reviewer. Commit one redacted case to R2. Presented slot is five minutes, with three minutes speaking, 30 seconds Reveal fallback and 90 seconds for Q&A. Stage 0. The register doubles as the draft claim manifest. Claims are text-only except the fixture concept.
+**Private draft · V1 · PRD-TAD-ADR-MVP-GTM-MSME-LAUNCH-001@0.25.0.** One decision for a prospective reviewer. Commit one redacted case to R2. Presented slot is five minutes, with three minutes speaking, 30 seconds Reveal fallback and 90 seconds for Q&A. Stage 0. The register doubles as the draft claim manifest. Claims are text-only except the fixture concept.
 
 | Order / role | Beat · seconds | Claim, source and label |
 |---|---|---|
@@ -289,7 +305,7 @@ In the kiosk fixture the open items are **1. Sales and margin evidence**, **2. S
 
 Use the existing registered lane. Keep files under 600 lines, chunks under 500,000 bytes and initial load within 200,000 gzip bytes. Load private review and MCP views on demand. Record runtime verification, release, deployment and demand separately. Require exact candidate, passing checks, publication authority, enforced CSP and confirmed $0 provider cap before deployment. Unknown quota or spend blocks provider effects. Roll back the private feature independently of the existing directory.
 
-Revision 0.24.0 supersedes 0.23.0. It adds a way to pair agents’ permitted records and expertise with separately attributed third-party observations. Moderated community contributions are deferred to R4. Online, premises-based and hybrid deals remain in scope. Partner use, fieldwork and runtime acceptance await evidence.
+Revision 0.25.0 supersedes 0.24.0. It adds the Malaysian POI licensing boundary, independent verification and a bounded pilot. The existing approach pairs agents’ permitted records and expertise with separately attributed third-party observations. Moderated community contributions are deferred to R4. Online, premises-based and hybrid deals remain in scope. Partner use, fieldwork and runtime acceptance await evidence.
 
 ## Shared reviewed venue edition
 
