@@ -1,4 +1,4 @@
-import {createMenuIndicator, createMenuSection, MENU_CLASS_NAME, menuOptionClassName} from 'menu-owner';
+import {createMenuIndicator, createMenuOption, createMenuSection, MENU_CLASS_NAME, menuOptionClassName} from 'menu-owner';
 import {createDesignIcon} from 'design-icons';
 import {readFilter, setFilter} from './filter-values.mjs';
 import {bindToolbarPopover} from './toolbar-popover.mjs';
@@ -54,7 +54,7 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
       const checked = choice.dataset.overview ? choice.dataset.overview === overview : choice.hasAttribute('data-planning-toggle') ? showAllPlanning : choice.value ? values.includes(choice.value) : !values.length;
       if (choice.dataset.overview) choice.setAttribute('aria-current', String(checked));
       else choice.setAttribute('aria-checked', String(checked));
-      choice.className = menuOptionClassName(checked) + ' touch-action';
+      choice.className = menuOptionClassName(checked);
       choice.querySelector('.agentic-menu-mark').style.visibility = checked ? 'visible' : 'hidden';
     }
   }
@@ -67,31 +67,20 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
     container.setAttribute('role', 'none'); options.className = 'agentic-menu-items toolbar-multi-options'; options.setAttribute('role', 'none');
     function populate() {
       options.replaceChildren();
-      function action(name, tag, activate, parent = options, description = '') {
-        const item = document.createElement('li'), choice = document.createElement('button');
-        const title = document.createElement('span');
-        item.setAttribute('role', 'none'); choice.type = 'button'; choice.tabIndex = -1;
-        choice.setAttribute('role', 'menuitem'); choice.setAttribute('aria-label', name);
-        choice.className = menuOptionClassName(false) + ' touch-action';
-        title.className = 'agentic-menu-label'; title.textContent = name + (description ? ' · ' + description : ''); choice.append(title);
-        if (description) choice.setAttribute('aria-description', description);
-        if (tag) {
-          const badge = document.createElement('span'); badge.className = 'planning-area-tag';
-          badge.textContent = tag; choice.append(badge);
-        }
-        choice.addEventListener('click', activate); item.append(choice); parent.append(item);
+      function action(name, activate, parent = options, description = '', reserveIndicator = false) {
+        const {element, button:choice} = createMenuOption({label:name, description, reserveIndicator});
+        choice.addEventListener('click', activate); parent.append(element);
         return choice;
       }
       if (onOverview) {
         for (const [name, label] of [['Singapore','Singapore (Default)'], ['West Malaysia','West Malaysia'], ['East Malaysia','East Malaysia']]) {
-          const choice = action(label, '', () => {
+          const choice = action(label, () => {
             setFilter(select, '');
             select.dispatchEvent(new Event('input', {bubbles:true}));
             select.dispatchEvent(new Event('change', {bubbles:true}));
             overview = name; refresh(); onOverview(name); close(true);
-          });
+          }, options, '', true);
           choice.dataset.overview = name;
-          choice.append(createMenuIndicator('check', 'Selected'));
         }
       }
       const chooseMalaysia = (...args) => { overview = null; onMalaysia?.(...args); };
@@ -101,13 +90,13 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
         options.append(country.element);
         function renderMalaysia() {
           country.group.replaceChildren();
-          action('All Malaysia', '', () => { chooseMalaysia(); close(true); }, country.group);
+          action('All Malaysia', () => { chooseMalaysia(); close(true); }, country.group);
           for (const [index, state] of [...malaysiaStates].sort((a,b) => a.name.localeCompare(b.name)).entries()) {
             const section = createMenuSection({id:menu.id + '-malaysia-state-' + index, label:state.name,
               description:'Adm 1', expanded:expandedStates.has(state.name),
               onExpandedChange: expanded => expanded ? expandedStates.add(state.name) : expandedStates.delete(state.name)});
-            action('All ' + state.name, '', () => { chooseMalaysia(state.name); close(true); }, section.group);
-            for (const district of state.districts) action(district.name, '', () => {
+            action('All ' + state.name, () => { chooseMalaysia(state.name); close(true); }, section.group);
+            for (const district of state.districts) action(district.name, () => {
               chooseMalaysia(state.name, district.name); close(true);
             }, section.group, 'Adm 2');
             {
@@ -126,7 +115,7 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
                   const {features} = await loadMalaysiaConstituencies(state.name);
                   if (!dun.element.isConnected) return;
                   dun.group.replaceChildren();
-                  for (const {properties:{name}} of features) action(name, '', () => {
+                  for (const {properties:{name}} of features) action(name, () => {
                     chooseMalaysia(state.name, null, name); close(true);
                   }, dun.group);
                   if (!features.length) {
@@ -139,7 +128,7 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
                   console.error('Malaysia constituencies unavailable', error);
                   if (dun.element.isConnected) {
                     dun.group.replaceChildren();
-                    action('Retry DUN constituencies', '', () => { void fillDun(); }, dun.group);
+                    action('Retry DUN constituencies', () => { void fillDun(); }, dun.group);
                   }
                 } finally { loading = false; }
               }
@@ -158,32 +147,24 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
           }
           if (malaysiaError) {
             country.group.replaceChildren();
-            action('Retry Malaysia areas', '', () => { void fillMalaysia(); }, country.group);
+            action('Retry Malaysia areas', () => { void fillMalaysia(); }, country.group);
           } else renderMalaysia();
         }
         if (showMalaysia) queueMicrotask(() => { if (country.element.isConnected) void fillMalaysia(); });
       }
       if (planning?.length) {
-        const row = document.createElement('li'), toggle = document.createElement('button'), title = document.createElement('span');
-        row.setAttribute('role', 'none'); toggle.type = 'button'; toggle.tabIndex = -1;
-        toggle.dataset.planningToggle = ''; toggle.setAttribute('role', 'menuitemcheckbox'); toggle.setAttribute('aria-label', 'Show all planning areas');
-        title.className = 'agentic-menu-label'; title.textContent = 'Show all planning areas';
-        toggle.append(title, createMenuIndicator('check', 'Selected'));
+        const {element:row, button:toggle} = createMenuOption({label:'Show all planning areas', role:'menuitemcheckbox', selected:false, reserveIndicator:true});
+        toggle.dataset.planningToggle = '';
         toggle.addEventListener('click', () => { showAllPlanning = !showAllPlanning; populate(); refresh(); options.querySelector('[data-planning-toggle]')?.focus({preventScroll:true}); });
-        row.append(toggle); options.append(row);
+        options.append(row);
       }
       for (const option of select.options) {
         if (option.hidden || (option.dataset.noVenues && !showAllPlanning && !option.selected)) continue;
-        const item = document.createElement('li'), choice = document.createElement('button'), title = document.createElement('span');
-        item.setAttribute('role', 'none'); choice.type = 'button'; choice.tabIndex = -1; choice.value = option.value;
-        choice.setAttribute('role', single ? 'menuitemradio' : 'menuitemcheckbox'); choice.setAttribute('aria-label', option.label); choice.disabled = option.disabled;
-        if (option.value && planning?.length) choice.setAttribute('aria-description', (option.dataset.region || 'Region unavailable') + (option.dataset.noVenues ? ', no venues' : ''));
-        title.className = 'agentic-menu-label'; title.textContent = option.label; choice.append(title);
-        if (option.value && planning?.length) {
-          const tag = document.createElement('span'); tag.className = 'planning-area-tag'; tag.textContent = option.dataset.region || 'Region unavailable'; choice.append(tag);
-          if (option.dataset.noVenues) { const empty = document.createElement('span'); empty.className = 'planning-area-tag'; empty.textContent = 'No venues'; choice.append(empty); }
-        }
-        choice.append(createMenuIndicator('check', 'Selected'));
+        const description = option.value && planning?.length
+          ? (option.dataset.region || 'Region unavailable') + (option.dataset.noVenues ? ', no venues' : '') : '';
+        const {element:item, button:choice} = createMenuOption({label:option.label, description,
+          role:single ? 'menuitemradio' : 'menuitemcheckbox', selected:false, disabled:option.disabled, reserveIndicator:true});
+        choice.value = option.value;
         choice.addEventListener('click', () => {
           if (option.value) overview = null;
           onSingapore?.(option.value, option.dataset.region);
@@ -200,7 +181,7 @@ export function mountToolbarMultiSelect(searchTrigger, {label, icon, select, pla
           select.dispatchEvent(new Event('change', {bubbles:true}));
           refresh();
         });
-        item.append(choice); options.append(item);
+        options.append(item);
       }
     }
     populate();

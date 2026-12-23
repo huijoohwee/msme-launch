@@ -67,6 +67,11 @@ export async function checkVenueReview(browser) {
         assert.equal(await country.getAttribute('aria-expanded'),'true');
         await state.press('ArrowRight');
         assert.equal(await state.getAttribute('aria-expanded'),'true');
+        const badgePresentation=option=>option.locator('.agentic-menu-section-description').evaluate(node=>{
+          const s=getComputedStyle(node); return [s.borderTopWidth,s.borderRadius,s.fontSize,s.paddingInlineStart,node.getBoundingClientRect().height];
+        });
+        const malaysiaBadge=await badgePresentation(state);
+        assert.notEqual(malaysiaBadge[0],'0px');
         const sandakan=geographyMenu.getByRole('menuitem',{name:'Sandakan',exact:true});
         await sandakan.press('ArrowLeft');
         assert.equal(await state.getAttribute('aria-expanded'),'false');
@@ -109,9 +114,10 @@ export async function checkVenueReview(browser) {
         const emptyArea=await page.locator('#area option[data-no-venues]').first().textContent();
         assert.equal(await menu.getByRole('menuitemcheckbox',{name:emptyArea,exact:true}).count(),0);
         assert.ok(await menu.getByRole('menuitemcheckbox',{name:area,exact:true}).getAttribute('aria-description'));
+        assert.deepEqual(await badgePresentation(menu.getByRole('menuitemcheckbox',{name:area,exact:true})),malaysiaBadge,'Malaysia and Singapore reuse the same badge presentation');
         await menu.getByRole('menuitemcheckbox',{name:'Show all planning areas',exact:true}).click();
         assert.match(await menu.getByRole('menuitemcheckbox',{name:emptyArea,exact:true}).getAttribute('aria-description'),/no venues/);
-        const aligned=await menu.evaluate((node,names)=>names.map(name=>{const row=[...node.querySelectorAll('[role=menuitemcheckbox]')].find(x=>x.getAttribute('aria-label')===name); return {tag:row.querySelector('.planning-area-tag:last-of-type').getBoundingClientRect().right, mark:row.querySelector('.agentic-menu-mark').getBoundingClientRect().left};}),[area,emptyArea]);
+        const aligned=await menu.evaluate((node,names)=>names.map(name=>{const row=[...node.querySelectorAll('[role=menuitemcheckbox]')].find(x=>x.getAttribute('aria-label')===name); return {tag:row.querySelector('.agentic-menu-section-description').getBoundingClientRect().right, mark:row.querySelector('.agentic-menu-mark').getBoundingClientRect().left};}),[area,emptyArea]);
         assert.ok(Math.abs(aligned[0].tag-aligned[1].tag)<1 && Math.abs(aligned[0].mark-aligned[1].mark)<1,'Tags and selection ticks align');
         await menu.getByRole('menuitemcheckbox',{name:'All areas',exact:true}).click();
         await menu.getByRole('menuitemcheckbox',{name:emptyArea,exact:true}).click();
