@@ -228,6 +228,9 @@ async function checkUnavailable(browser,url,width) {
   await page.goto(url+'/#map'); await mapReady(page);
   await toggle(page).waitFor();
   assert.equal(await toggle(page).isEnabled(),true);
+  // Markers can appear before the local map layers finish loading on slower runners.
+  await page.locator('#map .directory-area-targets path').first().waitFor({state:'attached'});
+  await page.waitForLoadState('networkidle');
   await ctx.setOffline(true);
   await until(async()=>await toggle(page).isDisabled(),'the control to be disabled');
   assert.ok((await page.locator('#online-map-state').textContent()).includes('offline'));
