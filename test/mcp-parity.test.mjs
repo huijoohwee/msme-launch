@@ -11,6 +11,7 @@ import {MODERN_PROTOCOL_VERSION, createMsmeMcpDispatcher} from '../src/mcp-proto
 import {READ_ONLY_ANNOTATIONS, SERVER_VERSION, mcpTools} from '../src/routes.mjs';
 import {board, filterListings, sortListings} from '../src/launches.mjs';
 import {phraseFilters} from '../src/phrase.mjs';
+import {queryPlanningAreas, planningAreasResourcePayload} from '../src/planning-areas.mjs';
 
 prepareOwners();
 const sampleSnapshot = await snapshotFor(true);
@@ -235,4 +236,13 @@ test('default live runtime stamps emptyLiveEdition hint and lazily switches to s
   const badEdition = await liveRuntime.api.callTool('query_launch_directory', {edition: 'invalid'});
   assert.equal(badEdition.ok, false);
   assert.equal(badEdition.reason, 'invalid-edition');
+});
+
+test('planning area attribution comes from the owner and fails when absent', () => {
+  const metadata = Object.fromEntries(['dataset', 'publisher', 'sourceUrl', 'sourceAsOf', 'sourceAccessedOn',
+    'license', 'licenseUrl', 'attribution', 'geometry', 'caveat'].map(key => [key, 'owner-' + key]));
+  const result = queryPlanningAreas({manifest: metadata, featureCollection: {features: []}});
+  assert.deepEqual(result.metadata, metadata);
+  assert.deepEqual(queryPlanningAreas(), {ok: false, reason: 'planning-area-metadata-unavailable'});
+  assert.throws(() => planningAreasResourcePayload({}), /planning-area-metadata-unavailable/);
 });

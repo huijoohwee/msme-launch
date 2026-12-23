@@ -25,6 +25,27 @@ The rail model averages matched exit coordinates and estimates rides, boarding a
 - The regular map offers optional [OpenFreeMap](https://openfreemap.org/) tiles. Attribute the tile service and [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) in the online view. OpenStreetMap data uses the [Open Database Licence](https://opendatacommons.org/licenses/odbl/1-0/).
 - When an edition includes saved OpenStreetMap-derived walking paths, it carries their attribution separately. The public branch's [walking-path input](../data/walks.json) is empty in this checkout. Local venue and transit review uses bundled geometry and direct-distance estimates.
 
+## Shared ownership and coverage
+
+The reviewed Singapore hawker, stall and rail-model export is pinned from the private
+`agentic-data` repository in [shared-data.json](../data/shared-data.json). The
+local source manifests in `data/venues` remain inputs to the curator's import.
+The public launch records remain product-owned and require consent. Sample listings
+and their attributed walking paths remain fictional product fixtures. The live
+walking-path input is empty in this checkout.
+
+Singapore planning areas and Malaysian geography are owned by `agentic-geo` at
+the revision in [owners.json](../owners.json). Malaysia includes 16 states and
+territories, 160 districts and 600 DUN constituencies, with separate display
+linework and navigation points. See the pinned owner's
+[Malaysia geography notes](https://github.com/huijoohwee/agentic-geo/blob/86fcf02919d040f64efb741d40272cd161174d4d/docs/malaysia-administrative.md)
+for DOSM attribution and limitations. These layers support boundary navigation.
+They do not establish a Malaysian business or transit directory.
+
+No reviewed Malaysian POI, price or transit extract is present in the product
+checkout. The candidates below require a dated source, licence review and
+reconciled import before admission to the shared dataset catalog.
+
 ## Candidate open datasets
 
 Use publisher names and catalogue IDs below to locate source files. Catalogue descriptions establish what is available. Admission requires review of a dated local extract. None of these candidates has an approved POI edition.
