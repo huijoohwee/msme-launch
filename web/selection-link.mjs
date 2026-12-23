@@ -5,6 +5,21 @@ export function selectionTargetToken(value) {
   return Array.from(String(value ?? ''), character => character.codePointAt(0).toString(36)).join('-') || '0';
 }
 
+const listingPresentations = new WeakMap();
+// Keep existing card targets connected while the map changes the visible listings.
+export function reconcileListingTargets(host, rows, createCard, presentation) {
+  if (listingPresentations.get(host) !== presentation) host.replaceChildren();
+  const existing = new Map([...host.children].filter(node => node.matches('article[data-id]')).map(node => [node.dataset.id, node]));
+  const retained = new Set();
+  for (const [index, row] of rows.entries()) {
+    const card = existing.get(row.id) ?? createCard(row);
+    retained.add(card);
+    if (host.children[index] !== card) host.insertBefore(card, host.children[index] ?? null);
+  }
+  for (const node of [...host.children]) if (!retained.has(node)) node.remove();
+  listingPresentations.set(host, presentation);
+}
+
 // Same-document browse links (ML-F20, ML-Q17). Carries only public view, listing and filter state (ML-N15):
 // never shortlist, camera, sort or online-map state. Built on the Base record-link codec so no second parser exists.
 const FILTERS = ['category', 'areas', 'categories', 'since', 'q', 'from', 'minutes', 'at', 'walk', 'radius'];

@@ -96,6 +96,7 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
         'design-icons':ownerFile('agentic-design-system','site/toolbar-icons.js'),
         'gateway-owner':ownerFile('agentic-gateway','resolver.mjs'),
         'map-panel-owner':ownerFile('agentic-design-system','site/map-panel.js'),
+        'annotation-targets-owner':ownerFile('agentic-design-system','site/annotation-targets.js'),
         'map-panel-style':ownerFile('agentic-design-system','site/map-panel.css'),
         'collection-layout-owner':ownerFile('agentic-design-system','site/collection-layout.js'),
         'geo-views':ownerFile('agentic-geo','src/views.mjs'),
