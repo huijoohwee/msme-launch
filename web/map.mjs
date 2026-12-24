@@ -17,6 +17,7 @@ import {loadMalaysiaStateBoundary} from 'malaysia-admin-owner';
 import {mountMapBoundaryInteraction, mountSvgBoundaryInteraction} from './directory-boundary-interaction.mjs';
 import {createReachLayer} from './transit-map.mjs';
 import {createStreetLayer, streetReachColor} from './street-layer.mjs';
+import {addModernRoute} from './route-layer.mjs';
 import {regionPadding, safePadding, sheetOverlap} from './map-padding.mjs';
 import {selectionTargetToken} from './selection-link.mjs';
 import 'map-panel-style';
@@ -75,10 +76,11 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
   function selectBoundary(...args) { boundarySelection = args.length ? args : null; void boundaryInteraction?.select(...args); }
   let located = [], selectedId = null, previewId = null, groups = [], groupOf = new Map(), loaded = false;
   let activeWalk = null, showBadges = false, onFail, reachOverlay = null, reachLayer, streetLayer;
+  let streetLines = null, overlaysReady = false, overlayTop = 'district-label';
   let viewportWidth = container.clientWidth, viewportHeight = container.clientHeight;
   let viewportFrame = 0;
   function syncCallout() {
-    if (online || !activeWalk) {
+    if (!activeWalk) {
       callout.clear();
       callout.element.style.insetInlineStart = '';
       callout.element.style.insetBlockStart = '';
@@ -109,9 +111,9 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     });
   }
   function attach(next) {
-    map = next; loaded = false;
-    reachLayer = createReachLayer(map, Marker, container, onError);
-    streetLayer = createStreetLayer(map, onError);
+    map = next; loaded = overlaysReady = false; overlayTop = 'district-label';
+    reachLayer = createReachLayer(map, Marker, container, onError, () => overlayTop);
+    streetLayer = createStreetLayer(map, onError, () => overlayTop);
     const {zoomIn, zoomOut} = next;
     next.zoomIn = (opts, data) => zoomIn.call(next, {duration: 80, ...opts}, data);
     next.zoomOut = (opts, data) => zoomOut.call(next, {duration: 80, ...opts}, data);
@@ -129,18 +131,19 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     map.on('resize', queueViewport);
     map.once('style.load', () => {
       if (next !== map) return;
+      if (online) { overlayTop = addModernRoute(map); drawOverlays(); }
       boundaryInteraction = mountMapBoundaryInteraction(map, container, pack, palette,
         () => regionState ? Math.max(regionLevel === 3 ? 10 : 8, map.getZoom()) : map.getZoom(),
         hit => { boundarySelection = hit ? [hit.country, hit.level, hit.name, hit.parent] : null; }, onError);
       if (boundarySelection) void boundaryInteraction.select(...boundarySelection);
     });
     if (!online) map.once('style.load', () => {
-      loaded = true; updateTheme(); drawWalk();
+      loaded = true; updateTheme();
       map.setLayoutProperty('district-label', 'visibility', 'none');
       unmountAreas = mountMapAreas(map, directory.areas.features);
       malaysiaLayers = mountMalaysiaLayers(map, palette, onError);
       malaysiaLayers.focus(regionState, regionLevel);
-      reachLayer.set(reachOverlay);
+      drawOverlays();
     });
     for (const marker of markers.values()) marker.addTo(map);
     container.append(callout.element);
@@ -150,8 +153,12 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     if (loaded) { applyDirectoryPalette(map, pack, palette()); malaysiaLayers?.updateTheme(); }
     boundaryInteraction?.render();
   }
+  function drawOverlays() {
+    overlaysReady = true;
+    drawWalk(); streetLayer.set(streetLines); reachLayer.set(reachOverlay);
+  }
   function drawWalk() {
-    if (!loaded) return;
+    if (!overlaysReady) return;
     const data = activeWalk
       ? {type: 'LineString', coordinates: activeWalk.coordinates}
       : emptyRoutes;
@@ -160,7 +167,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
   function syncEdgeMarker() {
     edgeMarker?.remove();
     edgeMarker = null;
-    if (!activeWalk || online) return;
+    if (!activeWalk) return;
     const from = rowsById.get(activeWalk.fromId)?.name ?? activeWalk.fromId;
     const to = rowsById.get(activeWalk.toId)?.name ?? activeWalk.toId;
     const selectionTarget = 'directory.edge.' + selectionTargetToken(activeWalk.fromId) + '.' + selectionTargetToken(activeWalk.toId);
@@ -190,7 +197,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     boundaryInteraction?.remove(); boundaryInteraction = null;
     map.remove();
     edgeMarker = null;
-    viewId = id; online = id !== 'offline-directory'; if (online) onFail = fail; activeWalk = null;
+    viewId = id; online = id !== 'offline-directory'; if (online) onFail = fail;
     try { attach(open(id, camera)); } catch (error) {
       if (!online) throw error;
       viewId = 'offline-directory'; online = false;
@@ -198,6 +205,8 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
       if (fail) setTimeout(fail);
     }
     container.dataset.view = viewId;
+    // The globe opens far out, so an active walk is fitted again on every map.
+    if (activeWalk) setWalk(activeWalk);
     layoutGroups(); queueViewport();
   }
   attach(map);
@@ -380,7 +389,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
   return {
     renderer: 'maplibre', updateTheme, update, fit, focusPin, focusRegion, singaporeOverview, selectBoundary, preview, walks,
     setWalk, setBadges, restoreCamera, setView,
-    setStreets(lines) { if (!online && loaded) streetLayer.set(lines); },
+    setStreets(lines) { streetLines = lines; if (overlaysReady) streetLayer.set(lines); },
     setReach(value) { reachOverlay = value; reachLayer.set(value); }, get online() { return online; }, get viewId() { return viewId; },
     inView: point => isPointInMapViewport(map, point), bounds: () => { const b = map.getBounds(); return [[b.getWest(),b.getSouth()],[b.getEast(),b.getNorth()]]; },
     camera: () => ({center: map.getCenter().toArray(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch()}),

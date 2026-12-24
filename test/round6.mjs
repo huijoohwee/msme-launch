@@ -145,9 +145,9 @@ async function checkOnline(browser,url,width) {
   assert.equal(await page.locator('#area').inputValue(),area);
   assert.equal(await pin(page,'second-stitch').getAttribute('aria-pressed'),'true');
   assert.ok((await selected(page).textContent()).includes('Second Stitch'));
-  // The first anchor in the panel stays the profile link; offline-only walking-path actions are gone.
+  // The first anchor in the panel stays the profile link, and walking paths work on every map.
   assert.equal(await selected(page).locator('a').first().textContent(),'Second Stitch');
-  assert.equal(await selected(page).getByRole('button',{name:/Walk to/}).count(),0);
+  assert.ok(await selected(page).getByRole('button',{name:/Walk to/}).count()>0);
   const credit=await page.locator('#online-credit').innerText();
   for (const name of ['OpenFreeMap','OpenMapTiles','OpenStreetMap contributors']) assert.ok(credit.includes(name),credit);
   // The choice is in no link and is not stored.
@@ -194,6 +194,60 @@ async function checkOnline(browser,url,width) {
   await fresh.goto(url+'/#map'); await mapReady(fresh);
   assert.equal(await view(fresh),'offline-directory');
   assert.equal(await toggle(fresh).inputValue(),'offline-directory');
+  assert.deepEqual(errors,[]);
+  await ctx.close();
+}
+
+// Counts map pixels close to one colour, so a layer that exists but is not drawn fails.
+const pixels=async(page,rgb)=>{
+  const shot=(await page.locator('#map').screenshot()).toString('base64');
+  return page.evaluate(async({shot,rgb})=>{
+    const image=new Image(); image.src='data:image/png;base64,'+shot; await image.decode();
+    const canvas=document.createElement('canvas'); canvas.width=image.width; canvas.height=image.height;
+    const draw=canvas.getContext('2d'); draw.drawImage(image,0,0);
+    const {data}=draw.getImageData(0,0,canvas.width,canvas.height); let count=0;
+    for (let i=0;i<data.length;i+=4) if (rgb.every((value,at)=>Math.abs(data[i+at]-value)<12)) count++;
+    return count;
+  },{shot,rgb});
+};
+const ROUTE=[29,78,216], STREETS=[117,180,166];
+// Smoothed text and pin edges can match a colour by chance, a few pixels at a time.
+const STRAY=10;
+
+// A street journey and the reachable streets stay drawn on both modern maps and back on the offline one.
+// A browser that cannot save the site for offline use is still online, so the modern maps stay on offer.
+export async function checkModernRoutes(browser,url,width) {
+  const {ctx,page,errors,external}=await open(browser,url,width);
+  await page.addInitScript(()=>{ navigator.serviceWorker.register=()=>new Promise((done,fail)=>setTimeout(()=>fail(new Error('blocked')),800)); });
+  await page.goto(url+'/#map?listing=common-loaf');
+  await page.getByText('Offline saving is unavailable in this browser.').waitFor();
+  const card=selected(page), row=card.locator('.agentic-map-routes button'), callout=page.locator('.agentic-map-route-callout');
+  await card.locator('.journeys > summary').click();
+  await row.click();
+  const label=await callout.innerText();
+  assert.match(label,/min walk · \d+ m/);
+  assert.equal(await toggle(page).isEnabled(),true,'Offline saving does not decide whether the browser is online');
+  for (const id of ['2d-modern','3d-modern']) {
+    await toggle(page).selectOption(id);
+    assert.equal(await view(page),id);
+    await until(async()=>await pixels(page,ROUTE)>40,'the route on '+id);
+    assert.equal(await callout.innerText(),label);
+    assert.equal(await row.getAttribute('aria-pressed'),'true');
+    if (id==='2d-modern') {
+      assert.ok(await pixels(page,STREETS)<STRAY,'No reachable streets before they are chosen');
+      await card.getByLabel('Show reachable streets').selectOption('5');
+    }
+    await until(async()=>await pixels(page,STREETS)>40,'the reachable streets on '+id);
+  }
+  // The route can be cleared and chosen again without leaving the modern map.
+  await row.click();
+  await until(async()=>await pixels(page,ROUTE)<STRAY,'the route to clear');
+  await row.click();
+  await until(async()=>await pixels(page,ROUTE)>40,'the route to return');
+  await toggle(page).selectOption('offline-directory');
+  assert.equal(await callout.innerText(),label);
+  assert.equal(await row.getAttribute('aria-pressed'),'true');
+  assert.ok(external.every(item=>item.startsWith(HOST+'/')),external.join(' '));
   assert.deepEqual(errors,[]);
   await ctx.close();
 }
@@ -410,6 +464,7 @@ export async function checkRound6(browser,url,width) {
   await checkDefault(browser,url,width,true);
   await checkDefaultOffline(browser,url,width);
   await checkOnline(browser,url,width);
+  await checkModernRoutes(browser,url,width);
   await checkBlocked(browser,url,width);
   await checkUnavailable(browser,url,width);
   console.log(width+'px show on the map, opt-in online map, blocked host and unavailable states: passed');

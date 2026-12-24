@@ -188,6 +188,8 @@ npm run dev -- --shared --streets=/private/streets.json
 
 Add `--configure` to make it the local default.
 
+Street journeys, reachable streets, saved walks and Travel reach draw on the offline, 2D Modern and 3D Modern maps. The modern maps load tiles from an outside host. `npm run dev` allows this in the venue review; the stricter `npm run preview:venues` blocks that host and returns to the offline map.
+
 ### Shared owner boundaries
 
 - `npm run offer:assess -- path/to/private-draft.json` runs `agentic-commerce-os`'s read-only offer setup assessment on a local draft. Payment, checkout activation and featuring require separate evidence. Live external public-API connectors belong in `agentic-gateway`, never in the static `msme-launch` bundle.

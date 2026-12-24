@@ -35,18 +35,18 @@ export function buildReachOverlay(network,graph,reach,choose) {
   };
 }
 
-export function createReachLayer(map,Marker,container,onError) {
+export function createReachLayer(map,Marker,container,onError,above) {
   let current=null, marker=null;
   const ids=['reach-areas','reach-lines','reach-stops'];
   const layerIds=['reach-area-fill','reach-track','reach-stop'];
   const empty=collection([]);
   function render() {
     if (!current && !map.getSource(ids[0])) { container.classList.remove('reach-active'); return; }
-    if (!map.getSource(ids[0]) && !map.getLayer('district-label')) return;
+    if (!map.getSource(ids[0]) && !map.getLayer(above())) return;
     for (const id of ids) if (!map.getSource(id)) map.addSource(id,{type:'geojson',data:empty});
-    if (!map.getLayer(layerIds[0])) map.addLayer({id:layerIds[0],type:'fill',source:ids[0],paint:{'fill-color':'#42b5d8','fill-opacity':0.27}},'district-label');
-    if (!map.getLayer(layerIds[1])) map.addLayer({id:layerIds[1],type:'line',source:ids[1],paint:{'line-color':['case',['get','reached'],'#2451aa','#9badb9'],'line-width':['case',['get','reached'],3,1.5]}},'district-label');
-    if (!map.getLayer(layerIds[2])) map.addLayer({id:layerIds[2],type:'circle',source:ids[2],paint:{'circle-radius':3,'circle-color':'#fff','circle-stroke-color':['case',['get','reached'],'#2451aa','#9badb9'],'circle-stroke-width':1.5}},'district-label');
+    if (!map.getLayer(layerIds[0])) map.addLayer({id:layerIds[0],type:'fill',source:ids[0],paint:{'fill-color':'#42b5d8','fill-opacity':0.27}},above());
+    if (!map.getLayer(layerIds[1])) map.addLayer({id:layerIds[1],type:'line',source:ids[1],paint:{'line-color':['case',['get','reached'],'#2451aa','#9badb9'],'line-width':['case',['get','reached'],3,1.5]}},above());
+    if (!map.getLayer(layerIds[2])) map.addLayer({id:layerIds[2],type:'circle',source:ids[2],paint:{'circle-radius':3,'circle-color':'#fff','circle-stroke-color':['case',['get','reached'],'#2451aa','#9badb9'],'circle-stroke-width':1.5}},above());
     for (const [id,data] of [[ids[0],current?.polygons],[ids[1],current?.lines],[ids[2],current?.points]])
       map.getSource(id).setData(data ?? empty).catch(onError);
     marker?.remove(); marker=null;

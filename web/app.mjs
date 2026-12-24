@@ -490,7 +490,7 @@ if ('serviceWorker' in navigator) {
 async function connection() {
   let online = navigator.onLine;
   if (online) try { online = (await fetch('./health.json', {cache: 'no-store'})).ok; } catch { online = false; }
-  $('connection').hidden = online;
+  $('connection').hidden = online; $('connection').toggleAttribute('data-offline', !online);
   if (!online) $('connection').textContent = 'Offline · Showing the saved ' + edition.toLowerCase() + ' for ' + snapshot.day + '.';
   mapSession.syncOnline();
 }
