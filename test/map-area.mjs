@@ -118,10 +118,12 @@ export async function checkMapArea(browser,url,width) {
     const pinSpacing=()=>Math.abs(document.querySelector('.agentic-map-marker[data-id="common-loaf"]').getBoundingClientRect().x-
       document.querySelector('.agentic-map-marker[data-id="paper-harbour"]').getBoundingClientRect().x);
     for (let step=0;step<7 && await cards.count()===2;step++) {
+      // Pins sit on whole pixels, so half of an odd spacing can round up.
       const before=await page.evaluate(pinSpacing);
+      assert.ok(before>3,'The pins are far enough apart to show a zoom: '+before);
       await page.getByRole('button',{name:'Zoom out',exact:true}).click();
       await page.waitForFunction(before=>Math.abs(document.querySelector('.agentic-map-marker[data-id="common-loaf"]').getBoundingClientRect().x-
-        document.querySelector('.agentic-map-marker[data-id="paper-harbour"]').getBoundingClientRect().x)<=before*.51+.1,before);
+        document.querySelector('.agentic-map-marker[data-id="paper-harbour"]').getBoundingClientRect().x)<=before/2+1.5,before);
       await screenMatches(page);
     }
     await page.waitForFunction(()=>document.querySelectorAll('#results article').length>2);
