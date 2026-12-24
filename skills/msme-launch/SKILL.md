@@ -46,6 +46,10 @@ Use the deterministic read-only MCP, WebMCP, or CLI tools so agent answers match
 - **Walking journeys (`list_listing_journeys`):** Pass a `slug` and optional `categories`,
   `maxMinutes`, `avoidStairs`, or `basis`. State the returned basis and coverage with every
   time, name omitted places, and keep the attribution. Never present an estimate as access.
+- **Places (`search_pois`, `get_poi`, `compare_pois`, `inspect_coverage`):** Rank up to ten places
+  from a `point`, read one place, line up two to four, or inspect coverage. State the distance
+  basis, source, date and verification status. Never turn a comparison into a score, and say when a
+  point is outside coverage. `npm run place-chat` rehearses the same reads as a chat, offline.
 - **Closed public intake (`/launch`):** Public submission returns `concierge-only` until pilot
   gates pass. Never fabricate public intake endpoints.
 

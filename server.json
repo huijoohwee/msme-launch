@@ -34,9 +34,9 @@
         {
           "type": "named",
           "name": "--profile",
-          "description": "Select exposed read-only tool subset: all, directory, or spatial",
+          "description": "Select exposed read-only tool subset: all, directory, spatial, or places",
           "isRequired": false,
-          "choices": ["all", "directory", "spatial"]
+          "choices": ["all", "directory", "spatial", "places"]
         }
       ],
       "environmentVariables": [
@@ -49,10 +49,10 @@
         },
         {
           "name": "MSME_MCP_PROFILE",
-          "description": "Default read-only tool profile when --profile is omitted (all, directory, spatial)",
+          "description": "Default read-only tool profile when --profile is omitted (all, directory, spatial, places)",
           "isRequired": false,
           "isSecret": false,
-          "choices": ["all", "directory", "spatial"]
+          "choices": ["all", "directory", "spatial", "places"]
         },
         {
           "name": "MSME_APPROVED_SOCIAL_HOSTS",

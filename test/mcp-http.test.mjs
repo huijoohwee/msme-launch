@@ -107,7 +107,7 @@ test('stateless Streamable HTTP enforces methods, Origin/Host guards, 256 KiB ca
     assert.equal(modernTools.status, 200);
     const toolsJson = await modernTools.json();
     assert.equal(toolsJson.result.resultType, 'complete');
-    assert.equal(toolsJson.result.tools.length, 4);
+    assert.equal(toolsJson.result.tools.length, 8);
 
     const callRes = await fetch(`${listener.url}/mcp`, {
       method: 'POST',

@@ -236,7 +236,13 @@ try {
       listing:(await window.directoryTestTools.get_launch_listing.execute({slug:'common-loaf',radiusKm:20})).native,
       areas:(await window.directoryTestTools.list_planning_areas.execute({point:[103.832,1.284]})).native,
     }));
-    assert.deepEqual(webMcpSummary.names,['get_launch_listing','list_listing_journeys','list_planning_areas','query_launch_directory']);
+    assert.deepEqual(webMcpSummary.names,['compare_pois','get_launch_listing','get_poi','inspect_coverage','list_listing_journeys','list_planning_areas','query_launch_directory','search_pois']);
+    // Place reads give a browser agent the same facts as MCP. Only the local host knows the withheld count.
+    for(const [name,args] of [['search_pois',{point:[103.83,1.285]}],['get_poi',{id:'common-loaf'}],['compare_pois',{ids:['common-loaf','roving-repair']}],['inspect_coverage',{}]]) {
+      const local=(await api.callTool(name,args)).native;
+      const inPage=await page.evaluate(async([tool,input])=>(await window.directoryTestTools[tool].execute(input)).native,[name,args]);
+      assert.deepEqual(inPage,JSON.parse(JSON.stringify('withheld' in local?{...local,withheld:null}:local)),name);
+    }
     assert.deepEqual(webMcpSummary.annotations,{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false});
     assert.deepEqual(webMcpSummary.phrase,['common-loaf']);
     assert.equal(webMcpSummary.listing.walks[0].toSlug,'paper-harbour');
