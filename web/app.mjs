@@ -266,20 +266,20 @@ function drawResults() {
   setMapOptionChecked(control, limited);
 }
 function resultRow(row) {
-  const card = el('article', undefined, review ? 'row row--review' : 'row'); card.id = 'card-' + row.id; card.dataset.id = row.id;
-  card.setAttribute('aria-label', row.name);
-  const mark = el('figure', row.name.split(/\s+/).filter(word => /[\p{Letter}\p{Number}]/u.test(word)).slice(0, 2).map(word => [...word][0]).join(''), 'shop-mark'); mark.setAttribute('aria-label', row.name + ' initials');
+  const card = el('article', undefined, 'row'); card.id = 'card-' + row.id; card.dataset.id = row.id; card.setAttribute('aria-label', row.name);
+  const actions = saveButton(shortlist, row), preview = actions.querySelector('.preview-button');
+  const mark = el('span', row.name.split(/\s+/).filter(word => /[\p{Letter}\p{Number}]/u.test(word)).slice(0, 2).map(word => [...word][0]).join(''), 'shop-mark');
+  mark.setAttribute('aria-hidden', 'true'); preview.classList.add('listing-preview'); preview.title = 'Preview details';
+  preview.replaceChildren(mark); preview.remove();
   const title = review ? Object.assign(el('h3', row.name, 'row-title'), {tabIndex:-1}) : profileLink(row, 'row-title');
   const info = el('div'); info.append(metadata(row, () => { setFilter($('category'), row.category); $('category').dispatchEvent(new Event('change', {bubbles:true})); }), title, el('p', row.summary));
   if (state.route !== 'board' && reachView?.state) info.append(el('p', reachView.detail(row.id), 'reach-time'));
-  const actions = review ? el('div', undefined, 'listing-actions') : info;
-  if (review?.transit && row.area !== 'Malaysia') actions.append(stationLink(row));
-  actions.append(saveButton(shortlist, row));
-  card.append(mark, info); if (review) card.append(actions); bindListingTargets(card, SELECTION_TARGET_ATTRIBUTE, row.id);
+  if (review?.transit && row.area !== 'Malaysia') info.append(stationLink(row));
+  info.append(actions); card.append(preview, info); bindListingTargets(card, SELECTION_TARGET_ATTRIBUTE, row.id);
   if (state.mapMode && row.coords) {
     card.addEventListener('pointerenter', () => mapSession.setHoveredCard(row.id));
     card.addEventListener('pointerleave', () => mapSession.setHoveredCard(null, row.id));
-    if (review) { const locate = profileLink(row, 'text-button', {locate:true}); locate.textContent = 'Locate on map'; actions.append(locate); }
+    if (review) { const locate = profileLink(row, 'text-button', {locate:true}); locate.textContent = 'Locate on map'; info.append(locate); }
     else info.append(button('Locate on map', 'text-button', () => { mapSession.choose(row.id); mapSession.focusPin(row.id); }));
   } else if (state.mapMode) info.append(el('small', 'List only · location unavailable'));
   return card;
