@@ -328,7 +328,7 @@ export function createMapSession({
         }));
         const walkOptions = {row, rows, mapView, getActiveWalk: () => activeWalk, getVisible: () => state.visible,
           onToggleWalk(walk) { activeWalk = activeWalk === walk ? null : walk; mapView.setWalk(activeWalk); detail.dispatchEvent(new Event('walkchange')); onDrawResults(); return activeWalk; }};
-        detail.append(header, info, actions, ...(mapView.online ? [] : [walkingActions(walkOptions), journeySection(walkOptions)]));
+        detail.append(header, info, actions, walkingActions(walkOptions), journeySection(walkOptions));
       }
     }
     detail.dispatchEvent(new Event('placeschange')); makeSelectionRoom();
@@ -358,16 +358,14 @@ export function createMapSession({
     return label + located + ' mapped ' + (located === 1 ? 'business' : 'businesses') + (missing ? ' · ' + missing + ' in the list only.' : '.');
   }
   function syncOnline() {
-    const off = !navigator.onLine || !$('connection').hidden;
+    const off = !navigator.onLine || $('connection').hasAttribute('data-offline');
     $('online-map').hidden = Boolean(review) || !mapView?.setView || Boolean(mapIssue);
     viewChoices?.sync(mapView?.viewId ?? 'offline-directory', Boolean(mapView?.setView && !off && !mapIssue));
     if (off !== wasOffline) { wasOffline = off; onlineState.textContent = off ? 'Unavailable while you are offline.' : ''; }
   }
   function showView() {
     $('online-credit').hidden = !mapView.online;
-    syncOnline();
-    activeWalk = null;
-    delete mapPanel.selection.dataset.id; pick(state.selected); onDrawResults();
+    syncOnline(); pick(state.selected); onDrawResults();
   }
   function selectView(id) {
     if (!mapView?.setView || mapView.viewId === id) return;

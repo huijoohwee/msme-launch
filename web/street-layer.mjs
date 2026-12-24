@@ -4,13 +4,13 @@ const id = 'journey-streets';
 const collection = lines => ({type: 'FeatureCollection', features: lines?.length
   ? [{type: 'Feature', properties: {}, geometry: {type: 'MultiLineString', coordinates: lines}}] : []});
 
-export function createStreetLayer(map, onError) {
+export function createStreetLayer(map, onError, above) {
   return {set(lines) {
     if (!map.getSource(id)) {
       if (!lines) return;
       map.addSource(id, {type: 'geojson', data: collection(null)});
       map.addLayer({id, type: 'line', source: id, layout: {'line-cap': 'round', 'line-join': 'round'},
-        paint: {'line-color': streetReachColor, 'line-width': 5, 'line-opacity': 0.55}}, 'district-label');
+        paint: {'line-color': streetReachColor, 'line-width': 5, 'line-opacity': 0.55}}, above());
     }
     map.getSource(id).setData(collection(lines)).catch(onError);
   }};
