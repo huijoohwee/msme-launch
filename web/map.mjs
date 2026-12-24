@@ -18,7 +18,7 @@ import {mountMapBoundaryInteraction, mountSvgBoundaryInteraction} from './direct
 import {createReachLayer} from './transit-map.mjs';
 import {createStreetLayer, streetReachColor} from './street-layer.mjs';
 import {addModernRoute} from './route-layer.mjs';
-import {regionPadding, safePadding, sheetOverlap} from './map-padding.mjs';
+import {phoneRouteCard, regionPadding, safePadding, sheetOverlap, walkPadding} from './map-padding.mjs';
 import {selectionTargetToken} from './selection-link.mjs';
 import 'map-panel-style';
 import 'map-style';
@@ -89,7 +89,8 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     const text = formatWalkSummary(activeWalk.meters);
     const anchor = polylineMidpoint(activeWalk.coordinates);
     callout.setText(text);
-    const w = container.clientWidth, h = container.clientHeight - sheetOverlap(container);
+    const w = container.clientWidth, card = phoneRouteCard(container);
+    const h = card ? card.bottom - card.height : container.clientHeight - sheetOverlap(container);
     const cw = callout.element.offsetWidth || 140, ch = callout.element.offsetHeight || 28;
     const pt = anchor ? map.project(anchor) : null;
     if (pt && w >= cw + 24 && h >= ch + 24 && pt.x >= 0 && pt.x <= w && pt.y >= 0 && pt.y <= h) {
@@ -176,7 +177,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
       glyph: '↔',
       selectionTarget,
       onSelect: () => {
-        const pad = safePadding(container, {top: 36, right: 48, bottom: 36 + sheetOverlap(container), left: 36});
+        const pad = walkPadding(container);
         map.fitBounds(geographicBounds(activeWalk.coordinates), {padding: pad, maxZoom: 16, duration: 0});
       },
     });
@@ -231,7 +232,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     drawWalk();
     syncEdgeMarker();
     if (walk && fitRoute) {
-      const pad = safePadding(container, {top: 36, right: 48, bottom: 36 + sheetOverlap(container), left: 36});
+      const pad = walkPadding(container);
       map.fitBounds(geographicBounds(walk.coordinates), {padding: pad, maxZoom: 16, duration: 0});
     }
     syncCallout();
@@ -388,7 +389,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
   }
   return {
     renderer: 'maplibre', updateTheme, update, fit, focusPin, focusRegion, singaporeOverview, selectBoundary, preview, walks,
-    setWalk, setBadges, restoreCamera, setView,
+    setWalk, fitWalk: () => activeWalk && setWalk(activeWalk), setBadges, restoreCamera, setView,
     setStreets(lines) { streetLines = lines; if (overlaysReady) streetLayer.set(lines); },
     setReach(value) { reachOverlay = value; reachLayer.set(value); }, get online() { return online; }, get viewId() { return viewId; },
     inView: point => isPointInMapViewport(map, point), bounds: () => { const b = map.getBounds(); return [[b.getWest(),b.getSouth()],[b.getEast(),b.getNorth()]]; },
@@ -514,8 +515,9 @@ function svgDirectory(container, onPick, palette, onPreview, onError) {
     renderedSvg = svg; boundaryInteraction?.render();
     if (regionFocus) labelSvgAreas(svg, colors);
     restoreFrame(svg, previous);
-    if (regionFocus && container.clientWidth && container.clientHeight) {
-      const {padding, occluded} = regionPadding(container);
+    const routeCard = !regionFocus && activeWalk && phoneRouteCard(container);
+    if ((regionFocus || routeCard) && container.clientWidth && container.clientHeight) {
+      const {padding, occluded} = routeCard ? {padding: walkPadding(container), occluded: true} : regionPadding(container);
       if (occluded) {
         const w = container.clientWidth, h = container.clientHeight;
         const width = w-padding.left-padding.right, height = h-padding.top-padding.bottom;
@@ -566,6 +568,7 @@ function svgDirectory(container, onPick, palette, onPreview, onError) {
     renderer: 'svg', singaporeOverview, selectBoundary: (...args) => boundaryInteraction.select(...args), update, focusRegion(region) { regionFocus = region; fit(); syncSelection(); }, fit() { regionFocus = null; fit(); syncSelection(); }, updateTheme() { fit(true); syncSelection(); },
     focusPin: id => targets.get(id)?.focus(), preview, walks,
     setWalk(walk) { selectedEdgeId = null; activeWalk = walk; fit(); syncSelection(); },
+    fitWalk() { fit(); syncSelection(); },
     setStreets(lines) { if (lines === streetLines) return; streetLines = lines; fit(true); syncSelection(); },
     setBadges() {},
     setReach(value, autoFit = true) { reachOverlay = value; container.classList.toggle('reach-active',Boolean(value)); fit(!autoFit); syncSelection(); },

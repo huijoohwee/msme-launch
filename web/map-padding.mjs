@@ -13,6 +13,19 @@ export function safePadding(container, {top = 36, right = 36, bottom = 36, left 
   if (t + b > maxY) { const s = maxY / (t + b || 1); t = Math.floor(t * s); b = Math.floor(b * s); }
   return {top: t, right: r, bottom: b, left: l};
 }
+// While a route is drawn on a phone, the business card sits at the bottom of the visible map and
+// scrolls inside this height, so the route always has the space above it.
+const cardGap = 8;
+export function phoneRouteCard(container) {
+  const visible = container.clientHeight - sheetOverlap(container);
+  if (visible <= 0 || !matchMedia('(max-width:768px)').matches) return null;
+  return {bottom: visible - cardGap, height: Math.max(0, Math.round(visible * 0.45) - 2 * cardGap)};
+}
+export function walkPadding(container) {
+  const card = phoneRouteCard(container);
+  const covered = card ? container.clientHeight - card.bottom + card.height + cardGap : sheetOverlap(container);
+  return safePadding(container, {top: 36, right: 48, bottom: 36 + covered, left: 36});
+}
 // Fit regional bounds into the largest visible part of the map when a shared
 // floating panel overlaps it. The phone sheet is already included in the inset.
 export function regionPadding(container) {
