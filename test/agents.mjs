@@ -31,7 +31,7 @@ const defaultClient = new Client({name: 'launch-check-default', version: '1.0'})
 try {
   await defaultClient.connect(new StdioClientTransport({command: process.execPath, args: ['scripts/mcp.mjs'], cwd: root}));
   const {tools} = await defaultClient.listTools();
-  assert.equal(tools.length, 4);
+  assert.equal(tools.length, 8);
   for (const tool of tools) assert.deepEqual(tool.annotations, READ_ONLY_ANNOTATIONS);
 
   const liveBoard = await defaultClient.callTool({name: 'query_launch_directory', arguments: {}});

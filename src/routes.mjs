@@ -1,6 +1,7 @@
 import {board, filterListings, nearbyAlternatives, sortListings, validDay} from './launches.mjs';
 import {createJourneys} from './journeys.mjs';
 import {phraseFilters} from './phrase.mjs';
+import {PLACE_ROUTES, createPlaces, placeTools as placeReads} from './places.mjs';
 import {planningAreasResourcePayload, queryPlanningAreas} from './planning-areas.mjs';
 
 export const SERVER_VERSION = '0.2.0';
@@ -112,10 +113,13 @@ export const planningAreasTool = {
   },
 };
 
+export const placeTools = Object.freeze(placeReads.map(tool => ({...tool, annotations: READ_ONLY_ANNOTATIONS})));
+
 export function mcpTools(profile = 'all') {
   if (profile === 'directory') return [directoryTool, listingTool, journeysTool];
   if (profile === 'spatial') return [planningAreasTool];
-  if (profile === 'all') return [directoryTool, listingTool, journeysTool, planningAreasTool];
+  if (profile === 'places') return [...placeTools, journeysTool];
+  if (profile === 'all') return [directoryTool, listingTool, journeysTool, planningAreasTool, ...placeTools];
   throw new RangeError(`Unsupported MCP tool profile: ${profile}`);
 }
 
@@ -166,18 +170,20 @@ function resolveSearchFilters(rows, {area = '', category = '', query = '', phras
 }
 
 export function bindRoutes(snapshot, createResolver, {revision, schemaDigest}, helpers = {}) {
-  const {walks = [], distanceMeters = null, openStreetMapPointLink = null, planningAreas = null, resolveEdition = null, network = null, indexRouting = null} = helpers;
+  const {walks = [], distanceMeters = null, openStreetMapPointLink = null, planningAreas = null, resolveEdition = null, network = null, indexRouting = null, withheld = null} = helpers;
   const currentEdition = snapshot.sample ? 'sample' : 'live';
-  const routes = ['@today', '#directory', '#category', '#listing', '#journeys', '#planning-areas', '/launch'];
+  const routes = ['@today', '#directory', '#category', '#listing', '#journeys', '#planning-areas', '/launch', ...Object.values(PLACE_ROUTES)];
   const manifest = {
     id: 'msme-launch/directory', owner: 'msme-launch', major: 1, revision, schemaDigest, routes,
-    features: ['read-snapshot', 'planning-areas', 'listing-alternatives', 'walking-journeys'], losses: [],
+    features: ['read-snapshot', 'planning-areas', 'listing-alternatives', 'walking-journeys', 'place-reads'], losses: [],
     operation: 'discover-launches', input: 'board date, directory filter, slug, or planning-area query',
     output: 'snapshot records, planning areas, or typed refusal', fidelity: 'snapshot', mode: 'read-only', locality: 'device',
   };
   const byId = new Map(snapshot.listings.map(r => [r.id, r]));
 
   const journeys = createJourneys({network, indexRouting, listings: snapshot.listings, distanceMeters});
+  const places = createPlaces({listings: snapshot.listings, sample: Boolean(snapshot.sample), day: snapshot.day,
+    distanceMeters, planningAreas, openStreetMapPointLink, network, withheld});
 
   const browseDirectory = (input = {}) => {
     const {since = '', sort = 'launch'} = input;
@@ -230,7 +236,9 @@ export function bindRoutes(snapshot, createResolver, {revision, schemaDigest}, h
         : journeys.list({slug, categories, maxMinutes, avoidStairs, basis}),
     '#planning-areas': (input = {}) => queryPlanningAreas(planningAreas ?? {}, input),
     '/launch': () => ({ok: false, reason: 'concierge-only'}),
+    ...Object.fromEntries(Object.entries(PLACE_ROUTES).map(([name, route]) => [route, (input = {}) => places[name](input)])),
   };
+  const editionRoutes = {[listingTool.name]: '#listing', [journeysTool.name]: '#journeys', ...PLACE_ROUTES};
 
   const bindings = Object.fromEntries(routes.map(route => [route, {revision, schemaDigest, costUsd: 0, offline: true, invoke: handlers[route]}]));
   const resolver = createResolver([{manifest, bindings}]);
@@ -242,7 +250,7 @@ export function bindRoutes(snapshot, createResolver, {revision, schemaDigest}, h
     invoke,
     async callTool(name, args = {}) {
       if (!args || typeof args !== 'object' || Array.isArray(args)) return {ok: false, reason: 'invalid-arguments'};
-      if ([directoryTool.name, listingTool.name, journeysTool.name].includes(name)) {
+      if (name === directoryTool.name || Object.hasOwn(editionRoutes, name)) {
         const {edition: rawEdition, ...toolArgs} = args;
         if (rawEdition !== undefined && !EDITIONS.has(rawEdition)) {
           return {ok: false, reason: 'invalid-edition', allowed: ['live', 'sample']};
@@ -259,7 +267,7 @@ export function bindRoutes(snapshot, createResolver, {revision, schemaDigest}, h
           const {route = toolArgs.day ? '@today' : '#directory', ...rest} = toolArgs;
           return decorateEditionEnvelope(await invoke(route, rest), snapshot);
         }
-        return decorateEditionEnvelope(await invoke(name === journeysTool.name ? '#journeys' : '#listing', toolArgs), snapshot);
+        return decorateEditionEnvelope(await invoke(editionRoutes[name], toolArgs), snapshot);
       }
       if (name === planningAreasTool.name) return invoke('#planning-areas', args);
       return {ok: false, reason: 'unknown-tool'};

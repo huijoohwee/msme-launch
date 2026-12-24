@@ -57,6 +57,14 @@ if (!route && Object.keys(flags).length === 0) {
     if (flags.stairs !== undefined) input.avoidStairs = flags.stairs === 'avoid';
     if (flags.basis) input.basis = flags.basis;
   }
+  if (chosenRoute === '#places') {
+    if (flags.point) input.point = flags.point.split(',').map(Number);
+    if (flags.limit !== undefined) input.limit = Number(flags.limit);
+    if (value && !flags.phrase) input.phrase = value;
+  }
+  if (chosenRoute === '#place' && (flags.id ?? value)) input.id = flags.id ?? value;
+  if (chosenRoute === '#compare' && (flags.ids ?? value)) input.ids = (flags.ids ?? value).split(',');
+  if (chosenRoute === '#coverage' && value && !flags.area) input.area = value;
   for (const key of ['area', 'category', 'since', 'query', 'phrase', 'sort']) {
     if (flags[key] !== undefined && input[key] === undefined) input[key] = flags[key];
   }

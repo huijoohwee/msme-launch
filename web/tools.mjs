@@ -6,7 +6,7 @@ import walks from 'edition-walks';
 import identity from 'route-identity';
 import network from 'edition-streets';
 import {indexRouting} from 'street-routing';
-import {READ_ONLY_ANNOTATIONS, bindRoutes, directoryTool, journeysTool, listingTool, planningAreasTool} from '../src/routes.mjs';
+import {READ_ONLY_ANNOTATIONS, bindRoutes, directoryTool, journeysTool, listingTool, placeTools, planningAreasTool} from '../src/routes.mjs';
 
 export function register(host, snapshot) {
   const boundaryIndex = typeof createSgPlanningAreaIndex === 'function' ? createSgPlanningAreaIndex(directory.areas) : null;
@@ -19,7 +19,7 @@ export function register(host, snapshot) {
     planningAreas: {boundaryIndex, featureCollection: directory.areas},
   });
   let last;
-  for (const tool of [listingTool, journeysTool, planningAreasTool, directoryTool]) {
+  for (const tool of [listingTool, journeysTool, planningAreasTool, ...placeTools, directoryTool]) {
     last = host.registerTool({
       ...tool,
       annotations: {...READ_ONLY_ANNOTATIONS},

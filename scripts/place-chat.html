@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en-SG">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Place chat rehearsal</title>
+<style>
+:root{color-scheme:light dark;--page:light-dark(#f3f4f2,#141614);--panel:light-dark(#fff,#1d201e);--ink:light-dark(#1b1f1c,#e9ece9);--soft:light-dark(#5a625c,#a3aba5);
+--line:light-dark(#dcdfda,#333834);--mine:light-dark(#d9ecdf,#23402f);--act:light-dark(#17663a,#8bd3a5);--warn:light-dark(#8a4b00,#f0b866)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+header{padding:16px 20px 0;max-width:1240px;margin:auto}
+h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 8px}
+p{margin:4px 0}.soft{color:var(--soft);font-size:14px}
+main{max-width:1240px;margin:auto;padding:16px 20px;display:grid;gap:16px;grid-template-columns:minmax(320px,420px) minmax(0,1fr)}
+section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+#phone{display:flex;flex-direction:column;height:min(760px,calc(100vh - 130px));padding:0;overflow:hidden}
+#log{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:88%;padding:9px 11px;border-radius:12px;border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--mine);border-color:transparent}
+.msg footer{color:var(--soft);font-size:13px;margin-top:6px}
+.msg.note{align-self:center;color:var(--warn);font-size:14px;border-style:dashed}
+.choices{display:grid;gap:6px;margin-top:9px}
+button{font:inherit;color:var(--act);background:transparent;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:6px 12px;cursor:pointer;text-align:left}
+button:hover{border-color:var(--act)}button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--act);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+button small{display:block;color:var(--soft)}
+form{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
+input{flex:1;min-width:0;font:inherit;padding:8px 12px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--page);color:inherit}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+#side{display:grid;gap:16px;align-content:start;min-width:0}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:6px 8px 6px 0;border-top:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}th{color:var(--soft);font-weight:500;border-top:0}
+details{border-top:1px solid var(--line);padding:4px 0}summary{cursor:pointer;min-height:32px;padding:6px 0;font-size:14px}
+pre{margin:0 0 8px;max-height:260px;overflow:auto;font:13px/1.4 ui-monospace,monospace;background:var(--page);padding:10px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+a{color:var(--act)}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}#phone{height:72vh}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Place chat rehearsal</h1>
+  <p class="soft">Fictional places. Nothing is sent to WhatsApp or any other service.</p>
+</header>
+<main>
+  <section id="phone" aria-label="Chat">
+    <div id="log" role="log" aria-live="polite"></div>
+    <form id="form">
+      <input id="text" aria-label="Message" placeholder="What’s near me?" autocomplete="off" maxlength="4096">
+      <button>Send</button>
+    </form>
+  </section>
+  <div id="side">
+    <section>
+      <h2>Rehearse</h2>
+      <div class="row">
+        <button id="repeat">Send last message again</button>
+        <button id="later">Move clock 25 hours</button>
+        <button id="resume">Return to automatic</button>
+      </div>
+      <p class="soft" id="status" role="status"></p>
+    </section>
+    <section><h2>Curator queue</h2><div id="queue"></div></section>
+    <section><h2>Turns</h2><div id="turns"></div></section>
+    <section><h2>Outgoing requests</h2><p class="soft">Recorded by a local fixture. None left this computer.</p><div id="outgoing"></div></section>
+  </div>
+</main>
+<script type="module">
+const $ = id => document.getElementById(id), log = $('log');
+const make = (tag, props = {}, ...children) => { const node = Object.assign(document.createElement(tag), props); node.append(...children); return node; };
+let busy = false;
+async function post(path, body = {}) {
+  if (busy) return; busy = true;
+  document.body.setAttribute('aria-busy', 'true');
+  try {
+    const response = await fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    const data = await response.json();
+    if (!response.ok) throw Error(data.error ?? 'Request failed');
+    render(data);
+  } catch (error) { $('status').textContent = error.message; }
+  finally { busy = false; document.body.removeAttribute('aria-busy'); }
+}
+function linked(text) {
+  return text.split(/(http:\/\/127\.0\.0\.1:\d+\/\S*)/).map(part => part.startsWith('http://127.0.0.1:')
+    ? make('a', {href: part, target: '_blank', rel: 'noopener', textContent: 'Open the map'}) : part);
+}
+// Older choices stay usable, as they do in WhatsApp. The agent checks each one against the current edition.
+function reply(item) {
+  const box = make('div', {className: 'msg'}, ...linked(item.text));
+  if (item.footer) box.append(make('footer', {textContent: item.footer}));
+  const act = (label, message, detail) => {
+    const button = make('button', {type: 'button', onclick: () => post('/send', message)}, label);
+    if (detail) button.append(make('small', {textContent: detail}));
+    return button;
+  };
+  const choices = item.kind === 'location-request' ? [act('Send location 1.285, 103.83', {kind: 'location', latitude: 1.285, longitude: 103.83})]
+    : (item.choices ?? []).map(c => act(c.title, {kind: 'choice', id: c.id, title: c.title, list: item.kind === 'list'}, c.description));
+  if (choices.length) box.append(make('div', {className: 'choices'}, ...choices));
+  return box;
+}
+const table = (heads, rows, empty) => rows.length
+  ? make('table', {}, make('thead', {}, make('tr', {}, ...heads.map(h => make('th', {scope: 'col', textContent: h})))),
+      make('tbody', {}, ...rows.map(cells => make('tr', {}, ...cells.map(cell => make('td', {}, cell))))))
+  : make('p', {className: 'soft', textContent: empty});
+function answerForm(item) {
+  if (!item.canAnswer) return item.answered ? 'Answered' : item.left;
+  const input = make('input', {ariaLabel: 'Answer', placeholder: 'Reply as the curator'});
+  return make('form', {style: 'padding:0;border:0', onsubmit: event => { event.preventDefault(); if (input.value.trim()) post('/answer', {id: item.id, text: input.value.trim()}); }},
+    input, make('button', {textContent: 'Reply'}));
+}
+function render(state) {
+  log.replaceChildren(...state.chat.map(item => item.from === 'person' ? make('div', {className: 'msg me', textContent: item.text})
+    : item.from === 'note' ? make('div', {className: 'msg note', textContent: item.text}) : reply(item)));
+  log.scrollTop = log.scrollHeight;
+  $('status').textContent = state.status;
+  $('repeat').disabled = !state.canRepeat;
+  $('resume').disabled = !state.canResume;
+  $('queue').replaceChildren(table(['Question', 'Place', 'Time left', 'Answer'], state.queue.map(q => [q.text ?? 'Tapped “Ask a person”', q.place ?? '—', q.left, answerForm(q)]), 'No question is waiting.'));
+  $('turns').replaceChildren(table(['Message', 'Kind', 'Result'], state.turns.map(t => [t.id, t.kind, t.result]), 'No message yet.'));
+  $('outgoing').replaceChildren(...(state.outgoing.length ? state.outgoing.map((request, i) => make('details', {},
+    make('summary', {textContent: (i + 1) + '. ' + request.summary}), make('pre', {textContent: JSON.stringify(request.body, null, 2)}))) : [make('p', {className: 'soft', textContent: 'No reply yet.'})]));
+}
+$('form').onsubmit = event => { event.preventDefault(); const text = $('text').value.trim(); if (text) { $('text').value = ''; post('/send', {kind: 'text', text}); } };
+$('repeat').onclick = () => post('/repeat');
+$('later').onclick = () => post('/later');
+$('resume').onclick = () => post('/resume');
+render(await (await fetch('/state')).json());
+</script>
+</body>
+</html>

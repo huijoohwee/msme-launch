@@ -37,6 +37,8 @@ export async function bindDirectory(snapshot, {editionCache, shared} = {}) {
 
   const rawWalks = JSON.parse(readFileSync(join(root, 'data', snapshot.sample ? 'sample-walks.json' : 'walks.json'), 'utf8')).walks;
   const walks = editionWalks(rawWalks, snapshot.listings, deps.decodePolyline6ToLngLatPairs, deps.sphericalDistanceMeters);
+  // Local hosts can state how many records the curator holds back. Public builds do not carry this count.
+  const submitted = JSON.parse(readFileSync(join(root, 'data', snapshot.sample ? 'sample.json' : 'launches.json'), 'utf8')).length;
   const cache = editionCache ?? new Map();
   const currentEdition = snapshot.sample ? 'sample' : 'live';
 
@@ -47,6 +49,7 @@ export async function bindDirectory(snapshot, {editionCache, shared} = {}) {
     distanceMeters: (a, b) => deps.sphericalDistanceMeters(a, b, 6371008.8),
     openStreetMapPointLink: deps.openStreetMapPointLink,
     planningAreas: deps.planningAreas,
+    withheld: Math.max(0, submitted - snapshot.listings.length),
     async resolveEdition(targetEdition) {
       if (targetEdition === currentEdition) return api;
       if (!cache.has(targetEdition)) {
