@@ -27,7 +27,7 @@ The rail model averages matched exit coordinates and estimates rides, boarding a
 
 ## Street networks
 
-The [sample street network](../data/sample-streets.json) is a fictional product fixture compiled from [invented streets](../test/fixtures/sample-streets.osm.json). It carries no map credit. No real street network is admitted for the live or shared review edition. A real extract needs a reviewed source, source date, ODbL attribution and exclusion counts before use.
+The [sample street network](../data/sample-streets.json) is a fictional product fixture compiled from [invented streets](../test/fixtures/sample-streets.osm.json). It carries no map credit. No real street network is committed or admitted for the live edition. The private venue review accepts a curator's compiled file through `--streets`. That file stays outside Git, and its credit appears with the journeys. A real extract needs a reviewed source, source date, ODbL attribution and exclusion counts before use.
 
 ## Shared ownership and coverage
 

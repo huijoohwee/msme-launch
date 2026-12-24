@@ -18,6 +18,16 @@ const choice = (name, label, options) => {
   wrap.append(select);
   return {wrap, select};
 };
+// The credit sits above the list so it shows whenever streets or a route are on the map.
+function streetCredit({attribution, licence, sourceDate}) {
+  const node = el('p', undefined, 'journey-credit');
+  const link = (text, href) => Object.assign(el('a', text), {href, target: '_blank', rel: 'noopener noreferrer'});
+  const [name, url] = licence.split(/ (?=https:\/\/)/);
+  node.append('Streets: ', attribution.includes('OpenStreetMap contributors')
+    ? link(attribution, 'https://www.openstreetmap.org/copyright') : attribution,
+  ' · ', sourceDate, ' · ', url ? link(name, url) : licence);
+  return node;
+}
 const places = count => count + (count === 1 ? ' place' : ' places');
 const distance = (a, b) => sphericalDistanceMeters(a, b, 6371008.8);
 
@@ -36,6 +46,7 @@ export function mountJourneys(host, {row, rows, mapView, getActiveWalk, getVisib
   options.append(basis.wrap, limit.wrap, stairs, reach.wrap);
   const status = el('p'); status.setAttribute('role', 'status');
   const notes = el('p');
+  const credit = network && covered ? [streetCredit(network)] : [];
   let drawn = null;
   const clear = () => { if (drawn && getActiveWalk() === drawn) { const last = drawn; drawn = null; onToggleWalk(last); } drawn = null; };
   const list = createMapRouteList(document, {
@@ -56,8 +67,10 @@ export function mountJourneys(host, {row, rows, mapView, getActiveWalk, getVisib
     const straight = basis.select.value === 'straight-line';
     stairs.hidden = straight; reach.wrap.hidden = straight;
     const visible = new Set(getVisible().map(item => item.id));
-    const result = journeys.list({slug: row.id, basis: basis.select.value, maxMinutes: Number(limit.select.value),
-      avoidStairs: avoid.checked, only: visible});
+    const request = {slug: row.id, basis: basis.select.value, maxMinutes: Number(limit.select.value), avoidStairs: avoid.checked};
+    const result = journeys.list({...request, only: visible});
+    // A nearby place in the next planning area is easy to miss when an area filter is on.
+    const filtered = journeys.list({...request, only: new Set(rows.filter(item => !visible.has(item.id)).map(item => item.id))}).journeys.length;
     list.setRoutes(result.journeys.map(item => ({
       id: item.id, label: item.name + ' · ' + item.category, estimated: straight,
       detail: (straight ? '~' : '') + estimateWalkMinutes(item.meters) + ' min · ' + formatDistance(item.meters),
@@ -69,10 +82,10 @@ export function mountJourneys(host, {row, rows, mapView, getActiveWalk, getVisib
     status.textContent = [places(result.journeys.length) + ' within ' + limit.select.value + ' min',
       beyondLimit.length && beyondLimit.length + ' farther', unreachable.length && unreachable.length + ' with no connected route',
       offNetwork.length && offNetwork.length + ' outside street coverage', noLocation.length && noLocation.length + ' without a location',
+      filtered && filtered + ' more hidden by filters',
     ].filter(Boolean).join(' · ') + '.';
     notes.textContent = [!network ? 'No street map covers this edition yet.' : !covered ? 'No mapped street is within 100 m of this business.' : '',
       ...result.assumptions, 'Uses the current directory filters.',
-      result.network && result.network.attribution + ', ' + result.network.sourceDate + '. ' + result.network.licence,
     ].filter(Boolean).join(' ');
   }
   function drawReach() {
@@ -98,6 +111,6 @@ export function mountJourneys(host, {row, rows, mapView, getActiveWalk, getVisib
     render();
     if (drawn && !list.selected) clear();
   });
-  host.append(options, status, list.element, notes);
+  host.append(...credit, options, status, list.element, notes);
   render();
 }

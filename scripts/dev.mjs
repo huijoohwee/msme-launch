@@ -7,9 +7,13 @@ import {assertDevCheckout} from 'agentic-os/dev-release';
 export function parseDevArgs(args, cwd = process.cwd()) {
   if (args.length === 1 && args[0] === '--sample') return {sample: true};
   const configure = args[0] === '--configure';
-  const input = configure ? args.slice(1) : args;
-  if (input.length === 1 && input[0] === '--shared') return {venues: ['--shared'], configure};
-  if (!input.length && !configure) return {};
+  const given = configure ? args.slice(1) : args;
+  const streets = given.filter(arg => arg.startsWith('--streets='));
+  if (streets.length > 1 || streets[0] === '--streets=') throw Error('Use one --streets=compiled-network.json.');
+  const extra = streets.map(arg => '--streets=' + resolve(cwd, arg.slice(10)));
+  const input = given.filter(arg => !arg.startsWith('--streets='));
+  if (input.length === 1 && input[0] === '--shared') return {venues: ['--shared', ...extra], configure};
+  if (!given.length && !configure) return {};
   const [centre, ...options] = input;
   const transit = options.at(-1);
   if (!centre || centre.startsWith('--') || options.length > 2 || !/^--(rail|gtfs)=.+$/.test(transit ?? '') ||
@@ -20,7 +24,7 @@ export function parseDevArgs(args, cwd = process.cwd()) {
     const split = arg.indexOf('=');
     return arg.slice(0, split + 1) + resolve(cwd, arg.slice(split + 1));
   });
-  return {venues, configure};
+  return {venues: [...venues, ...extra], configure};
 }
 
 export function devConfigPath(root) {
