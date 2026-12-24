@@ -15,7 +15,7 @@ export function createMapSession({
   let phoneFitTimer = 0, phoneSelectionRoomTimer = 0, phoneFitDone = false, autoFit = false, mapInitialized = false;
   let selectionEdge = null, selectionFrame = 0, selectionPlacement = null, compactSelection = null;
   let viewChoices = null, viewNotice = '', malaysiaRequest = 0, regionFocused = false;
-  let needsPhoneSelectionRoom = false;
+  let needsPhoneSelectionRoom = false, cardPressed = false;
   const poi = createMalaysiaPoiSession({review, getView:() => mapView, getState:() => state,
     onRegionalRows, setStatus:text => { if (mapPanel) mapPanel.status.textContent = text; }});
   document.querySelector('.feed').addEventListener('click', event => {
@@ -31,6 +31,7 @@ export function createMapSession({
   }
   function syncSelectionEdge() {
     selectionFrame = 0;
+    if (cardPressed) return;
     setSelectionEdgeVisible(false);
     if (!mapPanel || !selectionEdge || mapPanel.selection.hidden || !state.selected || !state.mapMode) {
       selectionPlacement = null;
@@ -215,6 +216,10 @@ export function createMapSession({
     mapPanel.selection.dataset.agenticMapSelectionOverlay = 'true';
     mapPanel.selection.classList.add('agentic-panel-card');
     mapPanel.viewport.append(svg, mapPanel.selection);
+    // A card that moves between press and release loses the tap. A touch click can follow its release.
+    mapPanel.selection.addEventListener('pointerdown', () => { cardPressed = true; });
+    for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => cardPressed &&
+      window.setTimeout(() => { cardPressed = false; queueSelectionEdge(); }, 50), true);
     if (typeof ResizeObserver === 'function') {
       const observer = new ResizeObserver(() => { makeSelectionRoom(); queueSelectionEdge(); });
       observer.observe(mapPanel.viewport);

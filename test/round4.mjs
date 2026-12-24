@@ -11,6 +11,34 @@ async function open(browser,width,{init,serviceWorkers='allow'}={}) {
 }
 const selected=page=>page.getByRole('region',{name:'Selected business'});
 
+// The card follows its pin. A press that starts on a card button must still end there while the map moves.
+export async function checkSteadyCard(browser,url) {
+  for (const touch of [false,true]) {
+    const {ctx,page,errors}=await open(browser,360);
+    await page.goto(url+'/#map?area=Tiong+Bahru&listing=common-loaf');
+    await page.locator('.feed[data-agentic-sheet-position=collapsed]').waitFor();
+    const show=selected(page).getByRole('button',{name:'Show in list'});
+    await show.click({trial:true});
+    const box=await show.boundingBox(), point={x:box.x+box.width/2,y:box.y+box.height/2};
+    const cdp=await ctx.newCDPSession(page);
+    const send=type=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchStart' ? [point] : []});
+    if (touch) await send('touchStart'); else { await page.mouse.move(point.x,point.y); await page.mouse.down(); }
+    const held=await show.boundingBox();
+    await page.evaluate(async()=>{
+      const pin=document.querySelector('.agentic-map-marker[data-id=common-loaf]'), top=()=>pin.getBoundingClientRect().top;
+      const start=top(); document.querySelector('.maplibregl-ctrl-zoom-in').click();
+      while (Math.abs(top()-start)<=4) await new Promise(requestAnimationFrame);
+      for (let last; last!==top();) { last=top(); await new Promise(done=>setTimeout(done,100)); }
+    });
+    assert.deepEqual(await show.boundingBox(),held,'The card holds still while pressed');
+    if (touch) await send('touchEnd'); else await page.mouse.up();
+    await page.waitForFunction(()=>document.activeElement?.closest('#card-common-loaf'));
+    await page.locator('#card-paper-harbour').getByText('Locate on map').click();
+    assert.deepEqual(errors,[]);
+    await ctx.close();
+  }
+}
+
 // ML-V18: one link per map selection, history per selection, bad links open the plain map.
 export async function checkSelectionLink(browser,url,width) {
   const {ctx,page,errors,sent}=await open(browser,width);
@@ -188,6 +216,7 @@ async function checkShare(browser,url,width) {
 
 export async function checkRound4(browser,url,width,day) {
   await checkSelectionLink(browser,url,width);
+  if (width===360) await checkSteadyCard(browser,url);
   await checkExamples(browser,url,width);
   await checkAlternatives(browser,url,width);
   await checkEditionDate(browser,url,width,day);
