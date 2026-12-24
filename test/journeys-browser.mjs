@@ -9,6 +9,28 @@ import {root} from '../scripts/owners.mjs';
 import {serve} from '../scripts/serve.mjs';
 import {snapshotFor} from '../scripts/snapshot.mjs';
 
+// On a phone the drawn route, both places and its label stay in view above the card, and the chosen row stays in the card.
+async function checkRouteInView(page, ids, when) {
+  let last;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    last = await page.evaluate(ids => {
+      const box = node => { const {left, right, top, bottom} = node.getBoundingClientRect(); return {left, right, top, bottom, x: (left + right) / 2, y: (top + bottom) / 2}; };
+      const map = box(document.querySelector('#map')), card = box(document.querySelector('#selection'));
+      const pins = ids.map(id => document.querySelector(`#map .agentic-map-marker[data-id="${id}"], #map [data-place-id="${id}"] circle`)).map(box);
+      const label = box(document.querySelector('.agentic-map-route-callout')), row = box(document.querySelector('#selection [aria-pressed="true"]:is(.agentic-map-routes *, .walk-actions *)'));
+      const free = Math.min(card.top, innerHeight);
+      return {card, label, row, pins, innerHeight, ok: pins.every(pin => pin.x > map.left && pin.x < map.right && pin.y > map.top && pin.y < free) &&
+        label.bottom <= free && row.y > card.top && row.y < card.bottom && card.bottom <= Math.min(map.bottom, innerHeight)};
+    }, ids);
+    if (last.ok) {
+      assert.equal(await page.locator('.agentic-map-selection-edge').getAttribute('visibility'), 'hidden', 'Only the route is drawn');
+      return;
+    }
+    await page.waitForTimeout(50);
+  }
+  assert.fail('Route is covered ' + when + ': ' + JSON.stringify(last));
+}
+
 // V5: the map list, drawn line and agent tool agree, offline, by keyboard, on a phone and without WebGL.
 async function checkJourneys(browser, url, expected, {width, svg = false, colorScheme = 'light'}) {
   const ctx = await browser.newContext({viewport: {width, height: width < 500 ? 844 : 900}, hasTouch: width < 500,
@@ -45,11 +67,20 @@ async function checkJourneys(browser, url, expected, {width, svg = false, colorS
     assert.equal(await row.getAttribute('aria-pressed'), 'true');
     const callout = page.locator('.agentic-map-route-callout');
     await callout.filter({hasText: quick.meters + ' m'}).waitFor();
+    const ends = ['common-loaf', 'paper-harbour'];
+    if (width < 500) await checkRouteInView(page, ends, 'by a street journey');
     // A saved walk and a street journey never appear active together.
     const saved = card.getByRole('button', {name: /^Walk to Paper Harbour/});
     await saved.click();
     assert.equal(await saved.getAttribute('aria-pressed'), 'true');
     assert.equal(await row.getAttribute('aria-pressed'), 'false');
+    if (width < 500) {
+      await checkRouteInView(page, ends, 'by a saved walk');
+      await page.setViewportSize({width, height: 640});
+      await checkRouteInView(page, ends, 'on a shorter screen');
+      await page.setViewportSize({width, height: 844});
+      await checkRouteInView(page, ends, 'after the screen grows');
+    }
     await row.click();
     assert.equal(await saved.getAttribute('aria-pressed'), 'false');
     await card.getByLabel('Avoid stairs').check();
@@ -132,7 +163,7 @@ try {
   const expected = {quick: await read({}), level: await read({avoidStairs: true})};
   browser = await chromium.launch({headless: true, ...(process.env.CHROME_PATH ? {executablePath: process.env.CHROME_PATH} : {channel: 'chrome'}),
     args: ['--enable-unsafe-swiftshader']});
-  await Promise.all([{width: 360}, {width: 1280}, {width: 1280, svg: true}, {width: 360, colorScheme: 'dark'}]
+  await Promise.all([{width: 360}, {width: 360, svg: true}, {width: 1280}, {width: 1280, svg: true}, {width: 360, colorScheme: 'dark'}]
     .map(options => checkJourneys(browser, url, expected, options)));
   await Promise.all([360, 1280].map(width => checkVenues(browser, venues.url, expected, width)));
   console.log('Street journeys passed: 360 px, 1280 px, dark, SVG fallback, keyboard, offline, agent parity and venue review');

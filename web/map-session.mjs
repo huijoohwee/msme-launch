@@ -2,6 +2,7 @@ import {createMalaysiaPoiSession} from './malaysia-poi-session.mjs';
 import {createDesignIcon, updatePanelControlGroup} from 'design-icons';
 import {menuOptionClassName} from 'menu-owner';
 import {journeySection} from './listing-view.mjs';
+import {phoneRouteCard} from './map-padding.mjs';
 import {mountGeoViewChoices} from './map-view-choices.mjs';
 import {mountMapFilterOptions, setMapOptionChecked} from './toolbar-controls.mjs';
 export function createMapSession({
@@ -15,7 +16,7 @@ export function createMapSession({
   let phoneFitTimer = 0, phoneSelectionRoomTimer = 0, phoneFitDone = false, autoFit = false, mapInitialized = false;
   let selectionEdge = null, selectionFrame = 0, selectionPlacement = null, compactSelection = null;
   let viewChoices = null, viewNotice = '', malaysiaRequest = 0, regionFocused = false;
-  let needsPhoneSelectionRoom = false, cardPressed = false;
+  let needsPhoneSelectionRoom = false, cardPressed = false, followRoute = true, routeBottom = 0;
   const poi = createMalaysiaPoiSession({review, getView:() => mapView, getState:() => state,
     onRegionalRows, setStatus:text => { if (mapPanel) mapPanel.status.textContent = text; }});
   document.querySelector('.feed').addEventListener('click', event => {
@@ -40,18 +41,20 @@ export function createMapSession({
     const viewport = mapPanel.viewport;
     const width = viewport.clientWidth, height = viewport.clientHeight;
     if (!width || !height) return;
+    const panel = mapPanel.selection, route = activeWalk && phoneRouteCard(viewport), oldLimit = panel.style.maxBlockSize;
+    panel.style.maxBlockSize = route ? route.height + 'px' : '';
+    // The sheet or screen changed under a drawn route. A map the reader has moved stays where they put it.
+    if (route && routeBottom && routeBottom !== route.bottom && followRoute) mapView.fitWalk();
+    routeBottom = route ? route.bottom : 0;
     const targets = viewport.querySelectorAll('.agentic-map-marker[data-id], [data-place-id]');
     const target = [...targets].find(node => node.dataset.id === state.selected || node.dataset.placeId === state.selected);
     if (!target || target.hidden) {
-      setSelectionEdgeVisible(false);
-      mapPanel.selection.style.left = '12px';
-      mapPanel.selection.style.top = '12px';
+      panel.style.left = '12px'; panel.style.top = (route ? route.bottom - panel.offsetHeight : 12) + 'px';
       return;
     }
     const bounds = viewport.getBoundingClientRect(), pinBounds = target.getBoundingClientRect();
     const pinX = pinBounds.left + pinBounds.width / 2 - bounds.left;
     const pinY = pinBounds.top + pinBounds.height / 2 - bounds.top;
-    const panel = mapPanel.selection;
     const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
     let visibleHeight = height;
     if (phone.matches) {
@@ -61,7 +64,7 @@ export function createMapSession({
         visibleHeight = clamp(sheetBounds.top - bounds.top, 0, height);
       }
     }
-    if (compactSelection && (compactSelection.id !== state.selected ||
+    if (compactSelection && (route || compactSelection.id !== state.selected ||
         compactSelection.width !== width || compactSelection.height !== visibleHeight)) {
       panel.style.inlineSize = ''; compactSelection = null;
     }
@@ -121,8 +124,8 @@ export function createMapSession({
       old.left >= inset && old.left <= maxLeft && old.top >= inset && old.top <= maxTop && !coversSelected(old) &&
       overlaps(old, controls) <= overlaps(candidates[0], controls) &&
       overlaps(old, groups) <= overlaps(candidates[0], groups);
-    const candidate = stable ? old : candidates[0];
-    const coversControls = overlaps(candidate, controls);
+    const candidate = route ? {left: centeredLeft, top: maxTop} : stable ? old : candidates[0];
+    const coversControls = !route && overlaps(candidate, controls);
     if (!compactSelection && panelWidth > 240 && (coversControls || !phone.matches && overlaps(candidate, groups))) {
       panel.style.inlineSize = 'min(15rem, calc(100% - 1rem))';
       compactSelection = {id: state.selected, width, height: visibleHeight, reason: coversControls ? 'controls' : 'groups'};
@@ -146,7 +149,6 @@ export function createMapSession({
         mapPanel.element.insertBefore(panel, mapPanel.status);
       }
       selectionPlacement = null;
-      setSelectionEdgeVisible(false);
       return;
     }
     if (panel.dataset.selectionLayout === 'docked') {
@@ -160,6 +162,7 @@ export function createMapSession({
     selectionPlacement = {id: state.selected, pinX, pinY, width, visibleHeight, panelWidth, panelHeight, left, top};
     panel.style.left = Math.round(left) + 'px';
     panel.style.top = Math.round(top) + 'px';
+    if (route && panel.style.maxBlockSize !== oldLimit) panel.querySelector('.agentic-map-routes [aria-pressed="true"], .walk-actions [aria-pressed="true"]')?.scrollIntoView({block: 'nearest'});
     const panelBounds = panel.getBoundingClientRect();
     const edgeX = clamp(pinX, panelBounds.left - bounds.left, panelBounds.right - bounds.left);
     const edgeY = clamp(pinY, panelBounds.top - bounds.top, panelBounds.bottom - bounds.top);
@@ -171,7 +174,8 @@ export function createMapSession({
     selectionEdge.path.setAttribute('d', `M ${pinX} ${pinY} Q ${controlX} ${controlY} ${edgeX} ${edgeY}`);
     const insidePanel = pinX >= panelBounds.left - bounds.left && pinX <= panelBounds.right - bounds.left &&
       pinY >= panelBounds.top - bounds.top && pinY <= panelBounds.bottom - bounds.top;
-    setSelectionEdgeVisible(!insidePanel && pinX >= 0 && pinY >= 0 && pinX <= width && pinY <= height);
+    // Beside a route, the line from the pin to the card would read as part of the route.
+    setSelectionEdgeVisible(!route && !insidePanel && pinX >= 0 && pinY >= 0 && pinX <= width && pinY <= height);
     const selectedMarker = target.closest('.maplibregl-marker');
     for (const marker of viewport.querySelectorAll('.maplibregl-marker')) marker.style.zIndex = '';
     if (selectedMarker) selectedMarker.style.zIndex = '4';
@@ -316,10 +320,7 @@ export function createMapSession({
           if (review) { void onShowList(row.id); return; }
           if (phone.matches) {
             needsPhoneSelectionRoom = false;
-            if (phoneSelectionRoomTimer) {
-              clearTimeout(phoneSelectionRoomTimer);
-              phoneSelectionRoomTimer = 0;
-            }
+            if (phoneSelectionRoomTimer) { clearTimeout(phoneSelectionRoomTimer); phoneSelectionRoomTimer = 0; }
             showSelection(false);
             setSelectionEdgeVisible(false);
             document.querySelector('.phone-bar > button[aria-expanded="false"]')?.click();
@@ -327,7 +328,7 @@ export function createMapSession({
           document.getElementById('card-' + row.id)?.querySelector('.row-title')?.focus();
         }));
         const walkOptions = {row, rows, mapView, getActiveWalk: () => activeWalk, getVisible: () => state.visible,
-          onToggleWalk(walk) { activeWalk = activeWalk === walk ? null : walk; mapView.setWalk(activeWalk); detail.dispatchEvent(new Event('walkchange')); onDrawResults(); return activeWalk; }};
+          onToggleWalk(walk) { activeWalk = activeWalk === walk ? null : walk; followRoute = true; needsPhoneSelectionRoom = Boolean(activeWalk); mapView.setWalk(activeWalk); makeSelectionRoom(); queueSelectionEdge(); detail.dispatchEvent(new Event('walkchange')); onDrawResults(); return activeWalk; }};
         detail.append(header, info, actions, walkingActions(walkOptions), journeySection(walkOptions));
       }
     }
@@ -389,7 +390,8 @@ export function createMapSession({
       mapPanel.element.id = 'map-panel';
       mapPanel.element.dataset.selectionTarget = 'directory.map';
       mapPanel.viewport.id = 'map';
-      for (const type of ['pointerdown', 'keydown']) mapPanel.viewport.addEventListener(type, () => {
+      for (const type of ['pointerdown', 'keydown']) mapPanel.viewport.addEventListener(type, event => {
+        if (!mapPanel.selection.contains(event.target)) followRoute = false;
         if (!autoFit) { cancelPhoneFit(); phoneFitDone = true; }
       });
       mapPanel.selection.id = 'selection';
@@ -468,7 +470,7 @@ export function createMapSession({
       mapPanel.fit.disabled = !state.visible.some(row => row.coords);
       if (pendingWalkTo) {
         activeWalk = mapView.walks.find(walk => walk.fromId === state.selected && walk.toId === pendingWalkTo) ?? null;
-        mapView.setWalk(activeWalk, !camera && Boolean(activeWalk)); pendingWalkTo = null;
+        followRoute = !camera; mapView.setWalk(activeWalk, !camera && Boolean(activeWalk)); pendingWalkTo = null;
         delete mapPanel.selection.dataset.id;
       }
       // A filter refresh after Show in list must leave the sheet open for continued input.
