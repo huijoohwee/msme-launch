@@ -1,20 +1,20 @@
 ---
 title: "MSME Launch — Acquisition diligence for online and offline MSMEs"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.25.0"
-revision: "0.25.0"
-date: "2026-12-23"
+version: "0.26.0"
+revision: "0.26.0"
+date: "2026-12-24"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "MSME Launch product owner"
 continuity_id: "PRD-TAD-ADR-MSME-LAUNCH-001"
-prior_revision: "0.24.0"
-prd_revision: "0.25.0"
-tad_revision: "0.25.0"
-adr_revision: "0.25.0"
-mvp_revision: "0.25.0"
-gtm_revision: "0.25.0"
-grounding_revision: "0.25.0"
+prior_revision: "0.25.0"
+prd_revision: "0.26.0"
+tad_revision: "0.26.0"
+adr_revision: "0.26.0"
+mvp_revision: "0.26.0"
+gtm_revision: "0.26.0"
+grounding_revision: "0.26.0"
 local_rung: "spec-complete"
 delivered_rung: "spec-complete"
 lifecycle_status: "proposed"
@@ -22,8 +22,8 @@ demand_status: "unvalidated"
 runtime_readiness_policy: "fail-closed"
 lane: "authoring"
 universal_scope: false
-worktree_id: "agent/device-0232231d4a19/lean-poi-import"
-agent_id: "codex"
+worktree_id: "agent/device-0232231d4a19/street-routing"
+agent_id: "claude"
 guideline_revision: "3.6.0"
 load_policy: "on-demand"
 source_docs:
@@ -131,6 +131,20 @@ Use Malaysian OpenStreetMap (OSM) points from the HOT Malaysia POI export (HDX r
 
 For commercial listings, obtain independently licensed source records or permissioned business submissions and verify the fields with dated evidence. Record who checked each claim and when, and provide correction and withdrawal routes. Keep private seller material in the buyer’s dossier. Hold unsupported claims and show missing coverage explicitly.
 
+### Places, listings and journeys
+
+A buyer choosing between premises needs to see what is around each one and how long it takes to walk there. Current reach times use straight lines, which can hide a canal, an expressway or a long way round. Saved walking paths cover only prepared pairs.
+
+| Need | Requirement | Completion check |
+|---|---|---|
+| D1 · Place index | Show nearby places by category with source, source date and verification status. Group places that share a location. | Input, admitted and withheld totals reconcile. A category without coverage says so. |
+| D2 · Directory | One filter result drives the map, list and agent reads. Keep the camera and selection when a filter still includes the selected listing. | Stable IDs agree across the three views, including offline. |
+| D3 · Listing | Selecting a listing opens its details, compare, save and share actions, and its nearby places. | Every displayed field resolves to a source record. Withheld fields stay withheld. |
+| D4 · Journeys | From one listing, show walking time and distance along streets to nearby places. Selecting a place draws its route. The buyer can hide journeys, avoid stairs or switch to straight-line estimates. | Each total equals the drawn route. The basis is visible on every row. Off-network and unreachable places show no time. |
+| D5 · Reachable area | Show the streets within 5, 10 or 15 minutes on foot. | The area ends on mapped streets and states its assumptions. |
+
+A computed journey helps plan a visit. It does not establish footfall, an open entrance or step-free access. The buyer confirms those on site under P4.
+
 ## TAD
 
 Reuse the local form and interface patterns, Gateway resolution and Geo planning areas. The [source ledger](docs/data-sources.md) describes the existing POI data. Private Singapore venue review confirms source-to-place linkage and helps scope a catchment. It cannot establish sales, contracts or the right to operate. The buyer dossier is a separate local data class.
@@ -138,6 +152,32 @@ Reuse the local form and interface patterns, Gateway resolution and Geo planning
 **Shared data boundary.** Reuse the pinned `agentic-geo` geography and `agentic-data` edition workflow. Keep OSM-derived POIs in a source-labelled edition with OSM IDs, source and access dates, licence, attribution, input digest and review status. The map, offline list and MCP read the same admitted edition. Preserve attribution in public outputs and exports. Keep independently sourced commercial records and private dossiers separately governed. A link or join to OSM can still create a derivative database, so record the provenance of each field and review the combined use before publication.
 
 The [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) permits commercial use. Public use of a derivative database or a produced work from one can trigger share-alike and access obligations. Offer the derivative database or qualifying alterations under ODbL when required. Follow the OpenStreetMap Foundation attribution guidance and show [OpenStreetMap contributor credit](https://www.openstreetmap.org/copyright) near public maps. Check rights for other content and personal data separately. Separate storage alone does not establish independence. Escalate uncertain joins or publication plans to qualified counsel before release.
+
+### Directory and routing owners
+
+| Owner | Responsibility for D1–D5 | State on 24 December 2026 |
+|---|---|---|
+| Agentic Gateway | Compile a supplied OpenStreetMap JSON extract into a street network, with exclusion counts. Makes no request. | Landed at `87640ea`. |
+| Agentic Data | Hold the reviewed network and place editions with digest, bounds, dates, licence and counts. | No network edition. START is blocked until the repository binds its pinned enforcement action. |
+| Agentic Geo | Validate the network and compute routes, one-to-many times and reachable streets on the device. | Landed at `21b4aa9`. |
+| Agentic Design System | Render the journey list with its basis, markers and route callout. | Route list landed at `cec17d6`. Markers and callout already in use. |
+| Agentic Base | Show listings and stored journey fields in existing table views. | Field contract documented. No code change. |
+| MSME Launch | Choose places, profile and wording. Load routing on demand. Keep publication and consent decisions. | Integrated in lane `street-routing` for the fictional sample edition, with landed owner commits pinned. |
+
+```mermaid
+flowchart LR
+  X[Licensed street extract] -->|compiles| G[Gateway street network]
+  G -->|review and digest| D[Pinned Data edition]
+  D -->|loads on demand| R[Geo routing on device]
+  L[Selected listing and places] -->|asks| R
+  R -->|time, line and basis| V[Map, list and MCP]
+```
+
+Pin each owner by commit in `owners.json` and load the routing module and network only after the buyer opens journeys. Compute in the browser and in the local MCP server from the same edition, so both return the same totals. The selected listing and destinations stay on the device. No routing service, tile service or key is needed.
+
+**Size bound.** A synthetic grid compiled to about 135 bytes per street section before compression, or roughly 3,700 sections in one 500,000-byte file. Start with one locality. Split a larger area into parts with matching border nodes only after the first locality passes.
+
+**Failure behavior.** With no network for an area, keep the current straight-line estimate and label it. With a network, show off-network and unreachable results as missing. Never substitute an estimate silently or sort mixed bases together.
 
 ### Agent and MCP contract v1 · proposed
 
@@ -147,6 +187,7 @@ The [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) permits commercial us
 | review_business_evidence | Bind private deal ID and evidence revision. Return the next field or document checks, relevant observations, source roles, access restrictions and open conflicts for site, digital rights, licences, demand, title and handover. Show verification status separately from evidence type. |
 | compare_acquisition_options | Compare purchase to replacement, standalone setup and the buyer’s required payback on like-for-like scope. Return assumptions, dated quotes, omitted items and basis for each ceiling. |
 | assess_business_deal | Pin the evidence revision and calculator version. Evaluate the buyer’s stated conditions and return their status, top three unresolved items, scenario-derived ceiling or unresolved inputs, and evidence references. |
+| list_listing_journeys | Take one listing ID, place categories, walking limits and a stairs preference. Return place IDs, seconds, metres, access distance, basis, network ID, source date and attribution. Report uncovered areas and omitted places. |
 
 **Optional assistant handoff.** The form and local tools cover the full decision independently. For any compatible MCP host, expose the same read-only methods and approved response fields. Other hosts can use a buyer-reviewed export. Default export contains normalized facts, status, calculation version and source references scoped to the brief. Private source bodies, credentials and personal fields stay outside it. A preview shows exactly what would leave the device. The buyer decides whether to share. Preserve the last approved dossier and report when an assistant proposes changes. Only an accepted revision can change the decision or price ceiling.
 
@@ -175,6 +216,8 @@ flowchart LR
 | A4 · Keep fieldwork and approvals with accountable people | The product links facts to the buyer’s conditions and computes stated scenarios. The buyer or authorised reviewer arranges fieldwork and the buyer decides whether to send an offer, pay or sign. Revisit after the private trial. |
 | A5 · Preserve source ownership and access | Agents and brokers retain control of in-house records. The dossier keeps permitted facts and references alongside independent evidence with source roles and relationships visible. Revisit after an agent-assisted trial tests whether a shareable brief respects source restrictions. |
 | A6 · Separate discovery from verified listings | OSM can support commercial discovery with attribution and applicable share-alike obligations. Independently verify commercial claims and review combined datasets before public release. Revisit when a Malaysian listing edition is proposed for publication. |
+| A7 · Compute journeys on the device | A bounded street network answers walking questions offline, at no provider cost and without disclosing the listing under review. A hosted engine would send that choice to a third party. Revisit if phone timing misses its target or buyers need driving times with turn restrictions. |
+| A8 · Build directory and routing features from owned parts | Existing repositories already own the data, geometry, controls and records. Public products may inform generic requirements only. The product contains no copied material and calls no reference product. Revisit only with operator approval of a licensed dependency. |
 
 ## MVP
 
@@ -184,6 +227,7 @@ flowchart LR
 | R2 · Field check and reviewed case | Within one seven-day observation window after access and evidence are available, a buyer or authorised reviewer completes one site visit or operator walkthrough on a real deal. Missing seller data pauses evidence-dependent valuation. | V3 and V4 show one auditable decision with three risks, a supported ceiling or pricing blockers, and a completed check tied to the result. |
 | R3 · Repeat | Evaluate a contrasting online or hybrid deal after R2 passes. Test a buyer working with an agent or broker where available. | Verify that digital gates catch prohibited transfer, premises-free cases can reach a condition status, and hybrid sales are counted once. Verify the buyer can share a brief without exposing restricted broker material. |
 | R-MY · Malaysian pilot | After source review, select one bounded locality and a small category sample. Reuse the shared edition and existing map/list path. Cap import size and record excluded or ambiguous matches. | Verify map, offline list and MCP agree on IDs, attribution and unverified status. Check sampled locations and document coverage gaps. Hold public commercial listings until rights and independent evidence are reviewed. |
+| R-RT · Street journeys | One Singapore locality, walking only, up to five reviewed venues and one network file under 500,000 bytes. Obtain the extract only after its source and rights are reviewed. | V5 passes. Three routes are walked and compared with the computed line and time. Record mismatches before wider coverage. |
 | R4 · Future community contributions | Defer until private reviews show that field checks produce useful, verifiable findings and a curator can handle permissions, review and disputes. Start with invited contributors checking a narrowly defined public POI fact. | Trial evidence must show dated observations with known scope, screened for duplication and source relationships, correctable by the affected party and retractable. Reassess capacity and privacy before expanding collection or visibility. |
 
 | VCC | Required observation |
@@ -192,6 +236,7 @@ flowchart LR
 | V2 · Decision integrity | Withhold price on unverified cash or term. Test forged, missing and conflicting seller evidence, unresolved title, refused site or platform transfer, licence mismatch, duplicate channel sales and failed handover. The final report must cite what triggered every gate. Verify parity on the mobile/offline form and MCP and preserve existing launch tools. |
 | V3 · Buyer usability | The buyer traces every material number to its source, finds the three highest risks and identifies a next step in two minutes after reviewing the completed brief. Record actual time, error and decision. |
 | V4 · Field evidence loop | Take one suggested check into a real visit or operator walkthrough. Capture it offline, reopen the draft, review it and trace its effect on an assumption, gate or next step. Use a fixture to verify that a single short count stays scoped to its observation window, a verbal assurance leaves written consent open and a conflicting observation remains visible. Confirm optional exports omit private notes, raw attachments and restricted broker material. In a fixture with a brochure and a contrary dated third-party visit, verify that both sources and their limits remain visible and that a contributor with a disclosed seller relationship is labeled accordingly. |
+| V5 · Journeys | Totals equal the drawn line within 1 m. The map, list and MCP agree on IDs, seconds and basis. Test a barrier, a one-way passage, stairs avoidance, a place off the network, an unreachable place and an area without data. Journeys work offline after first load, on a 360 px phone and by keyboard. Record query time on a named phone against a proposed 200 ms target. Initial load stays within budget with routing closed. |
 
 **Future community contributions.** Invite dated factual checks such as an entrance being open during a stated window, pickup instructions at a public location or the presence of a posted notice. Review the observation, method, permissions, any relationship to the business and corroborating evidence before a public record changes. Keep a correction and withdrawal route with version history. Keep seller files, proprietary comparables and private deal details out of community submissions. Hold unverified reports in review. Exclude ratings, hearsay, inferred footfall and legal or financial assessments. Until R4 is accepted, third-party observations belong in the private case.
 
@@ -214,6 +259,10 @@ Choose a per-deal offer for the trial because purchases are episodic. Keep price
 
 Keep Singapore as the initial market. Test whether attributed discovery leads help buyers plan checks in one Malaysian locality before offering a commercial listing service. Track verified matches, stale or ambiguous records, coverage gaps and reviewer effort. Obtain permission for commercial source reuse and review ODbL obligations before any public directory or MCP export. Demand and commercial viability remain unvalidated.
 
+### Journey hypothesis
+
+Buyers comparing premises may choose a different site check once they see street walking times. Test this with the R2 case: ask the buyer to pick a site check first with straight-line estimates and then with street journeys, and record whether the choice or question changes. Include journeys in the free pilot. Demand and willingness to pay remain unvalidated.
+
 ### Comparison and willingness-to-pay test
 
 Use an authorized redacted case. Test the buyer’s usual workflow with their preferred assistant, prompts and spreadsheet or other tools. Compare it with the standalone product and, where the buyer wants it, the product plus that same assistant. Give each workflow equivalent evidence, task and time budget. Vary the order or use matched cases to reduce carryover. Have a reviewer score the briefs against the same arithmetic, transfer-rights and provenance checklist before seeing which workflow produced them.
@@ -222,7 +271,7 @@ Measure time to a reviewable decision, material unsupported conclusions and whet
 
 ## Pitch Deck
 
-**Private draft · V1 · PRD-TAD-ADR-MVP-GTM-MSME-LAUNCH-001@0.25.0.** One decision for a prospective reviewer. Commit one redacted case to R2. Presented slot is five minutes, with three minutes speaking, 30 seconds Reveal fallback and 90 seconds for Q&A. Stage 0. The register doubles as the draft claim manifest. Claims are text-only except the fixture concept.
+**Private draft · V1 · PRD-TAD-ADR-MVP-GTM-MSME-LAUNCH-001@0.26.0.** One decision for a prospective reviewer. Commit one redacted case to R2. Presented slot is five minutes, with three minutes speaking, 30 seconds Reveal fallback and 90 seconds for Q&A. Stage 0. The register doubles as the draft claim manifest. Claims are text-only except the fixture concept.
 
 | Order / role | Beat · seconds | Claim, source and label |
 |---|---|---|
@@ -289,11 +338,11 @@ In the kiosk fixture the open items are **1. Sales and margin evidence**, **2. S
 | C01 · Pain | Covered | Product owner · P1–P6 · observe one buyer. |
 | C02 · Market | Deferred | Product owner · reconcile two sizing methods after buyer evidence. |
 | C03 · Offer | Covered | Product owner · compare usual AI-assisted workflow, standalone product and optional combined workflow. |
-| C04 · Experience | Covered | Engineer · V1/V3/V4 · verify offline and mobile field capture. |
+| C04 · Experience | Covered | Engineer · V1/V3/V4/V5 · verify offline and mobile field capture and journeys. |
 | C05 · Architecture | Covered | Engineer · TAD · verify private data boundary and pinned source. |
 | C06 · Quality | Covered | Engineer · V2 · replay invalid and conflicting evidence. |
 | C07 · Decisions | Covered | Product owner · ADR · revisit at named evidence gates. |
-| C08 · MVP | Covered | Engineer · V1–V4 · keep fixture and real field evidence distinct. |
+| C08 · MVP | Covered | Engineer · V1–V5 · keep fixture and real field evidence distinct. |
 | C09 · Distribution | Covered | Product owner · GTM · recruit only with authorization and record repeat use. |
 | C10 · Operations | Covered | Product owner · measure reviewer time and handover effort. |
 | C11 · Obligations | Covered | Buyer and reviewer · verify signed rights, title and approvals. |
@@ -305,7 +354,7 @@ In the kiosk fixture the open items are **1. Sales and margin evidence**, **2. S
 
 Use the existing registered lane. Keep files under 600 lines, chunks under 500,000 bytes and initial load within 200,000 gzip bytes. Load private review and MCP views on demand. Record runtime verification, release, deployment and demand separately. Require exact candidate, passing checks, publication authority, enforced CSP and confirmed $0 provider cap before deployment. Unknown quota or spend blocks provider effects. Roll back the private feature independently of the existing directory.
 
-Revision 0.25.0 supersedes 0.24.0. It adds the Malaysian POI licensing boundary, independent verification and a bounded pilot. The existing approach pairs agents’ permitted records and expertise with separately attributed third-party observations. Moderated community contributions are deferred to R4. Online, premises-based and hybrid deals remain in scope. Partner use, fieldwork and runtime acceptance await evidence.
+Revision 0.26.0 supersedes 0.25.0. It adds place, directory, listing and street-journey requirements (D1–D5), their owners, decisions A7 and A8, cycle R-RT and check V5. Owner code has landed and is pinned. The consumer integration runs on fictional sample streets. Automated checks cover the V5 cases on 360 px and 1280 px layouts, by keyboard, offline and without WebGL. No reviewed street edition, named-phone timing or field comparison exists yet. Revision 0.25.0 added the Malaysian POI licensing boundary, independent verification and a bounded pilot. The existing approach pairs agents’ permitted records and expertise with separately attributed third-party observations. Moderated community contributions are deferred to R4. Online, premises-based and hybrid deals remain in scope. Partner use, fieldwork and runtime acceptance await evidence.
 
 ## Shared reviewed venue edition
 

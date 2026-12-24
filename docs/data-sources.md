@@ -25,6 +25,10 @@ The rail model averages matched exit coordinates and estimates rides, boarding a
 - The regular map offers optional [OpenFreeMap](https://openfreemap.org/) tiles. Attribute the tile service and [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) in the online view. OpenStreetMap data uses the [Open Database Licence](https://opendatacommons.org/licenses/odbl/1-0/).
 - When an edition includes saved OpenStreetMap-derived walking paths, it carries their attribution separately. The public branch's [walking-path input](../data/walks.json) is empty in this checkout. Local venue and transit review uses bundled geometry and direct-distance estimates.
 
+## Street networks
+
+The [sample street network](../data/sample-streets.json) is a fictional product fixture compiled from [invented streets](../test/fixtures/sample-streets.osm.json). It carries no map credit. No real street network is admitted for the live or shared review edition. A real extract needs a reviewed source, source date, ODbL attribution and exclusion counts before use.
+
 ## Shared ownership and coverage
 
 The reviewed Singapore hawker, stall and rail-model export is pinned from the private

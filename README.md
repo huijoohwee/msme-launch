@@ -147,7 +147,7 @@ These tools read the public launch and fictional sample editions. Private review
 - **MCP `stdio` (default):** `node scripts/mcp.mjs [--live|--sample|--edition=live|sample] [--profile all|directory|spatial]` (or `npm run mcp`), honouring `MSME_EDITION=live|sample` when CLI edition flags are omitted.
 - **Loopback stateless Streamable HTTP:** `node scripts/mcp.mjs --http --host 127.0.0.1 --port 4180 [--live|--sample|--edition=live|sample] [--profile all|directory|spatial]`. Serves `POST /mcp` (JSON-RPC 2.0 requests and `1..16` batches, `202` on notifications, `<= 256 KiB` wire cap returning `413` above limit), `OPTIONS /mcp` (`204`), `405` (`Allow: POST, OPTIONS`) on `GET` and `DELETE /mcp`, and `GET /healthz` (`200` JSON metadata), guarded by loopback `Origin`/`Host` DNS-rebinding checks (`403`) and strict security headers (`Cache-Control: no-store`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`). Hosted Cloudflare Pages remains pure static files with zero server endpoints.
 - **Browser WebMCP (`web/tools.mjs`):** Lazy-loaded only when `document.modelContext` or `navigator.modelContext` exposes `registerTool`, adding zero initial-load bytes to `dist/`.
-- **CLI (`scripts/query.mjs`):** `npm run query` discovers routes; pass `@today`, `#directory`, `#category`, `#listing`, `#planning-areas`, or `/launch` with `--live`, `--sample`, `--edition=live|sample`, `--area`, `--category`, `--since`, `--query`, `--phrase`, `--sort`, `--slug`, `--radius`, `--region`, or `--point=lng,lat`.
+- **CLI (`scripts/query.mjs`):** `npm run query` discovers routes; pass `@today`, `#directory`, `#category`, `#listing`, `#journeys`, `#planning-areas`, or `/launch` with `--live`, `--sample`, `--edition=live|sample`, `--area`, `--category`, `--since`, `--query`, `--phrase`, `--sort`, `--slug`, `--radius`, `--minutes`, `--stairs=avoid`, `--basis`, `--region`, or `--point=lng,lat`.
 
 By default (`MSME_EDITION=live`), `scripts/mcp.mjs` serves the live snapshot (`data/launches.json`, kept `[]` until approved founder launches publish) and stamps `edition: "live", emptyLiveEdition: true` plus an actionable `hint` when empty. Callers can pass `edition: "sample"` on any `query_launch_directory` or `get_launch_listing` call (or start with `MSME_EDITION=sample` / `--sample`) to lazily query the fictional Singapore sample edition (`data/sample.json` and `data/sample-walks.json`, stamped `edition: "sample", fictionalSample: true`) without modifying live data.
 
@@ -159,6 +159,7 @@ Every tool declares `annotations: {readOnlyHint: true, destructiveHint: false, i
 |---|---|---|
 | `query_launch_directory` | `all`, `directory` | Optional `edition` (`live` or `sample`), `route` (`@today`, `#directory`, `#category`, `/launch`), `day`, `area`, `category`, `since`, `query`, `phrase`, and `sort` (`launch`, `opened`, `name`). `@today` preserves strict alphabetical board order (`name`, `submitted`, `slug`) and rejects `sort`; `#directory` resolves exact published category/area phrases deterministically (`src/phrase.mjs`) with zero model calls and zero public counts or ranks. `/launch` returns `{ok: false, reason: "concierge-only"}`. |
 | `get_launch_listing` | `all`, `directory` | Required `slug` and optional `edition` (`live` or `sample`) and `radiusKm` (`0 < radiusKm <= 50`, default `5`). Returns approved public fields, consented `founderNote`/`openingOffer`/`reviewUrl`/`socialUrls`, `openStreetMapUrl`, up to five nearest same-category `alternatives` (`agentic-geo` `sphericalDistanceMeters`), and validated OSRM pedestrian `walks` with ODbL attribution. |
+| `list_listing_journeys` | `all`, `directory` | Required `slug` and optional `edition`, `categories`, `maxMinutes` (`0 < maxMinutes <= 60`, default `15`), `avoidStairs` and `basis` (`street-network` default, or `straight-line`). Returns walking seconds and metres with the basis, coverage, omitted places, network ID, source date and attribution. An edition without a street network returns labelled straight-line estimates. |
 | `list_planning_areas` | `all`, `spatial` | Optional `region`, `query`, `area`, `point` (`[lng, lat]` WGS84), and `nearestLimit` (`1..10`, default `3`). Queries the 55 URA Master Plan 2019 planning areas with active polygon containment and nearest-area lookup via `agentic-geo` `./boundaries` (`createSgPlanningAreaIndex`, e.g. `[103.832, 1.284] -> Bukit Merah`), preserving Singapore Open Data Licence attribution and the indicative-boundary caveat. |
 
 #### Resources, prompt, skill, and manifests
@@ -166,6 +167,18 @@ Every tool declares `annotations: {readOnlyHint: true, destructiveHint: false, i
 - **Resources:** `msme://edition/info` (edition mode, Singapore date, published categories/areas, routes, and `publicCounts: false` governance invariants) and `msme://planning-areas` (all 55 URA planning areas, 5 regions, and licence metadata).
 - **Prompt:** `discover_openings` (optional `area`, `category`, `day`) guiding read-only discovery with attribution and non-ranking guardrails.
 - **Portable skill & host manifests (outside `dist/`):** [SKILL.md](skills/msme-launch/SKILL.md), [server.json](server.json) (`stdio` + loopback `streamable-http`), [.mcp.json](.mcp.json), [plugins/msme-launch/plugin.json](plugins/msme-launch/plugin.json) ([mcp_config.json](plugins/msme-launch/mcp_config.json)), [.claude-plugin/plugin.json](.claude-plugin/plugin.json), and [.cursor-plugin/plugin.json](.cursor-plugin/plugin.json).
+
+### Walking journeys along streets
+
+Select a business on the map and open **Nearby on foot**. It lists walking times along mapped streets, draws the chosen route and shows streets within 5, 10 or 15 minutes. The routing module and street network load only when that section opens, then work offline. Times are planning estimates.
+
+The sample edition uses [fictional streets](data/sample-streets.json). The live edition has no street network. After reviewing the source and rights of an OpenStreetMap JSON extract, a curator compiles one locality under 500,000 bytes:
+
+```sh
+node scripts/streets.mjs extract.osm.json data/streets.json network-id YYYY-MM-DD
+```
+
+The command makes no request and prints exclusion counts for review. Private venue review keeps straight-line estimates until a reviewed network joins its shared edition.
 
 ### Shared owner boundaries
 
@@ -179,7 +192,7 @@ npm run check
 npm run check:browser
 ```
 
-`npm run check` runs domain, concierge, phrase, daily-rebuild, MCP route-parity, skill/manifest budget, Streamable HTTP, static build, and live MCP `stdio` SDK checks. The browser check needs locally installed Chrome or a Chromium executable selected with `CHROME_PATH`; it exercises fresh `360 px` and `1280 px` contexts, enforced CSP, service-worker offline updates, SVG WebGL fallback, and all three WebMCP tools. The build enforces a 200,000-byte gzip initial-load ceiling and a 500,000-byte maximum for each map or application asset.
+`npm run check` runs domain, concierge, phrase, daily-rebuild, MCP route-parity, skill/manifest budget, Streamable HTTP, static build, and live MCP `stdio` SDK checks. The browser check needs locally installed Chrome or a Chromium executable selected with `CHROME_PATH`; it exercises fresh `360 px` and `1280 px` contexts, enforced CSP, service-worker offline updates, SVG WebGL fallback, and all four WebMCP tools. `npm run check:journeys` covers street journeys on phone, desktop, dark and SVG fallback views. The build enforces a 200,000-byte gzip initial-load ceiling and a 500,000-byte maximum for each map or application asset.
 
 [Daily rebuild and publish](docs/daily-rebuild.md) keeps the board day current. · [Implementation evidence and release gates](docs/handoff.md) · [Product brief](prd-tad-adr-mvp-gtm-msme-launch.md)
 

@@ -43,6 +43,9 @@ Use the deterministic read-only MCP, WebMCP, or CLI tools so agent answers match
 - **Listing and alternatives (`get_launch_listing`):** Pass a permanent `slug` and optional
   `radiusKm` (default `5`) to inspect consented founder notes, opening offers, review links,
   nearby same-category alternatives, and validated OSRM pedestrian walking distances.
+- **Walking journeys (`list_listing_journeys`):** Pass a `slug` and optional `categories`,
+  `maxMinutes`, `avoidStairs`, or `basis`. State the returned basis and coverage with every
+  time, name omitted places, and keep the attribution. Never present an estimate as access.
 - **Closed public intake (`/launch`):** Public submission returns `concierge-only` until pilot
   gates pass. Never fabricate public intake endpoints.
 
