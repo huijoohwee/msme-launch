@@ -1,4 +1,5 @@
 import {board, filterListings, nearbyAlternatives, sortListings, validDay} from './launches.mjs';
+import {createJourneys} from './journeys.mjs';
 import {phraseFilters} from './phrase.mjs';
 import {planningAreasResourcePayload, queryPlanningAreas} from './planning-areas.mjs';
 
@@ -73,6 +74,26 @@ export const listingTool = {
   },
 };
 
+export const journeysTool = {
+  name: 'list_listing_journeys',
+  title: 'List Walking Journeys From a Listing',
+  description: 'List walking times and distances from one listing to other places, along mapped streets where a street network covers them. Every result states its basis, coverage and omitted places. Times are planning estimates and do not establish access.',
+  annotations: READ_ONLY_ANNOTATIONS,
+  inputSchema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['slug'],
+    properties: {
+      edition: {type: 'string', enum: ['live', 'sample']},
+      slug: {type: 'string', minLength: 1, maxLength: 96},
+      categories: {type: 'array', items: {type: 'string', maxLength: 100}, maxItems: 20},
+      maxMinutes: {type: 'number', exclusiveMinimum: 0, maximum: 60},
+      avoidStairs: {type: 'boolean'},
+      basis: {type: 'string', enum: ['street-network', 'straight-line']},
+    },
+  },
+};
+
 export const planningAreasTool = {
   name: 'list_planning_areas',
   title: 'List Singapore Planning Areas',
@@ -92,9 +113,9 @@ export const planningAreasTool = {
 };
 
 export function mcpTools(profile = 'all') {
-  if (profile === 'directory') return [directoryTool, listingTool];
+  if (profile === 'directory') return [directoryTool, listingTool, journeysTool];
   if (profile === 'spatial') return [planningAreasTool];
-  if (profile === 'all') return [directoryTool, listingTool, planningAreasTool];
+  if (profile === 'all') return [directoryTool, listingTool, journeysTool, planningAreasTool];
   throw new RangeError(`Unsupported MCP tool profile: ${profile}`);
 }
 
@@ -145,16 +166,18 @@ function resolveSearchFilters(rows, {area = '', category = '', query = '', phras
 }
 
 export function bindRoutes(snapshot, createResolver, {revision, schemaDigest}, helpers = {}) {
-  const {walks = [], distanceMeters = null, openStreetMapPointLink = null, planningAreas = null, resolveEdition = null} = helpers;
+  const {walks = [], distanceMeters = null, openStreetMapPointLink = null, planningAreas = null, resolveEdition = null, network = null, indexRouting = null} = helpers;
   const currentEdition = snapshot.sample ? 'sample' : 'live';
-  const routes = ['@today', '#directory', '#category', '#listing', '#planning-areas', '/launch'];
+  const routes = ['@today', '#directory', '#category', '#listing', '#journeys', '#planning-areas', '/launch'];
   const manifest = {
     id: 'msme-launch/directory', owner: 'msme-launch', major: 1, revision, schemaDigest, routes,
-    features: ['read-snapshot', 'planning-areas', 'listing-alternatives'], losses: [],
+    features: ['read-snapshot', 'planning-areas', 'listing-alternatives', 'walking-journeys'], losses: [],
     operation: 'discover-launches', input: 'board date, directory filter, slug, or planning-area query',
     output: 'snapshot records, planning areas, or typed refusal', fidelity: 'snapshot', mode: 'read-only', locality: 'device',
   };
   const byId = new Map(snapshot.listings.map(r => [r.id, r]));
+
+  const journeys = createJourneys({network, indexRouting, listings: snapshot.listings, distanceMeters});
 
   const browseDirectory = (input = {}) => {
     const {since = '', sort = 'launch'} = input;
@@ -202,6 +225,9 @@ export function bindRoutes(snapshot, createResolver, {revision, schemaDigest}, h
         walkAttribution: outboundWalks.length ? 'Walking paths © OpenStreetMap contributors, ODbL 1.0' : null,
       };
     },
+    '#journeys': ({slug = '', categories, maxMinutes, avoidStairs, basis} = {}) =>
+      typeof slug !== 'string' || !SLUG_RE.test(slug) || slug.length > 96 ? {ok: false, reason: 'invalid-slug'}
+        : journeys.list({slug, categories, maxMinutes, avoidStairs, basis}),
     '#planning-areas': (input = {}) => queryPlanningAreas(planningAreas ?? {}, input),
     '/launch': () => ({ok: false, reason: 'concierge-only'}),
   };
@@ -216,7 +242,7 @@ export function bindRoutes(snapshot, createResolver, {revision, schemaDigest}, h
     invoke,
     async callTool(name, args = {}) {
       if (!args || typeof args !== 'object' || Array.isArray(args)) return {ok: false, reason: 'invalid-arguments'};
-      if (name === directoryTool.name || name === listingTool.name) {
+      if ([directoryTool.name, listingTool.name, journeysTool.name].includes(name)) {
         const {edition: rawEdition, ...toolArgs} = args;
         if (rawEdition !== undefined && !EDITIONS.has(rawEdition)) {
           return {ok: false, reason: 'invalid-edition', allowed: ['live', 'sample']};
@@ -233,7 +259,7 @@ export function bindRoutes(snapshot, createResolver, {revision, schemaDigest}, h
           const {route = toolArgs.day ? '@today' : '#directory', ...rest} = toolArgs;
           return decorateEditionEnvelope(await invoke(route, rest), snapshot);
         }
-        return decorateEditionEnvelope(await invoke('#listing', toolArgs), snapshot);
+        return decorateEditionEnvelope(await invoke(name === journeysTool.name ? '#journeys' : '#listing', toolArgs), snapshot);
       }
       if (name === planningAreasTool.name) return invoke('#planning-areas', args);
       return {ok: false, reason: 'unknown-tool'};
@@ -274,7 +300,8 @@ export function bindRoutes(snapshot, createResolver, {revision, schemaDigest}, h
               '1. Read msme://edition/info or call list_planning_areas to check published labels and URA 2019 planning-area regions.',
               '2. Call query_launch_directory (@today for alphabetical daily board launches, or #directory with area, category, since, phrase, and sort).',
               '3. Call get_launch_listing on matching slugs to inspect founder notes, opening offers, review links, nearby alternatives, and saved walking paths.',
-              '4. Report only approved snapshot fields with zero popularity rankings or fabricated counts, and include Singapore Open Data Licence attribution when citing planning areas.',
+              '4. Call list_listing_journeys for walking times from a listing. State the basis and coverage with every time, and name omitted places.',
+              '5. Report only approved snapshot fields with zero popularity rankings or fabricated counts, and include Singapore Open Data Licence attribution when citing planning areas.',
             ].join('\n'),
           },
         }],

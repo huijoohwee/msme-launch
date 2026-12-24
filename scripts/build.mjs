@@ -13,6 +13,7 @@ import {reviewSnapshot} from '../src/venues.mjs';
 import {importVenues} from './import-venues.mjs';
 import {snapshotFor} from './snapshot.mjs';
 import {routeIdentity} from './gateway.mjs';
+import {streetNetwork} from './streets.mjs';
 const require=createRequire(import.meta.url);
 const mapRoot=dirname(require.resolve('maplibre-gl/package.json'));
 // ML-N16: the one tile host of the opt-in online map (ML-F26), named with no wildcard.
@@ -51,6 +52,7 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
   const {decodePolyline6ToLngLatPairs}=await ownerImport('agentic-geo','src/routes.mjs');
   const {geographicBounds,sphericalDistanceMeters}=await ownerImport('agentic-geo','src/core.mjs');
   const paths=venues ? [] : editionWalks(walks,snapshot.listings,decodePolyline6ToLngLatPairs,sphericalDistanceMeters);
+  const streets=venues ? null : streetNetwork(sample);
   const reviewCodes = Object.fromEntries(snapshot.listings.filter(row => row.reviewUrl).map(row => {
     const code = qrcode(0, 'M');
     code.addData(row.reviewUrl);
@@ -106,6 +108,7 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
         'directory-boundaries':ownerFile('agentic-geo','src/directory-boundaries.mjs'),
         'geo-owner':ownerFile('agentic-geo','src/core.mjs'),
         'geo-routes':ownerFile('agentic-geo','src/routes.mjs'),
+        'street-routing':ownerFile('agentic-geo','src/routing.mjs'),
         'boundaries-owner':ownerFile('agentic-geo','src/boundaries.mjs'),
         ...Object.fromEntries(Object.entries({'shared-profile':'vendor/shared-ui-profile','shared-type':'vendor/typography','graph-profile':'vendor/graph-profile','base-profile':'vendor/base-profile','shared-collection':'collection-layout','shared-panel':'floating-panel','shared-section':'panel-section','shared-panel-tabs':'skills-commands','shared-calendar':'calendar'})
           .map(([key,file])=>[key,ownerFile('agentic-design-system','site/'+file+'.css')]))},
@@ -115,8 +118,8 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
           ctx.onLoad({filter:/.*/,namespace:'disabled'},args=>args.path==='transit-theme'
             ? {loader:'css',contents:''} : {loader:'js',contents:'export function createRailReach(){throw Error("No transit source")}'} );
         }
-        const generated={'transit-network':transit,'edition-data':{...snapshot,reviewCodes},'edition-walks':paths,'route-identity':identity,'singapore-directory':directory,'malaysia-area-data':malaysiaAreas};
-        ctx.onResolve({filter:/^(transit-network|edition-data|edition-walks|singapore-directory|malaysia-area-data|route-identity)$/},args=>({path:args.path,namespace:'generated'}));
+        const generated={'transit-network':transit,'edition-data':{...snapshot,reviewCodes},'edition-walks':paths,'edition-streets':streets,'route-identity':identity,'singapore-directory':directory,'malaysia-area-data':malaysiaAreas};
+        ctx.onResolve({filter:/^(transit-network|edition-data|edition-walks|edition-streets|singapore-directory|malaysia-area-data|route-identity)$/},args=>({path:args.path,namespace:'generated'}));
         ctx.onLoad({filter:/.*/,namespace:'generated'},args=>({loader:'json',contents:JSON.stringify(generated[args.path])}));
       }}]};
     // Give the bundler shared entry points for the renderer, style and painter instead of shipping a monolith.
@@ -158,7 +161,7 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
     if (!walksEntry) throw Error('Missing offline saved-walk entry');
     addOffline(walksEntry[0]);
     // Offline map browsing must work on the first visit, including lazy Malaysia district packs.
-    for (const entry of ['web/map.mjs','web/malaysia-areas.mjs']) {
+    for (const entry of ['web/map.mjs','web/malaysia-areas.mjs','web/journeys.mjs']) {
       const output = Object.entries(outputs).find(([, item]) => item.entryPoint === entry);
       if (!output) throw Error('Missing offline map entry: ' + entry);
       addOffline(output[0]);
@@ -213,6 +216,7 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
     }
     for(const owner of ['agentic-base','agentic-design-system','agentic-geo','agentic-gateway','agentic-commerce-os']) notices.push(owner+'\n'+await readFile(ownerFile(owner,'LICENSE'),'utf8'));
     if (paths.length) notices.push('Walking paths © OpenStreetMap contributors, ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/). Saved FOSSGIS OSRM foot routes. Source data: https://github.com/huijoohwee/msme-launch/blob/main/data/'+(sample?'sample-walks.json':'walks.json'));
+    if (streets) notices.push(['Street network',streets.id,streets.sourceDate,streets.attribution,streets.licence].join(' · '));
     notices.push(await readFile(ownerFile('agentic-design-system','site/THIRD-PARTY-NOTICES.txt'),'utf8'));
     for(const name of packageNames) {
       const dir=join(root,'node_modules',name);

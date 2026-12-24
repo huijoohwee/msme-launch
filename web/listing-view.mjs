@@ -35,7 +35,8 @@ export function walkingActions({row, rows, mapView, getActiveWalk, onToggleWalk}
   const fit = button('Fit walk', 'agentic-toolbar-item touch-action', () => mapView.setWalk(getActiveWalk()));
   const toggles = [];
   function sync() {
-    const active = getActiveWalk();
+    const active = routes.includes(getActiveWalk()) ? getActiveWalk() : null;
+    for (const [index, toggle] of toggles.entries()) toggle.setAttribute('aria-pressed', String(Boolean(active) && routes[index] === active));
     fit.hidden = !active || !mapView.inView;
     note.hidden = !active;
     if (!active) { note.textContent = ''; return; }
@@ -49,15 +50,27 @@ export function walkingActions({row, rows, mapView, getActiveWalk, onToggleWalk}
     const name = rows.find(item => item.id === walk.toId).name;
     const label = 'Walk to ' + name + ' · ' + formatDistance(walk.meters) + ' · ~' + estimateWalkingMinutes(walk.meters) + ' min';
     const toggle = button(label, 'agentic-toolbar-item touch-action', () => {
-      const next = onToggleWalk(walk);
-      for (const other of toggles) other.setAttribute('aria-pressed', String(other === toggle && Boolean(next)));
-      sync();
+      onToggleWalk(walk); sync();
     });
-    toggle.setAttribute('aria-pressed', String(getActiveWalk() === walk));
     toggles.push(toggle); group.append(toggle);
   }
   group.append(fit, note); sync();
+  queueMicrotask(() => group.parentElement?.addEventListener('walkchange', () => { if (group.isConnected) sync(); }));
   return group;
+}
+
+// The routing module and street network load only when a buyer opens this section.
+export function journeySection(options) {
+  const section = el('details', undefined, 'journeys');
+  section.append(el('summary', 'Nearby on foot'));
+  let loading = null;
+  section.addEventListener('toggle', () => {
+    if (!section.open) return;
+    loading ??= import('./journeys.mjs').then(({mountJourneys}) => mountJourneys(section, options)).catch(error => {
+      loading = null; section.open = false; console.error('Journeys unavailable', error);
+    });
+  });
+  return section;
 }
 
 export function mountTheme(toggle, onChange) {

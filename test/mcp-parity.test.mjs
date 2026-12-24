@@ -22,8 +22,8 @@ test('MCP server version, profiles, and read-only tool annotations match package
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   assert.equal(SERVER_VERSION, pkg.version);
   assert.equal(dispatcher.serverInfo.version, pkg.version);
-  assert.equal(mcpTools('all').length, 3);
-  assert.deepEqual(mcpTools('directory').map(t => t.name), ['query_launch_directory', 'get_launch_listing']);
+  assert.equal(mcpTools('all').length, 4);
+  assert.deepEqual(mcpTools('directory').map(t => t.name), ['query_launch_directory', 'get_launch_listing', 'list_listing_journeys']);
   assert.deepEqual(mcpTools('spatial').map(t => t.name), ['list_planning_areas']);
   assert.throws(() => mcpTools('unknown'), /Unsupported MCP tool profile/);
   for (const tool of mcpTools('all')) {

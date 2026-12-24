@@ -1,6 +1,7 @@
 import {createMalaysiaPoiSession} from './malaysia-poi-session.mjs';
 import {createDesignIcon, updatePanelControlGroup} from 'design-icons';
 import {menuOptionClassName} from 'menu-owner';
+import {journeySection} from './listing-view.mjs';
 import {mountGeoViewChoices} from './map-view-choices.mjs';
 import {mountMapFilterOptions, setMapOptionChecked} from './toolbar-controls.mjs';
 export function createMapSession({
@@ -281,6 +282,7 @@ export function createMapSession({
   }
   function pick(id, fromMap = false, keepList = false, restoredSelection = false) {
     const row = state.visible.find(item => item.id === id && item.coords);
+    if (mapPanel?.selection.dataset.id !== (row?.id ?? '')) mapView?.setStreets?.(null);
     if (activeWalk && activeWalk.fromId !== row?.id) { activeWalk = null; mapView?.setWalk(null); }
     state.selected = row?.id ?? null;
     if (state.selected) cancelPhoneFit();
@@ -319,15 +321,12 @@ export function createMapSession({
           }
           document.getElementById('card-' + row.id)?.querySelector('.row-title')?.focus();
         }));
-        const walks = mapView.online ? [] : [walkingActions({
-          row, rows, mapView, getActiveWalk: () => activeWalk,
-          onToggleWalk(walk) { activeWalk = activeWalk === walk ? null : walk; mapView.setWalk(activeWalk); onDrawResults(); return activeWalk; },
-        })];
-        detail.append(header, info, actions);
-        detail.append(...walks);
+        const walkOptions = {row, rows, mapView, getActiveWalk: () => activeWalk, getVisible: () => state.visible,
+          onToggleWalk(walk) { activeWalk = activeWalk === walk ? null : walk; mapView.setWalk(activeWalk); detail.dispatchEvent(new Event('walkchange')); onDrawResults(); return activeWalk; }};
+        detail.append(header, info, actions, ...(mapView.online ? [] : [walkingActions(walkOptions), journeySection(walkOptions)]));
       }
     }
-    makeSelectionRoom();
+    detail.dispatchEvent(new Event('placeschange')); makeSelectionRoom();
     mapView?.update(state.visible, state.selected, !regionFocused && !poi.automatic && !state.followMap && (autoFit || !mapInitialized));
     if (mapView) mapInitialized = true;
     queueSelectionEdge();
@@ -566,7 +565,7 @@ export function createMapSession({
     hasPendingCamera: () => Boolean(pendingCamera),
     setPending(camera = null, walkTo = null) { pendingCamera = camera; pendingWalkTo = walkTo; },
     camera: () => (state.mapMode ? mapView?.camera?.() : null),
-    walkTo: () => activeWalk?.toId,
+    walkTo: () => mapView?.walks.includes(activeWalk) ? activeWalk.toId : undefined,
     panelFocusLink: () => (!mapPanel?.selection.hidden ? mapPanel?.selection.querySelector('a') : null),
     focusPin: id => mapView?.focusPin(id),
     updateTheme: () => mapView?.updateTheme(),

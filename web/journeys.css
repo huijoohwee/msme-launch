@@ -1,0 +1,9 @@
+.journeys { margin-block-start:6px; border-block-start:1px solid var(--kg-border); font-size:var(--kg-text-xs); }
+.journeys > summary { min-block-size:44px; display:flex; align-items:center; gap:6px; cursor:pointer; font-weight:600; }
+.journeys > summary::before { content:'▸'; }
+.journeys[open] > summary::before { content:'▾'; }
+.journey-options { display:grid; gap:6px; }
+.journey-options label { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; min-block-size:44px; }
+.journey-options select { min-block-size:44px; max-inline-size:100%; padding-inline:8px; border:1px solid var(--kg-border); border-radius:6px; background:var(--kg-app-bg); color:var(--kg-text-primary); font:inherit; }
+.journey-options input { inline-size:20px; block-size:20px; }
+.journeys p { margin:6px 0; line-height:1.5; }

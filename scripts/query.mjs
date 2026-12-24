@@ -50,6 +50,13 @@ if (!route && Object.keys(flags).length === 0) {
     if (flags.point) input.point = flags.point.split(',').map(Number);
     if (flags.limit !== undefined) input.nearestLimit = Number(flags.limit);
   }
+  if (chosenRoute === '#journeys') {
+    if (flags.slug ?? value) input.slug = flags.slug ?? value;
+    if (flags.category) { input.categories = [flags.category]; delete flags.category; }
+    if (flags.minutes !== undefined) input.maxMinutes = Number(flags.minutes);
+    if (flags.stairs !== undefined) input.avoidStairs = flags.stairs === 'avoid';
+    if (flags.basis) input.basis = flags.basis;
+  }
   for (const key of ['area', 'category', 'since', 'query', 'phrase', 'sort']) {
     if (flags[key] !== undefined && input[key] === undefined) input[key] = flags[key];
   }

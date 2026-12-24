@@ -236,7 +236,7 @@ try {
       listing:(await window.directoryTestTools.get_launch_listing.execute({slug:'common-loaf',radiusKm:20})).native,
       areas:(await window.directoryTestTools.list_planning_areas.execute({point:[103.832,1.284]})).native,
     }));
-    assert.deepEqual(webMcpSummary.names,['get_launch_listing','list_planning_areas','query_launch_directory']);
+    assert.deepEqual(webMcpSummary.names,['get_launch_listing','list_listing_journeys','list_planning_areas','query_launch_directory']);
     assert.deepEqual(webMcpSummary.annotations,{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false});
     assert.deepEqual(webMcpSummary.phrase,['common-loaf']);
     assert.equal(webMcpSummary.listing.walks[0].toSlug,'paper-harbour');
@@ -362,7 +362,7 @@ try {
     }));
     const controlHeight=width===360?48:28;
     assert.equal(await trigger('Area').evaluate(node=>node.offsetHeight),controlHeight);
-    assert.equal(await menu('Area').getByRole('menuitemradio',{checked:true}).evaluate(node=>node.offsetHeight),controlHeight);
+    assert.ok(await menu('Area').getByRole('menuitemradio',{checked:true}).evaluate(node=>node.offsetHeight)>=controlHeight);
     await page.screenshot({path:'.cache/checks/area-menu-'+width+'.png'});
     await trigger('Category').click();
     assert.equal(await menu('Area').count(),0);

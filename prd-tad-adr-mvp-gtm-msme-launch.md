@@ -157,12 +157,12 @@ The [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) permits commercial us
 
 | Owner | Responsibility for D1–D5 | State on 24 December 2026 |
 |---|---|---|
-| Agentic Gateway | Compile a supplied OpenStreetMap JSON extract into a street network, with exclusion counts. Makes no request. | Implemented in lane `street-routing`. Not landed. |
+| Agentic Gateway | Compile a supplied OpenStreetMap JSON extract into a street network, with exclusion counts. Makes no request. | In review as pull request 161. Not landed. |
 | Agentic Data | Hold the reviewed network and place editions with digest, bounds, dates, licence and counts. | No network edition. START is blocked until the repository binds its pinned enforcement action. |
-| Agentic Geo | Validate the network and compute routes, one-to-many times and reachable streets on the device. | Implemented in lane `street-routing`. Not landed. |
-| Agentic Design System | Render the journey list with its basis, markers and route callout. | Route list implemented in lane `street-routing`. Markers and callout already in use. |
+| Agentic Geo | Validate the network and compute routes, one-to-many times and reachable streets on the device. | In review as pull request 49. Not landed. |
+| Agentic Design System | Render the journey list with its basis, markers and route callout. | Route list committed in lane `street-routing`. Not pushed. Markers and callout already in use. |
 | Agentic Base | Show listings and stored journey fields in existing table views. | Field contract documented. No code change. |
-| MSME Launch | Choose places, profile and wording. Load routing on demand. Keep publication and consent decisions. | This plan. Integration follows owner landing and pin updates. |
+| MSME Launch | Choose places, profile and wording. Load routing on demand. Keep publication and consent decisions. | Integrated in lane `street-routing` for the fictional sample edition, using candidate owner commits. Pin the landed commits before release. |
 
 ```mermaid
 flowchart LR
@@ -354,7 +354,7 @@ In the kiosk fixture the open items are **1. Sales and margin evidence**, **2. S
 
 Use the existing registered lane. Keep files under 600 lines, chunks under 500,000 bytes and initial load within 200,000 gzip bytes. Load private review and MCP views on demand. Record runtime verification, release, deployment and demand separately. Require exact candidate, passing checks, publication authority, enforced CSP and confirmed $0 provider cap before deployment. Unknown quota or spend blocks provider effects. Roll back the private feature independently of the existing directory.
 
-Revision 0.26.0 supersedes 0.25.0. It adds place, directory, listing and street-journey requirements (D1–D5), their owners, decisions A7 and A8, cycle R-RT and check V5. Owner code exists in unlanded lanes. No street edition, consumer integration or field comparison exists yet. Revision 0.25.0 added the Malaysian POI licensing boundary, independent verification and a bounded pilot. The existing approach pairs agents’ permitted records and expertise with separately attributed third-party observations. Moderated community contributions are deferred to R4. Online, premises-based and hybrid deals remain in scope. Partner use, fieldwork and runtime acceptance await evidence.
+Revision 0.26.0 supersedes 0.25.0. It adds place, directory, listing and street-journey requirements (D1–D5), their owners, decisions A7 and A8, cycle R-RT and check V5. Owner code exists in unlanded lanes. The consumer integration runs on fictional sample streets and candidate owner commits. Automated checks cover the V5 cases on 360 px and 1280 px layouts, by keyboard, offline and without WebGL. No reviewed street edition, named-phone timing or field comparison exists yet. Revision 0.25.0 added the Malaysian POI licensing boundary, independent verification and a bounded pilot. The existing approach pairs agents’ permitted records and expertise with separately attributed third-party observations. Moderated community contributions are deferred to R4. Online, premises-based and hybrid deals remain in scope. Partner use, fieldwork and runtime acceptance await evidence.
 
 ## Shared reviewed venue edition
 

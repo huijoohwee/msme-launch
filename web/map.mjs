@@ -16,9 +16,12 @@ import {mountMalaysiaLayers, svgMalaysiaBoundary} from './malaysia-layers.mjs';
 import {loadMalaysiaStateBoundary} from 'malaysia-admin-owner';
 import {mountMapBoundaryInteraction, mountSvgBoundaryInteraction} from './directory-boundary-interaction.mjs';
 import {createReachLayer} from './transit-map.mjs';
+import {createStreetLayer, streetReachColor} from './street-layer.mjs';
+import {regionPadding, safePadding, sheetOverlap} from './map-padding.mjs';
 import {selectionTargetToken} from './selection-link.mjs';
 import 'map-panel-style';
 import 'map-style';
+import './journeys.css';
 function singaporeOverview() {
   const {geometry} = directory.land.features[0];
   const bounds = geographicBounds(geometry.coordinates.flat(geometry.type === 'Polygon' ? 1 : 2));
@@ -30,47 +33,6 @@ const home = {center: [103.846, 1.33], zoom: 10};
 const GROUP_RADIUS_PX = 32;
 const emptyRoutes = {type: 'FeatureCollection', features: []};
 const pack = {...directory, route: emptyRoutes};
-function sheetOverlap(container) {
-  const dock = container.ownerDocument.querySelector('.agentic-panel-bottom-dock');
-  if (!dock) return 0;
-  const cRect = container.getBoundingClientRect(), dRect = dock.getBoundingClientRect();
-  return dRect.height > 0 ? Math.max(0, Math.round(cRect.bottom - dRect.top)) : 0;
-}
-function safePadding(container, {top = 36, right = 36, bottom = 36, left = 36}) {
-  const maxX = Math.max(0, (container.clientWidth || 0) - 32);
-  const maxY = Math.max(0, (container.clientHeight || 0) - 32);
-  let l = left, r = right, t = top, b = bottom;
-  if (l + r > maxX) { const s = maxX / (l + r || 1); l = Math.floor(l * s); r = Math.floor(r * s); }
-  if (t + b > maxY) { const s = maxY / (t + b || 1); t = Math.floor(t * s); b = Math.floor(b * s); }
-  return {top: t, right: r, bottom: b, left: l};
-}
-// Fit regional bounds into the largest visible part of the map when a shared
-// floating panel overlaps it. The phone sheet is already included in the inset.
-function regionPadding(container) {
-  const rect = container.getBoundingClientRect(), w = container.clientWidth, h = container.clientHeight;
-  const base = safePadding(container, {top:38, right:48, bottom:38 + sheetOverlap(container), left:38});
-  let free = {left:base.left, right:w-base.right, top:base.top, bottom:h-base.bottom};
-  let occluded = base.bottom > 38;
-  const panels = container.ownerDocument.querySelectorAll(
-    '[data-agentic-floating-panel-placement="viewport-overlay"] > .agentic-base-floating-panel');
-  for (const panel of panels) {
-    const box = panel.getBoundingClientRect(), gap = 12;
-    if (!box.width || !box.height || getComputedStyle(panel).visibility === 'hidden') continue;
-    const cut = {left:box.left-rect.left-gap, right:box.right-rect.left+gap,
-      top:box.top-rect.top-gap, bottom:box.bottom-rect.top+gap};
-    if (cut.left >= free.right || cut.right <= free.left || cut.top >= free.bottom || cut.bottom <= free.top) continue;
-    const choices = [
-      {...free, right:Math.min(free.right, cut.left)}, {...free, left:Math.max(free.left, cut.right)},
-      {...free, bottom:Math.min(free.bottom, cut.top)}, {...free, top:Math.max(free.top, cut.bottom)},
-    ].filter(r => r.right-r.left >= 32 && r.bottom-r.top >= 32);
-    if (!choices.length) continue;
-    const area = r => (r.right-r.left)*(r.bottom-r.top);
-    free = choices.sort((a,b) => area(b)-area(a))[0];
-    occluded = true;
-  }
-  return {padding:safePadding(container, {top:Math.round(free.top), right:Math.round(w-free.right),
-    bottom:Math.round(h-free.bottom), left:Math.round(free.left)}), occluded};
-}
 function keepVisibleAnchor(value, oldSize, newSize, inset) {
   return value >= 0 && value <= oldSize ? Math.max(inset, Math.min(value, Math.max(inset, newSize-inset))) : value; }
 // Modern views use Geo's styles and projections. Failed online views return to the local directory.
@@ -112,7 +74,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
   let unmountAreas = null, malaysiaLayers = null, boundaryInteraction = null, boundarySelection = null;
   function selectBoundary(...args) { boundarySelection = args.length ? args : null; void boundaryInteraction?.select(...args); }
   let located = [], selectedId = null, previewId = null, groups = [], groupOf = new Map(), loaded = false;
-  let activeWalk = null, showBadges = false, onFail, reachOverlay = null, reachLayer;
+  let activeWalk = null, showBadges = false, onFail, reachOverlay = null, reachLayer, streetLayer;
   let viewportWidth = container.clientWidth, viewportHeight = container.clientHeight;
   let viewportFrame = 0;
   function syncCallout() {
@@ -149,6 +111,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
   function attach(next) {
     map = next; loaded = false;
     reachLayer = createReachLayer(map, Marker, container, onError);
+    streetLayer = createStreetLayer(map, onError);
     const {zoomIn, zoomOut} = next;
     next.zoomIn = (opts, data) => zoomIn.call(next, {duration: 80, ...opts}, data);
     next.zoomOut = (opts, data) => zoomOut.call(next, {duration: 80, ...opts}, data);
@@ -417,6 +380,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
   return {
     renderer: 'maplibre', updateTheme, update, fit, focusPin, focusRegion, singaporeOverview, selectBoundary, preview, walks,
     setWalk, setBadges, restoreCamera, setView,
+    setStreets(lines) { if (!online && loaded) streetLayer.set(lines); },
     setReach(value) { reachOverlay = value; reachLayer.set(value); }, get online() { return online; }, get viewId() { return viewId; },
     inView: point => isPointInMapViewport(map, point), bounds: () => { const b = map.getBounds(); return [[b.getWest(),b.getSouth()],[b.getEast(),b.getNorth()]]; },
     camera: () => ({center: map.getCenter().toArray(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch()}),
@@ -424,7 +388,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
 }
 function svgDirectory(container, onPick, palette, onPreview, onError) {
   let regionFocus = null, stateBoundary = null;
-  let currentRows = [], ids = null, activeWalk = null, previewId = null, selectedEdgeId = null, reachOverlay = null, selectedId, lastAnchor = null;
+  let currentRows = [], ids = null, activeWalk = null, previewId = null, selectedEdgeId = null, reachOverlay = null, streetLines = null, selectedId, lastAnchor = null;
   const targets = new Map(), callout = createMapRouteCallout(container.ownerDocument, {label: 'Active walking route'});
   let renderedSvg = null, boundaryInteraction = null;
   function frame(svg) {
@@ -483,6 +447,7 @@ function svgDirectory(container, onPick, palette, onPreview, onError) {
       layers.push({polygons:reachOverlay.areas,fill:'rgba(66,181,216,.27)',stroke:'none',fit:false});
       layers.push({lines:reachOverlay.tracks.map(track=>track.coordinates),stroke:'#2451aa',strokeWidth:2,fit:false});
     }
+    if (streetLines) layers.push({lines: streetLines, stroke: streetReachColor, strokeWidth: 4, fit: false});
     const lines = activeWalk ? [activeWalk.coordinates] : [];
     const lineIds = activeWalk ? [activeWalk.fromId + '-' + activeWalk.toId] : [];
     const lineLabels = activeWalk
@@ -592,6 +557,7 @@ function svgDirectory(container, onPick, palette, onPreview, onError) {
     renderer: 'svg', singaporeOverview, selectBoundary: (...args) => boundaryInteraction.select(...args), update, focusRegion(region) { regionFocus = region; fit(); syncSelection(); }, fit() { regionFocus = null; fit(); syncSelection(); }, updateTheme() { fit(true); syncSelection(); },
     focusPin: id => targets.get(id)?.focus(), preview, walks,
     setWalk(walk) { selectedEdgeId = null; activeWalk = walk; fit(); syncSelection(); },
+    setStreets(lines) { if (lines === streetLines) return; streetLines = lines; fit(true); syncSelection(); },
     setBadges() {},
     setReach(value, autoFit = true) { reachOverlay = value; container.classList.toggle('reach-active',Boolean(value)); fit(!autoFit); syncSelection(); },
   };

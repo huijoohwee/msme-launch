@@ -5,6 +5,7 @@ import {execFileSync} from 'node:child_process';
 import {ownerFile, ownerImport, root} from './owners.mjs';
 import {snapshotFor} from './snapshot.mjs';
 import {bindRoutes} from '../src/routes.mjs';
+import {streetNetwork} from './streets.mjs';
 import {editionWalks} from '../web/walks.mjs';
 
 export function routeIdentity() {
@@ -18,12 +19,14 @@ export async function bindDirectory(snapshot, {editionCache, shared} = {}) {
     const {createResolver} = await ownerImport('agentic-gateway', 'resolver.mjs');
     const {openStreetMapPointLink, sphericalDistanceMeters} = await ownerImport('agentic-geo', 'src/core.mjs');
     const {decodePolyline6ToLngLatPairs} = await ownerImport('agentic-geo', 'src/routes.mjs');
+    const {indexRouting} = await ownerImport('agentic-geo', 'src/routing.mjs');
     const {createSgPlanningAreaIndex} = await ownerImport('agentic-geo', 'src/boundaries.mjs');
     const featureCollection = JSON.parse(readFileSync(ownerFile('agentic-geo', 'data/sg/planning-areas/planning-areas.geojson'), 'utf8'));
     const manifest = JSON.parse(readFileSync(ownerFile('agentic-geo', 'data/sg/planning-areas/manifest.json'), 'utf8'));
     const boundaryIndex = createSgPlanningAreaIndex(featureCollection);
     return {
       createResolver,
+      indexRouting,
       openStreetMapPointLink,
       sphericalDistanceMeters,
       decodePolyline6ToLngLatPairs,
@@ -39,6 +42,8 @@ export async function bindDirectory(snapshot, {editionCache, shared} = {}) {
 
   const api = bindRoutes(snapshot, deps.createResolver, deps.identity, {
     walks,
+    network: streetNetwork(Boolean(snapshot.sample)),
+    indexRouting: deps.indexRouting,
     distanceMeters: (a, b) => deps.sphericalDistanceMeters(a, b, 6371008.8),
     openStreetMapPointLink: deps.openStreetMapPointLink,
     planningAreas: deps.planningAreas,

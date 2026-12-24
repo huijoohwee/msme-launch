@@ -1,9 +1,9 @@
 {
   "agentic-os": "282d0832a294fde8e61a7d86fffba1e87d27fbbd",
-  "agentic-design-system": "79d805ec2fff8d8141c49e37034ba92205929242",
+  "agentic-design-system": "c257904a2ed3a5d28f1e3ee2b7f84a0a8235e1b0",
   "agentic-base": "f51fdcd4ff745be7f56287ef2a5804106b9d0f41",
-  "agentic-geo": "86fcf02919d040f64efb741d40272cd161174d4d",
+  "agentic-geo": "3c8d3750fd152286ec3000974c50902c59159273",
   "agentic-graph": "ebe317d845a0601089b742466b29cbe1af714210",
-  "agentic-gateway": "b7f09173f7d6178327ed4797a86166ede7559ad1",
+  "agentic-gateway": "b0c56b79b11b7c8457370484d5da0bbfa880ec89",
   "agentic-commerce-os": "97e30aab98975a2fa777ecd4f25f9a3f3e52109c"
 }
