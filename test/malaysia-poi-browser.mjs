@@ -123,13 +123,20 @@ try {
   await page.goto(url + '/#map');
   await page.locator('.shop-mark').first().waitFor({state:'attached'});
   await page.locator('.agentic-floating-panel-tab .agentic-icon').first().waitFor({state:'attached'});
-  const sizes = await page.evaluate(() => {
-    const mark = document.querySelector('.shop-mark').getBoundingClientRect();
-    const icon = document.querySelector('.agentic-floating-panel-tab .agentic-icon')?.getBoundingClientRect();
-    return {mark: [mark.width, mark.height], icon: icon && [icon.width, icon.height]};
+  const appearance = await page.evaluate(() => {
+    const preview = document.querySelector('.listing-preview');
+    const reference = document.createElement('button');
+    reference.className = 'agentic-toolbar-item'; reference.dataset.iconOnly = '';
+    reference.setAttribute('aria-expanded', 'true'); reference.style.visibility = 'hidden';
+    document.body.append(reference);
+    const measure = node => {
+      const {width, height} = node.getBoundingClientRect(), style = getComputedStyle(node);
+      return {width, height, color:style.color, background:style.backgroundColor, fontSize:style.fontSize};
+    };
+    const result = {preview:measure(preview), reference:measure(reference)};
+    reference.remove(); return result;
   });
-  assert.ok(sizes.icon, 'The shared panel icon is present');
-  assert.deepEqual(sizes.mark, sizes.icon, 'Listing marks use the shared square icon size');
+  assert.deepEqual(appearance.preview, appearance.reference, 'Listing previews match the shared blue square control');
   await page.locator('#detail-drawer button[aria-label="Close"]').first().click();
   await verifyListingTarget(page, 'nea-');
   await page.locator('.maplibregl-ctrl-zoom-out').click();

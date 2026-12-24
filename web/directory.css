@@ -1,18 +1,18 @@
 @import './style.css';
 @import 'transit-theme';
 
-.shop-mark { display:grid; place-items:center; margin:0; inline-size:var(--agentic-icon-size-default); block-size:var(--agentic-icon-size-default); border-radius:var(--agentic-control-radius); background:var(--kg-accent-soft-bg); color:var(--agentic-control-selected-foreground); font-weight:650; font-size:var(--agentic-icon-size-compact); line-height:1 }
+.shop-mark { font-weight:650; pointer-events:none }
 .row .listing-meta { margin-bottom:.35rem }
 .row .row-title { font-size:var(--kg-text-lg) }
 .row h3.row-title { display:block; margin:0; min-block-size:0; min-inline-size:0 }
 .row h3.row-title:hover { text-decoration:none }
 .row > div { min-width:0; overflow-wrap:anywhere }
-.row > .listing-preview.preview-button { display:grid; place-items:center; inline-size:2rem; block-size:2rem; min-inline-size:0; min-block-size:0; padding:0; margin:0; border:0; background:transparent }
-.listing-preview > .shop-mark { pointer-events:none }
-.row > .listing-preview:hover, .row > .listing-preview:focus-visible { background:var(--kg-accent-soft-bg) }
+.row:has(> .listing-preview) { grid-template-columns:var(--agentic-control-height) minmax(0,1fr) }
+.row > .listing-preview { margin:0; color:var(--agentic-control-selected-foreground); background:var(--agentic-control-selected-background) }
+.row > .listing-preview:hover { background:var(--agentic-control-hover-background) }
 @media (pointer:coarse), (max-width:768px) {
   .row:has(> .listing-preview) { grid-template-columns:var(--agentic-control-height-touch) minmax(0,1fr) }
-  .row > .listing-preview.preview-button { inline-size:var(--agentic-control-height-touch); block-size:var(--agentic-control-height-touch) }
+  .row > .listing-preview[data-icon-only] { inline-size:var(--agentic-control-height-touch); block-size:var(--agentic-control-height-touch) }
 }
 .search-field input, #brief-form input, #brief-form textarea, #brief-form select {
   font:inherit; color:var(--kg-text-primary); background:var(--kg-surface-bg); border:var(--agentic-control-border); border-radius:var(--agentic-control-radius); padding:.45em .65em; min-width:0

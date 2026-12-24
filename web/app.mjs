@@ -269,7 +269,7 @@ function resultRow(row) {
   const card = el('article', undefined, 'row'); card.id = 'card-' + row.id; card.dataset.id = row.id; card.setAttribute('aria-label', row.name);
   const actions = saveButton(shortlist, row), preview = actions.querySelector('.preview-button');
   const mark = el('span', row.name.split(/\s+/).filter(word => /[\p{Letter}\p{Number}]/u.test(word)).slice(0, 2).map(word => [...word][0]).join(''), 'shop-mark');
-  mark.setAttribute('aria-hidden', 'true'); preview.classList.add('listing-preview'); preview.title = 'Preview details';
+  mark.setAttribute('aria-hidden', 'true'); preview.classList.add('listing-preview'); preview.dataset.iconOnly = ''; preview.title = 'Preview details';
   preview.replaceChildren(mark); preview.remove();
   const title = review ? Object.assign(el('h3', row.name, 'row-title'), {tabIndex:-1}) : profileLink(row, 'row-title');
   const info = el('div'); info.append(metadata(row, () => { setFilter($('category'), row.category); $('category').dispatchEvent(new Event('change', {bubbles:true})); }), title, el('p', row.summary));
