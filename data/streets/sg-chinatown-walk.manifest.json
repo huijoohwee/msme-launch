@@ -1,0 +1,50 @@
+{
+  "id": "sg-chinatown-walk",
+  "file": "sg-chinatown-walk.json",
+  "sha256": "75f3ca3fc39c0d499e516b19a5228d514c07178fc34c1f6dafdd11274f81b781",
+  "attribution": "© OpenStreetMap contributors",
+  "attributionUrl": "https://www.openstreetmap.org/copyright",
+  "licence": "ODbL-1.0",
+  "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "source": {
+    "publisher": "Geofabrik",
+    "extract": "malaysia-singapore-brunei-261201.osm.pbf",
+    "snapshotAt": "2026-12-01T20:58:13Z",
+    "accessedOn": "2026-12-24",
+    "bytes": 254146409,
+    "sha256": "99592e8b2366f6319099d35a76f3aaa23d650175d1e9b398d41646736cccdd33"
+  },
+  "changes": {
+    "clipBox": [
+      103.8399,
+      1.2765,
+      103.8493,
+      1.288
+    ],
+    "rule": "Kept every OpenStreetMap way tagged highway with at least one node in the box, whole. Dropped everything else.",
+    "clipSha256": "0ed761d4c721a4002b333185477d5fa040e2ae30314b77abafdfb4600fa036a4",
+    "compiler": "scripts/streets.mjs"
+  },
+  "bounds": [
+    103.8386241,
+    1.2738715,
+    103.8522283,
+    1.2894006
+  ],
+  "counts": {
+    "nodes": 1734,
+    "edges": 2221,
+    "ways": 1597,
+    "accepted": 1521,
+    "excluded": {
+      "area": 5,
+      "unknownKind": 9,
+      "noAccess": 62,
+      "incomplete": 0
+    },
+    "closedBarriers": 6,
+    "conditional": 102
+  },
+  "scope": "review",
+  "fieldChecked": false
+}

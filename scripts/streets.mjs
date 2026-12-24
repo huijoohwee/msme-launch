@@ -11,7 +11,7 @@ export function streetNetwork(sample) {
   return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : null;
 }
 
-/** A curator's compiled network for the private venue review. The file stays outside Git. */
+/** A curator's compiled network for the private venue review. Never read by the live edition. */
 export async function venueStreets(path) {
   const bytes = readFileSync(path);
   if (bytes.length >= MAX_BYTES) throw Error('Street network exceeds 500,000 bytes. Use a smaller locality.');

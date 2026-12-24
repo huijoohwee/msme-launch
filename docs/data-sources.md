@@ -27,7 +27,15 @@ The rail model averages matched exit coordinates and estimates rides, boarding a
 
 ## Street networks
 
-The [sample street network](../data/sample-streets.json) is a fictional product fixture compiled from [invented streets](../test/fixtures/sample-streets.osm.json). It carries no map credit. No real street network is committed or admitted for the live edition. The private venue review accepts a curator's compiled file through `--streets`. That file stays outside Git, and its credit appears with the journeys. A real extract needs a reviewed source, source date, ODbL attribution and exclusion counts before use.
+The [sample street network](../data/sample-streets.json) is a fictional product fixture compiled from [invented streets](../test/fixtures/sample-streets.osm.json). It carries no map credit. No real street network is admitted for the live edition. The private venue review accepts a curator's compiled file through `--streets`, and its credit appears with the journeys. A real extract needs a reviewed source, source date, ODbL attribution and exclusion counts before use.
+
+One real network is kept for review: [Chinatown, Singapore](../data/streets/sg-chinatown-walk.json), compiled from an OpenStreetMap extract dated 1 December 2026. It is a derived database under the [Open Database Licence](../data/streets/LICENCE.md), separate from the application code. The [manifest](../data/streets/sg-chinatown-walk.manifest.json) records its source, clip area, digests and exclusion counts. The routes have not been checked on foot. Show it in the local review with:
+
+```sh
+npm run dev -- --shared --streets=data/streets/sg-chinatown-walk.json
+```
+
+The live edition reads only `data/streets.json`, which does not exist. Keep the regional download, the clipped extract and any unreviewed network outside Git.
 
 ## Shared ownership and coverage
 
