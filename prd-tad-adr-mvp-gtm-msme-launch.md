@@ -162,7 +162,7 @@ The [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) permits commercial us
 | Agentic Geo | Validate the network and compute routes, one-to-many times and reachable streets on the device. | Landed at `21b4aa9`. Places beside cut-off paths join a connected street from `223c0d8`. |
 | Agentic Design System | Render the journey list with its basis, markers and route callout. | Route list landed at `cec17d6`. Markers and callout already in use. |
 | Agentic Base | Show listings and stored journey fields in existing table views. | Field contract documented. No code change. |
-| MSME Launch | Choose places, profile and wording. Load routing on demand. Keep publication and consent decisions. | Integrated in lane `street-routing` for the fictional sample edition, with landed owner commits pinned. |
+| MSME Launch | Choose places, profile and wording. Load routing on demand. Keep publication and consent decisions. | Integrated for the fictional sample edition, with landed owner commits pinned. The private venue review accepts a compiled network kept outside Git. |
 
 ```mermaid
 flowchart LR

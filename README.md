@@ -178,7 +178,15 @@ The sample edition uses [fictional streets](data/sample-streets.json). The live 
 node scripts/streets.mjs extract.osm.json data/streets.json network-id YYYY-MM-DD
 ```
 
-The command makes no request and prints exclusion counts for review. Private venue review keeps straight-line estimates until a reviewed network joins its shared edition.
+The command makes no request and prints exclusion counts for review.
+
+Private venue review shows street journeys when it is given a compiled network. Keep that file outside Git. Without it, the review keeps straight-line estimates:
+
+```sh
+npm run dev -- --shared --streets=/private/streets.json
+```
+
+Add `--configure` to make it the local default.
 
 ### Shared owner boundaries
 

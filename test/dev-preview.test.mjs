@@ -34,6 +34,21 @@ test('shared review uses the pinned edition without source paths', () => {
   } finally { rmSync(dir, {recursive: true, force: true}); }
 });
 
+test('a compiled street network is an optional input of the venue review', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'msme-streets-'));
+  try {
+    const path = join(dir, 'config.json'), streets = '--streets=' + join(dir, 'streets.json');
+    const options = parseDevArgs(['--configure', '--shared', '--streets=streets.json'], dir);
+    assert.deepEqual(options, {venues: ['--shared', streets], configure: true});
+    saveDevConfig(path, options.venues);
+    assert.deepEqual(loadDevConfig(path).venues, options.venues);
+    assert.deepEqual(parseDevArgs(['centres.geojson', '--streets=streets.json', '--rail=exits.geojson'], dir).venues,
+      [join(dir, 'centres.geojson'), '--rail=' + join(dir, 'exits.geojson'), streets]);
+    assert.throws(() => parseDevArgs(['--streets=streets.json'], dir), /transit source/);
+    assert.throws(() => parseDevArgs(['--shared', '--streets=a.json', '--streets=b.json'], dir), /one --streets/);
+  } finally { rmSync(dir, {recursive: true, force: true}); }
+});
+
 test('shared data verifies the pinned manifest and content', async () => {
   const {createHash} = await import('node:crypto');
   const {readSharedProject} = await import('../scripts/shared-data.mjs');

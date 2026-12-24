@@ -13,7 +13,7 @@ import {reviewSnapshot} from '../src/venues.mjs';
 import {importVenues} from './import-venues.mjs';
 import {snapshotFor} from './snapshot.mjs';
 import {routeIdentity} from './gateway.mjs';
-import {streetNetwork} from './streets.mjs';
+import {streetNetwork, venueStreets} from './streets.mjs';
 const require=createRequire(import.meta.url);
 const mapRoot=dirname(require.resolve('maplibre-gl/package.json'));
 // ML-N16: the one tile host of the opt-in online map (ML-F26), named with no wildcard.
@@ -24,6 +24,9 @@ export function editionPolicy(venues) {
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
   if (sample && venues) throw Error('conflicting-editions');
+  const streetInput=venues?.filter(arg=>arg.startsWith('--streets=')) ?? [];
+  if (streetInput.length>1) throw Error('Use one street network');
+  venues&&=venues.filter(arg=>!arg.startsWith('--streets='));
   prepareOwners();
   for (const path of ['site/panel-section.js','site/panel-section.css','site/skills-commands.css']) extractAsset('agentic-design-system',path);
   const areas=planningPack();
@@ -52,7 +55,7 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
   const {decodePolyline6ToLngLatPairs}=await ownerImport('agentic-geo','src/routes.mjs');
   const {geographicBounds,sphericalDistanceMeters}=await ownerImport('agentic-geo','src/core.mjs');
   const paths=venues ? [] : editionWalks(walks,snapshot.listings,decodePolyline6ToLngLatPairs,sphericalDistanceMeters);
-  const streets=venues ? null : streetNetwork(sample);
+  const streets=!venues ? streetNetwork(sample) : streetInput.length ? await venueStreets(streetInput[0].slice(10)) : null;
   const reviewCodes = Object.fromEntries(snapshot.listings.filter(row => row.reviewUrl).map(row => {
     const code = qrcode(0, 'M');
     code.addData(row.reviewUrl);
