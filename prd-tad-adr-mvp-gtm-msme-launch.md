@@ -1,20 +1,20 @@
 ---
 title: "MSME Launch — Acquisition diligence for online and offline MSMEs"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.28.0"
-revision: "0.28.0"
+version: "0.29.0"
+revision: "0.29.0"
 date: "2026-12-25"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "MSME Launch product owner"
 continuity_id: "PRD-TAD-ADR-MSME-LAUNCH-001"
-prior_revision: "0.27.0"
-prd_revision: "0.28.0"
-tad_revision: "0.28.0"
-adr_revision: "0.28.0"
-mvp_revision: "0.28.0"
-gtm_revision: "0.28.0"
-grounding_revision: "0.28.0"
+prior_revision: "0.28.0"
+prd_revision: "0.29.0"
+tad_revision: "0.29.0"
+adr_revision: "0.29.0"
+mvp_revision: "0.29.0"
+gtm_revision: "0.29.0"
+grounding_revision: "0.29.0"
 local_rung: "spec-complete"
 delivered_rung: "spec-complete"
 lifecycle_status: "proposed"
@@ -22,7 +22,7 @@ demand_status: "unvalidated"
 runtime_readiness_policy: "fail-closed"
 lane: "authoring"
 universal_scope: false
-worktree_id: "agent/device-0232231d4a19/place-chat-agent"
+worktree_id: "agent/device-0232231d4a19/durable-chat-store"
 agent_id: "claude"
 guideline_revision: "3.6.0"
 load_policy: "on-demand"
@@ -155,7 +155,7 @@ Someone standing outside a shop, or planning a site visit, often asks in WhatsAp
 | W2 · Share a pin | Name the planning area and list up to ten nearest places by straight line, labelled as such. | Order matches the measured distances. A pin outside coverage says so. The pin is deleted once answered. |
 | W3 · Open a place | Show category, area, offer, source, date and verification status, with a link to the same place on the map. | Each fact matches the listing view. A withdrawn place is no longer offered. |
 | W4 · Walk from here | List nearby places by walking time along streets, from the chosen place. | IDs, seconds and metres match the map and MCP. Omitted places are named with the reason. |
-| W5 · Reach a person | “Ask a person” pauses automatic replies and queues the question for the curator. “Stop” ends the conversation. | One confirmation is sent. No further automatic reply follows until the curator returns the conversation or the person writes to restart. |
+| W5 · Reach a person | “Ask a person” pauses automatic replies and queues the question for the curator. “Stop” ends the conversation. | One confirmation is sent. No further automatic reply follows until the curator returns the conversation or the person writes to restart. With `--store`, both hold after a restart. |
 | W6 · Leave a field note (Should) | Turn a dated observation into a draft, show it back, and save it for curator review only after the person confirms. Allow undo. | Nothing is saved without confirmation. The note enters review as an unverified lead under P4. |
 
 The first reply says that messages pass through WhatsApp and asks people not to send documents, identity details or seller files. Exclude reminders, promotions, group chats, payments, bookings and general questions.
@@ -199,9 +199,9 @@ Pin each owner by commit in `owners.json` and load the routing module and networ
 | Owner | Responsibility for W1–W6 | State on 25 December 2026 |
 |---|---|---|
 | Agentic Gateway | Verify and record each message once, build native WhatsApp replies, and enforce the reply window, opt-out, handoff and free monthly allowance. | F6 is built offline. Its joined document records the checks and the pinned release. |
-| MSME Launch | Turn a message into a place question, answer it from the pinned edition, and own the wording and the curator queue. | Built: `src/place-agent.mjs`, `src/places.mjs` and the rehearsal. The queue is held in memory. |
+| MSME Launch | Turn a message into a place question, answer it from the pinned edition, and own the wording and the curator queue. | Built: `src/place-agent.mjs`, `src/places.mjs`, the rehearsal and `src/message-store.mjs`, which keeps receipts and the queue on one computer. |
 | Agentic Geo and Agentic Data | Supply planning areas, distances, routes and place editions. | In use for the fictional sample and private review. |
-| Agentic Database | Hold message receipts and the curator queue on a trusted local host. | Local record contract exists. No chat tables, so a restart clears receipts and the queue. |
+| Agentic Database | None for now. It could take over the store file once it is published. | Its contract changes one record per call, and it has no public copy for CI to pin (A11). |
 
 ```mermaid
 flowchart LR
@@ -219,7 +219,19 @@ flowchart LR
 
 **Gaps closed.** Before this revision “near me” was searched as words, “kopi” found nothing, and no read ranked places from a pin. The pin 1.285, 103.83 resolves to Bukit Merah, while its two closest places are filed under Tiong Bahru, so an area filter missed both. `search_pois` now ranks from a point and accepts a published label or a planning area. Common Loaf to Paper Harbour is 815 m in the saved walk and 667 m on the street network, so chat uses only the street result and names its basis.
 
-**Reply limits.** Keep a choice title within 24 characters and a button within 20. Send one message per question. When the window has closed or the allowance is used, send nothing and keep the question for the curator. The curator can also reply only inside the window, so the queue shows the time left. The Gateway document holds the dated provider rules and their sources.
+**Reply limits.** Keep a choice title within 24 characters and a button within 20. Send one message per question. When the window has closed or the allowance is used, send nothing and keep the question for the curator. The curator can also reply only inside the window, so the queue shows the time left. An answer whose result is unknown shows as “Tried, not confirmed”. The Gateway document holds the dated provider rules and their sources.
+
+**Durable records.** `npm run place-chat -- --store=<private folder>` keeps receipts, conversation state, the monthly count and the curator queue in one SQLite file, using Node's built-in module. Without the option, records stay in memory. `src/message-store.mjs` implements the Gateway's `MessageTurnStore` contract:
+
+| Need | Behavior |
+|---|---|
+| Survive a crash or power cut | Each change is one transaction, written to disk before the Gateway answers 200. A stored message is answered after the restart. A reply cut off while sending becomes `unknown`, keeps its place in the monthly count and is not sent again. |
+| Forget on time | Message text and pins go when the turn is settled, and the phone number when the reply window closes. Receipts and curator questions go after eight days, and field notes stay for review. Deleted text is overwritten in the file and its journal. Retention runs every minute and at start-up, so records kept while the program is off go at the next start. |
+| One writer | The file is locked while open. A second process is refused by name, and the operating system releases the lock after a crash. |
+| Refuse unsafe files | A file from another program, a newer version or a damaged file is refused. |
+| Stay private | The file is readable only by its owner and is not encrypted. The key that turns numbers into sender keys is stored separately. |
+
+A charged-message stop also survives a restart. An operator reopens sending with `reopenSending()` after checking the charge. An unsaved field note stays in memory. Backups and disk snapshots keep what they copied, so exclude the folder from them or apply the same retention.
 
 ### Agent and MCP contract v1 · proposed
 
@@ -270,6 +282,7 @@ flowchart LR
 | A8 · Build directory and routing features from owned parts | Existing repositories already own the data, geometry, controls and records. Public products may inform generic requirements only. The product contains no copied material and calls no reference product. Revisit only with operator approval of a licensed dependency. |
 | A9 · Make chat another reader of the same places | People get the answer in the app they already use, and the map, list, MCP and chat stay consistent. A separate bot with its own data would drift. Revisit if testers finish place questions faster on the web view. |
 | A10 · Answer with rules before models | Place facts need exact IDs, dates and distances. Fixed replies cost nothing, work offline in rehearsal and keep the service to one task, which the provider's assistant rules favour. Revisit if more than one in five test messages needs the clarifying question. |
+| A11 · Keep chat records in one local SQLite file owned by the host | The Gateway contract changes a turn, its conversation and the monthly count together, and a crash between them could lose a stop or miscount a send. Agentic Database changes one record per call, so it cannot do this yet. Node's SQLite module adds no dependency or cost, though Node 22 still marks it experimental. Revisit before running on more than one computer or on a Worker, or when Agentic Database is published with a batch write. |
 
 ## MVP
 
@@ -290,7 +303,7 @@ flowchart LR
 | V3 · Buyer usability | The buyer traces every material number to its source, finds the three highest risks and identifies a next step in two minutes after reviewing the completed brief. Record actual time, error and decision. |
 | V4 · Field evidence loop | Take one suggested check into a real visit or operator walkthrough. Capture it offline, reopen the draft, review it and trace its effect on an assumption, gate or next step. Use a fixture to verify that a single short count stays scoped to its observation window, a verbal assurance leaves written consent open and a conflicting observation remains visible. Confirm optional exports omit private notes, raw attachments and restricted broker material. In a fixture with a brochure and a contrary dated third-party visit, verify that both sources and their limits remain visible and that a contributor with a disclosed seller relationship is labeled accordingly. |
 | V5 · Journeys | Totals equal the drawn line within 1 m. The map, list and MCP agree on IDs, seconds and basis. Test a barrier, a one-way passage, stairs avoidance, a place off the network, an unreachable place and an area without data. Journeys work offline after first load, on a 360 px phone and by keyboard. Record query time on a named phone against a proposed 200 ms target. Initial load stays within budget with routing closed. |
-| V6 · Place chat | The scripted conversation returns the same IDs, order, metres and seconds as the map, list and MCP. A repeated message gets one reply. Test an unknown phrase, a pin outside coverage, a place with no location, an outdated list, a withdrawn place, “Ask a person”, “Stop”, a closed window and a used-up allowance. Every place reply states its basis, date and sample or verification status. No external call or private dossier read occurs, and no pin remains after the answer. |
+| V6 · Place chat | The scripted conversation returns the same IDs, order, metres and seconds as the map, list and MCP. A repeated message gets one reply. Test an unknown phrase, a pin outside coverage, a place with no location, an outdated list, a withdrawn place, “Ask a person”, “Stop”, a closed window and a used-up allowance. Every place reply states its basis, date and sample or verification status. No external call or private dossier read occurs, and no pin remains after the answer. With `--store`, the same cases pass from the file. Kill the process while it handles a message and while it sends, then restart: the first is answered once and the second is never repeated. Search the raw file for deleted text and numbers. |
 
 **Future community contributions.** Invite dated factual checks such as an entrance being open during a stated window, pickup instructions at a public location or the presence of a posted notice. Review the observation, method, permissions, any relationship to the business and corroborating evidence before a public record changes. Keep a correction and withdrawal route with version history. Keep seller files, proprietary comparables and private deal details out of community submissions. Hold unverified reports in review. Exclude ratings, hearsay, inferred footfall and legal or financial assessments. Until R4 is accepted, third-party observations belong in the private case.
 
@@ -427,7 +440,9 @@ In the kiosk fixture the open items are **1. Sales and margin evidence**, **2. S
 
 Use the existing registered lane. Keep files under 600 lines, chunks under 500,000 bytes and initial load within 200,000 gzip bytes. Load private review and MCP views on demand. Record runtime verification, release, deployment and demand separately. Require exact candidate, passing checks, publication authority, enforced CSP and confirmed $0 provider cap before deployment. Unknown quota or spend blocks provider effects. Roll back the private feature independently of the existing directory.
 
-Revision 0.28.0 supersedes 0.27.0. It records the place agent (W1–W6), the four place reads and the rehearsal as built. V6 passes offline on the fictional sample at 360 px and 1280 px. The other parts of the acquisition review are unchanged. No WhatsApp account, number, credential or message was used. Still open: a durable store for receipts and the queue, a test number, invited testers and a real place edition.
+Revision 0.29.0 supersedes 0.28.0. It adds the durable store for receipts and the curator queue, decision A11 and the restart cases in V6, all built and checked offline on one computer. It was not tested through a real power cut. Still open: a test number, invited testers, a real place edition, a store for a Worker, and “Stop” during a handoff, which reaches the curator as an ordinary message.
+
+Revision 0.28.0 superseded 0.27.0. It records the place agent (W1–W6), the four place reads and the rehearsal as built. V6 passes offline on the fictional sample at 360 px and 1280 px. The other parts of the acquisition review are unchanged. No WhatsApp account, number, credential or message was used. Still open at that revision: a durable store for receipts and the queue, a test number, invited testers and a real place edition.
 
 Revision 0.27.0 superseded 0.26.0. It specifies the place agent in chat (W1–W6), the four place reads the README already names, decisions A9 and A10, cycle R-WA, check V6 and the place chat demo. That revision changed no code.
 

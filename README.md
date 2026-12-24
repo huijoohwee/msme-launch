@@ -175,7 +175,11 @@ The four place reads below live in `src/places.mjs`. Every place carries its sou
 
 Run `npm run place-chat` and open the printed address. The page shows a WhatsApp-style chat beside its turns, outgoing requests and curator queue. Every place is fictional. Replies are recorded on this computer and nothing is sent to WhatsApp or any other service. `npm run place-chat -- --script` plays the demo in the terminal and checks each answer against the place reads.
 
-The [Agentic Gateway](https://github.com/huijoohwee/agentic-gateway) message channel verifies each signed message, answers it once and enforces the reply window, opt-out, handoff and monthly allowance. `src/place-agent.mjs` supplies the wording and facts, without a model. The curator queue lasts until the command stops. Connecting a real number needs separate approval.
+The [Agentic Gateway](https://github.com/huijoohwee/agentic-gateway) message channel verifies each signed message, answers it once and enforces the reply window, opt-out, handoff and monthly allowance. `src/place-agent.mjs` supplies the wording and facts, without a model. Records last until the command stops.
+
+To keep them, name a private folder outside any repository: `npm run place-chat -- --store=/absolute/private/folder`. After a restart, handoffs, stops, open questions, saved field notes and the monthly count carry on. The chat itself starts empty, because message text is deleted once answered. Questions for the curator are deleted after eight days; field notes stay. One process can use a folder at a time. `messages.sqlite` holds the records and `rehearsal.json` the key that matches them to senders, so keep both or delete both. To back up, stop the command first and copy the folder. A copy keeps messages that the original later deletes.
+
+Connecting a real number needs separate approval.
 
 #### Resources, prompt, skill, and manifests
 

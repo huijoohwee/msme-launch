@@ -34,6 +34,8 @@ details{border-top:1px solid var(--line);padding:4px 0}summary{cursor:pointer;mi
 pre{margin:0 0 8px;max-height:260px;overflow:auto;font:13px/1.4 ui-monospace,monospace;background:var(--page);padding:10px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere}
 a{color:var(--act)}
 @media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}#phone{height:72vh}}
+/* Too narrow for four columns: each question becomes a block. */
+@media (max-width:640px){#queue thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#queue tr{display:block;padding:8px 0;border-bottom:1px solid var(--line)}#queue td{display:block;border:0;padding:2px 0}}
 </style>
 </head>
 <body>
@@ -102,7 +104,7 @@ const table = (heads, rows, empty) => rows.length
       make('tbody', {}, ...rows.map(cells => make('tr', {}, ...cells.map(cell => make('td', {}, cell))))))
   : make('p', {className: 'soft', textContent: empty});
 function answerForm(item) {
-  if (!item.canAnswer) return item.answered ? 'Answered' : item.left;
+  if (!item.canAnswer) return item.answered ?? item.left;
   const input = make('input', {ariaLabel: 'Answer', placeholder: 'Reply as the curator'});
   return make('form', {style: 'padding:0;border:0', onsubmit: event => { event.preventDefault(); if (input.value.trim()) post('/answer', {id: item.id, text: input.value.trim()}); }},
     input, make('button', {textContent: 'Reply'}));
