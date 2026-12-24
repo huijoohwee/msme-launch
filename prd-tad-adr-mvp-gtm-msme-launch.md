@@ -160,9 +160,9 @@ The [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) permits commercial us
 | Agentic Gateway | Compile a supplied OpenStreetMap JSON extract into a street network, with exclusion counts. Makes no request. | Landed at `87640ea`. |
 | Agentic Data | Hold the reviewed network and place editions with digest, bounds, dates, licence and counts. | No network edition. START is blocked until the repository binds its pinned enforcement action. |
 | Agentic Geo | Validate the network and compute routes, one-to-many times and reachable streets on the device. | Landed at `21b4aa9`. |
-| Agentic Design System | Render the journey list with its basis, markers and route callout. | Route list committed in lane `street-routing`. Not pushed. Markers and callout already in use. |
+| Agentic Design System | Render the journey list with its basis, markers and route callout. | Route list landed at `cec17d6`. Markers and callout already in use. |
 | Agentic Base | Show listings and stored journey fields in existing table views. | Field contract documented. No code change. |
-| MSME Launch | Choose places, profile and wording. Load routing on demand. Keep publication and consent decisions. | Integrated in lane `street-routing` for the fictional sample edition, with landed Gateway and Geo commits. The Design System pin is still an unpublished candidate. Pin its landed commit before release. |
+| MSME Launch | Choose places, profile and wording. Load routing on demand. Keep publication and consent decisions. | Integrated in lane `street-routing` for the fictional sample edition, with landed owner commits pinned. |
 
 ```mermaid
 flowchart LR
@@ -354,7 +354,7 @@ In the kiosk fixture the open items are **1. Sales and margin evidence**, **2. S
 
 Use the existing registered lane. Keep files under 600 lines, chunks under 500,000 bytes and initial load within 200,000 gzip bytes. Load private review and MCP views on demand. Record runtime verification, release, deployment and demand separately. Require exact candidate, passing checks, publication authority, enforced CSP and confirmed $0 provider cap before deployment. Unknown quota or spend blocks provider effects. Roll back the private feature independently of the existing directory.
 
-Revision 0.26.0 supersedes 0.25.0. It adds place, directory, listing and street-journey requirements (D1–D5), their owners, decisions A7 and A8, cycle R-RT and check V5. Owner code exists in unlanded lanes. The consumer integration runs on fictional sample streets with landed Gateway and Geo code and a candidate Design System commit. Automated checks cover the V5 cases on 360 px and 1280 px layouts, by keyboard, offline and without WebGL. No reviewed street edition, named-phone timing or field comparison exists yet. Revision 0.25.0 added the Malaysian POI licensing boundary, independent verification and a bounded pilot. The existing approach pairs agents’ permitted records and expertise with separately attributed third-party observations. Moderated community contributions are deferred to R4. Online, premises-based and hybrid deals remain in scope. Partner use, fieldwork and runtime acceptance await evidence.
+Revision 0.26.0 supersedes 0.25.0. It adds place, directory, listing and street-journey requirements (D1–D5), their owners, decisions A7 and A8, cycle R-RT and check V5. Owner code has landed and is pinned. The consumer integration runs on fictional sample streets. Automated checks cover the V5 cases on 360 px and 1280 px layouts, by keyboard, offline and without WebGL. No reviewed street edition, named-phone timing or field comparison exists yet. Revision 0.25.0 added the Malaysian POI licensing boundary, independent verification and a bounded pilot. The existing approach pairs agents’ permitted records and expertise with separately attributed third-party observations. Moderated community contributions are deferred to R4. Online, premises-based and hybrid deals remain in scope. Partner use, fieldwork and runtime acceptance await evidence.
 
 ## Shared reviewed venue edition
 
