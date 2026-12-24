@@ -5,11 +5,24 @@ import {ownerFile} from '../scripts/owners.mjs';
 
 const owned = process.env.MSME_PREVIEW_URL ? null : await serve({venues:['--shared'], dev:true, port:0});
 const url = process.env.MSME_PREVIEW_URL || owned.url;
+async function verifyCardHit(page, card) {
+  await card.scrollIntoViewIfNeeded();
+  const original = await card.elementHandle(), before = page.url();
+  const point = await card.evaluate(node => {
+    const r = node.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+    return {x, y, hit:document.elementFromPoint(x, y) === node};
+  });
+  assert.equal(point.hit, true, 'The card center must hit the article itself');
+  await page.mouse.click(point.x, point.y);
+  assert.equal(page.url(), before, 'A card annotation must not activate a nested link');
+  assert.equal(await card.evaluate((node, previous) => node === previous, original), true, 'The card stays connected');
+}
 async function verifySelectableTitle(browser) {
   const page = await browser.newPage({viewport:{width:1044,height:953}, colorScheme:'dark'});
   try {
     await page.goto(url + '/#map');
     const card = page.locator('#card-nea-289876');
+    await verifyCardHit(page, card);
     const title = card.getByRole('heading', {name:'Adam Road Food Centre'});
     await title.scrollIntoViewIfNeeded();
     const original = await card.elementHandle();
@@ -39,6 +52,7 @@ async function verifyListingMark(browser, area, id, name) {
     const card = page.locator('#card-' + id);
     await card.waitFor({state:'attached'});
     if (!await card.isVisible()) await page.getByRole('button', {name:'Listings', exact:true}).click();
+    await verifyCardHit(page, card);
     const mark = card.getByRole('figure', {name:name + ' initials'});
     await mark.scrollIntoViewIfNeeded();
     await mark.hover();
