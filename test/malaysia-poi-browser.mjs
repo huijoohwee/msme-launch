@@ -5,24 +5,25 @@ import {ownerFile} from '../scripts/owners.mjs';
 
 const owned = process.env.MSME_PREVIEW_URL ? null : await serve({venues:['--shared'], dev:true, port:0});
 const url = process.env.MSME_PREVIEW_URL || owned.url;
-async function verifyCardHit(page, card) {
-  await card.scrollIntoViewIfNeeded();
-  const original = await card.elementHandle(), before = page.url();
-  const point = await card.evaluate(node => {
-    const r = node.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
-    return {x, y, hit:document.elementFromPoint(x, y) === node};
-  });
-  assert.equal(point.hit, true, 'The card center must hit the article itself');
-  await page.mouse.click(point.x, point.y);
-  assert.equal(page.url(), before, 'A card annotation must not activate a nested link');
-  assert.equal(await card.evaluate((node, previous) => node === previous, original), true, 'The card stays connected');
+async function verifySharedCards(page) {
+  const cards = await page.locator('#results .row').evaluateAll(nodes => nodes.map(card => {
+    const target = card.getAttribute('data-selection-target');
+    const preview = card.querySelector('.listing-preview'), category = card.querySelector('.listing-meta .tag');
+    return {target, valid:Boolean(target && preview instanceof HTMLButtonElement && preview.type === 'button' &&
+      preview.querySelector('.shop-mark') && preview.getAttribute('data-selection-target') === target + '.mark' &&
+      category?.getAttribute('data-selection-target') === target + '.category')};
+  }));
+  assert.ok(cards.length > 0, 'Listing cards are present');
+  assert.ok(cards.every(card => card.valid), 'Every card uses the shared preview and category targets');
+  assert.equal(new Set(cards.map(card => card.target)).size, cards.length, 'Card targets are unique');
 }
 async function verifySelectableTitle(browser) {
   const page = await browser.newPage({viewport:{width:1044,height:953}, colorScheme:'dark'});
   try {
     await page.goto(url + '/#map');
+    await page.locator('#results .row').first().waitFor({state:'attached'});
+    await verifySharedCards(page);
     const card = page.locator('#card-nea-289876');
-    await verifyCardHit(page, card);
     const title = card.getByRole('heading', {name:'Adam Road Food Centre'});
     await title.scrollIntoViewIfNeeded();
     const original = await card.elementHandle();
@@ -52,8 +53,7 @@ async function verifyListingMark(browser, area, id, name) {
     const card = page.locator('#card-' + id);
     await card.waitFor({state:'attached'});
     if (!await card.isVisible()) await page.getByRole('button', {name:'Listings', exact:true}).click();
-    await verifyCardHit(page, card);
-    const mark = card.getByRole('figure', {name:name + ' initials'});
+    const mark = card.getByRole('button', {name:'Preview details: ' + name, exact:true});
     await mark.scrollIntoViewIfNeeded();
     await mark.hover();
     const target = await card.getAttribute('data-selection-target');
@@ -64,16 +64,11 @@ async function verifyListingMark(browser, area, id, name) {
       const r = node.getBoundingClientRect();
       return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === node;
     }), true, 'The visible initials are the hit target');
-    const original = await mark.elementHandle();
-    await mark.click();
-    const text = await mark.evaluate(node => {
-      const range = document.createRange(); range.selectNodeContents(node);
-      const r = range.getBoundingClientRect(); return {x:r.x, y:r.y, width:r.width, height:r.height, value:node.textContent};
-    });
-    await page.mouse.move(text.x + 0.1, text.y + text.height / 2); await page.mouse.down();
-    await page.mouse.move(text.x + text.width - 0.1, text.y + text.height / 2, {steps:12}); await page.mouse.up();
-    assert.equal(await page.evaluate(() => getSelection().toString()), text.value, 'The initials remain selectable with a pointer');
-    assert.equal(await mark.evaluate((node, previous) => node === previous, original), true, 'The annotation target stays connected');
+    const box = await mark.locator('.shop-mark').boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await card.locator('#listing').waitFor({state:'visible'});
+    assert.equal(await mark.getAttribute('aria-expanded'), 'true', 'The initials open the existing preview');
+    assert.equal(await card.locator('#drawer-title').textContent(), name);
   } finally { await page.close(); }
 }
 async function verifyRedhillTargets(browser) {
@@ -118,6 +113,7 @@ async function verifyListingTarget(page, prefix) {
 const browser = await chromium.launch({executablePath:process.env.CHROME_PATH, headless:true});
 try {
   await verifySelectableTitle(browser);
+  await verifyListingMark(browser, 'Geylang', 'nea-380117', 'Aljunied Ave 2 Blk 117 (Blk 117 Aljunied Market and Food Centre)');
   await verifyListingMark(browser, 'Bukit Merah', 'nea-150085', 'Redhill Lane Blk 85 (Redhill Food Centre)');
   await verifyListingMark(browser, 'Malaysia', 'osm-node-5199169121', 'Johor Waterworks');
   await verifyRedhillTargets(browser);
@@ -161,6 +157,7 @@ try {
   await page.locator('.malaysia-focus-marker').filter({hasText:'Pahang'}).waitFor();
   await page.waitForTimeout(1000);
   await page.getByText(/[1-9]\d* Malaysian POIs shown in this view/).waitFor({timeout:45000});
+  await verifySharedCards(page);
   await verifyListingTarget(page, 'osm-');
   const pins = page.locator('.agentic-map-marker[data-id^="osm-"]');
   assert.ok(await pins.count(), 'Malaysian POIs are present on the map');

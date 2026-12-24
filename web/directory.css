@@ -7,10 +7,13 @@
 .row h3.row-title { display:block; margin:0; min-block-size:0; min-inline-size:0 }
 .row h3.row-title:hover { text-decoration:none }
 .row > div { min-width:0; overflow-wrap:anywhere }
-/* Equal tracks leave the article center in the gap between content and controls. */
-.row--review { grid-template-columns:2rem minmax(0,1fr); grid-template-rows:1fr 1fr; row-gap:12px }
-.row--review > .listing-actions { grid-column:2; grid-row:2; display:flex; flex-wrap:wrap; align-content:start; gap:6px }
-.listing-actions > .transit-link, .listing-actions > .unit-note { flex-basis:100% }
+.row > .listing-preview.preview-button { display:grid; place-items:center; inline-size:2rem; block-size:2rem; min-inline-size:0; min-block-size:0; padding:0; margin:0; border:0; background:transparent }
+.listing-preview > .shop-mark { pointer-events:none }
+.row > .listing-preview:hover, .row > .listing-preview:focus-visible { background:var(--kg-accent-soft-bg) }
+@media (pointer:coarse), (max-width:768px) {
+  .row:has(> .listing-preview) { grid-template-columns:var(--agentic-control-height-touch) minmax(0,1fr) }
+  .row > .listing-preview.preview-button { inline-size:var(--agentic-control-height-touch); block-size:var(--agentic-control-height-touch) }
+}
 .search-field input, #brief-form input, #brief-form textarea, #brief-form select {
   font:inherit; color:var(--kg-text-primary); background:var(--kg-surface-bg); border:var(--agentic-control-border); border-radius:var(--agentic-control-radius); padding:.45em .65em; min-width:0
 }
