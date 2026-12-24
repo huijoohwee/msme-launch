@@ -1,20 +1,20 @@
 ---
 title: "MSME Launch — Acquisition diligence for online and offline MSMEs"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.26.0"
-revision: "0.26.0"
+version: "0.27.0"
+revision: "0.27.0"
 date: "2026-12-24"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "MSME Launch product owner"
 continuity_id: "PRD-TAD-ADR-MSME-LAUNCH-001"
-prior_revision: "0.25.0"
-prd_revision: "0.26.0"
-tad_revision: "0.26.0"
-adr_revision: "0.26.0"
-mvp_revision: "0.26.0"
-gtm_revision: "0.26.0"
-grounding_revision: "0.26.0"
+prior_revision: "0.26.0"
+prd_revision: "0.27.0"
+tad_revision: "0.27.0"
+adr_revision: "0.27.0"
+mvp_revision: "0.27.0"
+gtm_revision: "0.27.0"
+grounding_revision: "0.27.0"
 local_rung: "spec-complete"
 delivered_rung: "spec-complete"
 lifecycle_status: "proposed"
@@ -22,7 +22,7 @@ demand_status: "unvalidated"
 runtime_readiness_policy: "fail-closed"
 lane: "authoring"
 universal_scope: false
-worktree_id: "agent/device-0232231d4a19/street-routing"
+worktree_id: "agent/device-0232231d4a19/place-chat-agent-plan"
 agent_id: "claude"
 guideline_revision: "3.6.0"
 load_policy: "on-demand"
@@ -145,6 +145,21 @@ A buyer choosing between premises needs to see what is around each one and how l
 
 A computed journey helps plan a visit. It does not establish footfall, an open entrance or step-free access. The buyer confirms those on site under P4.
 
+### Place agent in chat · proposed
+
+Someone standing outside a shop, or planning a site visit, often asks in WhatsApp before opening a directory. Let them share a pin or type a place, choose from a short list and get the same facts the map shows. The chat reads the approved place edition only. It never opens a buyer's private dossier.
+
+| Need | Requirement | Completion check |
+|---|---|---|
+| W1 · Ask | Accept a tapped choice, an area, a category or a short phrase such as “food in Tiong Bahru”. When the request is unclear, ask one question with choices. | Common phrasings reach the right filter. “Near me” asks for a location instead of searching for those words. |
+| W2 · Share a pin | Name the planning area and list up to ten nearest places by straight line, labelled as such. | Order matches the measured distances. A pin outside coverage says so. The pin is deleted once answered. |
+| W3 · Open a place | Show category, area, offer, source, date and verification status, with a link to the same place on the map. | Each fact matches the listing view. A withdrawn place is no longer offered. |
+| W4 · Walk from here | List nearby places by walking time along streets, from the chosen place. | IDs, seconds and metres match the map and MCP. Omitted places are named with the reason. |
+| W5 · Reach a person | “Ask a person” pauses automatic replies and queues the question for the curator. “Stop” ends the conversation. | One confirmation is sent. No further automatic reply follows until the curator returns the conversation or the person writes to restart. |
+| W6 · Leave a field note (Should) | Turn a dated observation into a draft, show it back, and save it for curator review only after the person confirms. Allow undo. | Nothing is saved without confirmation. The note enters review as an unverified lead under P4. |
+
+The first reply says that messages pass through WhatsApp and asks people not to send documents, identity details or seller files. Exclude reminders, promotions, group chats, payments, bookings and general questions.
+
 ## TAD
 
 Reuse the local form and interface patterns, Gateway resolution and Geo planning areas. The [source ledger](docs/data-sources.md) describes the existing POI data. Private Singapore venue review confirms source-to-place linkage and helps scope a catchment. It cannot establish sales, contracts or the right to operate. The buyer dossier is a separate local data class.
@@ -179,6 +194,33 @@ Pin each owner by commit in `owners.json` and load the routing module and networ
 
 **Failure behavior.** With no network for an area, keep the current straight-line estimate and label it. With a network, show off-network and unreachable results as missing. Never substitute an estimate silently or sort mixed bases together.
 
+### Chat channel and place answers
+
+| Owner | Responsibility for W1–W6 | State on 24 December 2026 |
+|---|---|---|
+| Agentic Gateway | Verify and record each message once, build native WhatsApp replies, and enforce the reply window, opt-out, handoff and free monthly allowance. | Request builder and signature check exist. The rest is proposed as F6 in its joined document, revision 1.4.0. |
+| MSME Launch | Turn a message into a place question, answer it from the pinned edition, and own the wording and the curator queue. | Directory, listing, planning-area and journey reads exist. No chat handler. |
+| Agentic Geo and Agentic Data | Supply planning areas, distances, routes and place editions. | In use for the fictional sample and private review. |
+| Agentic Database | Hold message receipts and the curator queue on a trusted local host. | Local record contract exists. No chat tables. |
+
+```mermaid
+flowchart LR
+  M[Message or shared pin] -->|verified once| T[Gateway turn]
+  T -->|asks| H[Place handler]
+  E[Pinned place edition] -->|facts| H
+  H -->|reply draft| Q[Gateway reply gate]
+  Q -->|list, buttons or text| M
+  H -->|ask a person or field note| C[Curator queue]
+```
+
+**Handler.** Add one pure module that takes a turn and the edition and returns a reply draft, plus one local rehearsal command. Put the action, place ID and edition digest in each button or list choice, so a tap needs no stored conversation. If the edition has changed, say so and offer the current list. Check every ID against the edition before answering.
+
+**Words and facts.** Use fixed wording and the existing phrase filters. The agent must work with no model. A later local model may map a phrase to one listed action. It may not write facts, times or place names.
+
+**Gaps found by running the current tools on the sample edition.** “near me” and “kopi” return nothing, because words that match no category or area become a text search. “Food & drink near me” does return a shop, but only because the leftover “me” matches its text. Location plays no part. The pin 1.285, 103.83 resolves to Bukit Merah, while the two closest places are filed under Tiong Bahru, so an area filter finds none of them. No read ranks places from a pin. Common Loaf to Paper Harbour is 815 m in the saved walk and 667 m on the street network, so chat uses only the street result and names its basis.
+
+**Reply limits.** Keep a choice title within 24 characters and a button within 20. Send one message per question. When the window has closed or the allowance is used, send nothing and keep the question for the curator. The curator can also reply only inside the window, so the queue shows the time left. The Gateway document holds the dated provider rules and their sources.
+
 ### Agent and MCP contract v1 · proposed
 
 | Read | Input and result |
@@ -188,6 +230,12 @@ Pin each owner by commit in `owners.json` and load the routing module and networ
 | compare_acquisition_options | Compare purchase to replacement, standalone setup and the buyer’s required payback on like-for-like scope. Return assumptions, dated quotes, omitted items and basis for each ceiling. |
 | assess_business_deal | Pin the evidence revision and calculator version. Evaluate the buyer’s stated conditions and return their status, top three unresolved items, scenario-derived ceiling or unresolved inputs, and evidence references. |
 | list_listing_journeys | Take one listing ID, place categories, walking limits and a stairs preference. Return place IDs, seconds, metres, access distance, basis, network ID, source date and attribution. Report uncovered areas and omitted places. |
+| search_pois | Take a category, area or point and a limit of ten. Return place IDs, distance with its basis, source, date, verification status, and counts of withheld or unlocated places. |
+| get_poi | Take one place ID. Return its approved fields, each with source and date, and name the missing ones. |
+| compare_pois | Take two to four place IDs. Return the same fields side by side without a score or ranking. |
+| inspect_coverage | Take an edition and area. Return covered categories, admitted and withheld counts, dates and known gaps. |
+
+The four place reads serve chat, MCP and the web list from one function each. `search_pois` adds ranking from a point to the existing directory query.
 
 **Optional assistant handoff.** The form and local tools cover the full decision independently. For any compatible MCP host, expose the same read-only methods and approved response fields. Other hosts can use a buyer-reviewed export. Default export contains normalized facts, status, calculation version and source references scoped to the brief. Private source bodies, credentials and personal fields stay outside it. A preview shows exactly what would leave the device. The buyer decides whether to share. Preserve the last approved dossier and report when an assistant proposes changes. Only an accepted revision can change the decision or price ceiling.
 
@@ -218,6 +266,8 @@ flowchart LR
 | A6 · Separate discovery from verified listings | OSM can support commercial discovery with attribution and applicable share-alike obligations. Independently verify commercial claims and review combined datasets before public release. Revisit when a Malaysian listing edition is proposed for publication. |
 | A7 · Compute journeys on the device | A bounded street network answers walking questions offline, at no provider cost and without disclosing the listing under review. A hosted engine would send that choice to a third party. Revisit if phone timing misses its target or buyers need driving times with turn restrictions. |
 | A8 · Build directory and routing features from owned parts | Existing repositories already own the data, geometry, controls and records. Public products may inform generic requirements only. The product contains no copied material and calls no reference product. Revisit only with operator approval of a licensed dependency. |
+| A9 · Make chat another reader of the same places | People get the answer in the app they already use, and the map, list, MCP and chat stay consistent. A separate bot with its own data would drift. Revisit if testers finish place questions faster on the web view. |
+| A10 · Answer with rules before models | Place facts need exact IDs, dates and distances. Fixed replies cost nothing, work offline in rehearsal and keep the service to one task, which the provider's assistant rules favour. Revisit if more than one in five test messages needs the clarifying question. |
 
 ## MVP
 
@@ -228,6 +278,7 @@ flowchart LR
 | R3 · Repeat | Evaluate a contrasting online or hybrid deal after R2 passes. Test a buyer working with an agent or broker where available. | Verify that digital gates catch prohibited transfer, premises-free cases can reach a condition status, and hybrid sales are counted once. Verify the buyer can share a brief without exposing restricted broker material. |
 | R-MY · Malaysian pilot | After source review, select one bounded locality and a small category sample. Reuse the shared edition and existing map/list path. Cap import size and record excluded or ambiguous matches. | Verify map, offline list and MCP agree on IDs, attribution and unverified status. Check sampled locations and document coverage gaps. Hold public commercial listings until rights and independent evidence are reviewed. |
 | R-RT · Street journeys | One Singapore locality, walking only, up to five reviewed venues and one network file under 500,000 bytes. Obtain the extract only after its source and rights are reviewed. | V5 passes. Three routes are walked and compared with the computed line and time. Record mismatches before wider coverage. |
+| R-WA · Place chat | Offline first. Up to two local build days, three authored modules, fictional places and no provider call. Start after the Gateway releases F6. Invited testing on a test number needs separate approval. | V6 passes and the demo below runs from one command. |
 | R4 · Future community contributions | Defer until private reviews show that field checks produce useful, verifiable findings and a curator can handle permissions, review and disputes. Start with invited contributors checking a narrowly defined public POI fact. | Trial evidence must show dated observations with known scope, screened for duplication and source relationships, correctable by the affected party and retractable. Reassess capacity and privacy before expanding collection or visibility. |
 
 | VCC | Required observation |
@@ -237,10 +288,26 @@ flowchart LR
 | V3 · Buyer usability | The buyer traces every material number to its source, finds the three highest risks and identifies a next step in two minutes after reviewing the completed brief. Record actual time, error and decision. |
 | V4 · Field evidence loop | Take one suggested check into a real visit or operator walkthrough. Capture it offline, reopen the draft, review it and trace its effect on an assumption, gate or next step. Use a fixture to verify that a single short count stays scoped to its observation window, a verbal assurance leaves written consent open and a conflicting observation remains visible. Confirm optional exports omit private notes, raw attachments and restricted broker material. In a fixture with a brochure and a contrary dated third-party visit, verify that both sources and their limits remain visible and that a contributor with a disclosed seller relationship is labeled accordingly. |
 | V5 · Journeys | Totals equal the drawn line within 1 m. The map, list and MCP agree on IDs, seconds and basis. Test a barrier, a one-way passage, stairs avoidance, a place off the network, an unreachable place and an area without data. Journeys work offline after first load, on a 360 px phone and by keyboard. Record query time on a named phone against a proposed 200 ms target. Initial load stays within budget with routing closed. |
+| V6 · Place chat | The scripted conversation returns the same IDs, order, metres and seconds as the map, list and MCP. A repeated message gets one reply. Test an unknown phrase, a pin outside coverage, a place with no location, an outdated list, a withdrawn place, “Ask a person”, “Stop”, a closed window and a used-up allowance. Every place reply states its basis, date and sample or verification status. No external call or private dossier read occurs, and no pin remains after the answer. |
 
 **Future community contributions.** Invite dated factual checks such as an entrance being open during a stated window, pickup instructions at a public location or the presence of a posted notice. Review the observation, method, permissions, any relationship to the business and corroborating evidence before a public record changes. Keep a correction and withdrawal route with version history. Keep seller files, proprietary comparables and private deal details out of community submissions. Hold unverified reports in review. Exclude ratings, hearsay, inferred footfall and legal or financial assessments. Until R4 is accepted, third-party observations belong in the private case.
 
 **Demo Skeleton · 3 minutes.** Hook 20 s on the S$10,000 ask, Probe 35 s on which claims require a visit or document, Reveal 65 s through V1/V2 and a labelled V4 field-note fixture, Compare options 35 s on what changes after review, Close 25 s with a decision and the next check. A real deal or captured validation requires its own evidence. The product object is a cited acquisition decision. No maturity level is claimed above specification.
+
+### Place chat demo · 3 minutes
+
+Run it locally on the fictional sample. The screen shows the chat beside the recorded turns and outgoing requests. The figures come from the sample edition and must be recomputed at rehearsal.
+
+| Beat | Person | Agent reply | What it proves |
+|---|---|---|---|
+| Hook · 20 s | “What’s near me?” | Sample-data and privacy notice, with a request for location | W1. No guess and no search for “near me” |
+| Probe · 30 s | Shares pin 1.285, 103.83 | “You are in Bukit Merah. Nearest sample places in a straight line: Common Loaf 249 m, Paper Harbour 314 m.” Tappable list | W2. Works across area labels |
+| Reveal · 50 s | Taps Common Loaf | Details, opening offer, date and “Fictional sample”. Buttons: Walk from here, Show on map, Ask a person | W3. Same facts as the map |
+| Act · 40 s | Taps Walk from here | “Paper Harbour, 667 m, about 9 min along streets.” Names the four places it cannot time and why | W4. One basis, gaps shown |
+| Trust · 20 s | The same signed message arrives twice | One reply | V6. Repeats are safe |
+| Close · 20 s | Taps Ask a person | “A curator will reply here. Automatic answers are paused.” The question appears in the curator queue | W5. A person can take over |
+
+This conversation uses five agent replies. A local allowance of 900 a month would cover about 180 such conversations. That is arithmetic, not a usage forecast. After the curator demo, show the fallback: the same place opened on the map with chat turned off.
 
 ## GTM
 
@@ -263,6 +330,10 @@ Keep Singapore as the initial market. Test whether attributed discovery leads he
 
 Buyers comparing premises may choose a different site check once they see street walking times. Test this with the R2 case: ask the buyer to pick a site check first with straight-line estimates and then with street journeys, and record whether the choice or question changes. Include journeys in the free pilot. Demand and willingness to pay remain unvalidated.
 
+### Chat hypothesis
+
+People near a place may finish a place question in chat more often than on the web view. After V6 and approval for a test number, invite up to five testers for one week. Give each the same three questions in chat and on the web, in varied order. Record completed questions, time, wrong places, clarifying questions, requests for a person and the curator's response time. Continue if at least four of five testers finish all three questions in chat with no wrong place and every handoff is answered. Otherwise keep the web view and stop. A business could later place a chat link beside its listing. Ask for its consent first. Demand and willingness to pay remain unvalidated.
+
 ### Comparison and willingness-to-pay test
 
 Use an authorized redacted case. Test the buyer’s usual workflow with their preferred assistant, prompts and spreadsheet or other tools. Compare it with the standalone product and, where the buyer wants it, the product plus that same assistant. Give each workflow equivalent evidence, task and time budget. Vary the order or use matched cases to reduce carryover. Have a reviewer score the briefs against the same arithmetic, transfer-rights and provenance checklist before seeing which workflow produced them.
@@ -271,7 +342,7 @@ Measure time to a reviewable decision, material unsupported conclusions and whet
 
 ## Pitch Deck
 
-**Private draft · V1 · PRD-TAD-ADR-MVP-GTM-MSME-LAUNCH-001@0.26.0.** One decision for a prospective reviewer. Commit one redacted case to R2. Presented slot is five minutes, with three minutes speaking, 30 seconds Reveal fallback and 90 seconds for Q&A. Stage 0. The register doubles as the draft claim manifest. Claims are text-only except the fixture concept.
+**Private draft · V1 · PRD-TAD-ADR-MVP-GTM-MSME-LAUNCH-001@0.27.0.** One decision for a prospective reviewer. Commit one redacted case to R2. Presented slot is five minutes, with three minutes speaking, 30 seconds Reveal fallback and 90 seconds for Q&A. Stage 0. The register doubles as the draft claim manifest. Claims are text-only except the fixture concept.
 
 | Order / role | Beat · seconds | Claim, source and label |
 |---|---|---|
@@ -338,11 +409,11 @@ In the kiosk fixture the open items are **1. Sales and margin evidence**, **2. S
 | C01 · Pain | Covered | Product owner · P1–P6 · observe one buyer. |
 | C02 · Market | Deferred | Product owner · reconcile two sizing methods after buyer evidence. |
 | C03 · Offer | Covered | Product owner · compare usual AI-assisted workflow, standalone product and optional combined workflow. |
-| C04 · Experience | Covered | Engineer · V1/V3/V4/V5 · verify offline and mobile field capture and journeys. |
+| C04 · Experience | Covered | Engineer · V1/V3/V4/V5/V6 · verify offline and mobile field capture, journeys and place chat. |
 | C05 · Architecture | Covered | Engineer · TAD · verify private data boundary and pinned source. |
 | C06 · Quality | Covered | Engineer · V2 · replay invalid and conflicting evidence. |
 | C07 · Decisions | Covered | Product owner · ADR · revisit at named evidence gates. |
-| C08 · MVP | Covered | Engineer · V1–V5 · keep fixture and real field evidence distinct. |
+| C08 · MVP | Covered | Engineer · V1–V6 · keep fixture and real field evidence distinct. |
 | C09 · Distribution | Covered | Product owner · GTM · recruit only with authorization and record repeat use. |
 | C10 · Operations | Covered | Product owner · measure reviewer time and handover effort. |
 | C11 · Obligations | Covered | Buyer and reviewer · verify signed rights, title and approvals. |
@@ -353,6 +424,8 @@ In the kiosk fixture the open items are **1. Sales and margin evidence**, **2. S
 | C16 · Learning | Deferred | Product owner · record actuals and continue, narrow or stop after an independently reviewed case. |
 
 Use the existing registered lane. Keep files under 600 lines, chunks under 500,000 bytes and initial load within 200,000 gzip bytes. Load private review and MCP views on demand. Record runtime verification, release, deployment and demand separately. Require exact candidate, passing checks, publication authority, enforced CSP and confirmed $0 provider cap before deployment. Unknown quota or spend blocks provider effects. Roll back the private feature independently of the existing directory.
+
+Revision 0.27.0 supersedes 0.26.0. It specifies the place agent in chat (W1–W6), the four place reads the README already names, decisions A9 and A10, cycle R-WA, check V6 and the place chat demo. The document changes no code. The Gateway work it depends on is proposed, and no message has been sent.
 
 Revision 0.26.0 supersedes 0.25.0. It adds place, directory, listing and street-journey requirements (D1–D5), their owners, decisions A7 and A8, cycle R-RT and check V5. Owner code has landed and is pinned. The consumer integration runs on fictional sample streets. Automated checks cover the V5 cases on 360 px and 1280 px layouts, by keyboard, offline and without WebGL. No reviewed street edition, named-phone timing or field comparison exists yet. Revision 0.25.0 added the Malaysian POI licensing boundary, independent verification and a bounded pilot. The existing approach pairs agents’ permitted records and expertise with separately attributed third-party observations. Moderated community contributions are deferred to R4. Online, premises-based and hybrid deals remain in scope. Partner use, fieldwork and runtime acceptance await evidence.
 
