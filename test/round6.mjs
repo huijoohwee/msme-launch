@@ -211,6 +211,8 @@ const pixels=async(page,rgb)=>{
   },{shot,rgb});
 };
 const ROUTE=[29,78,216], STREETS=[117,180,166];
+// Smoothed text and pin edges can match a colour by chance, a few pixels at a time.
+const STRAY=10;
 
 // A street journey and the reachable streets stay drawn on both modern maps and back on the offline one.
 // A browser that cannot save the site for offline use is still online, so the modern maps stay on offer.
@@ -232,14 +234,14 @@ export async function checkModernRoutes(browser,url,width) {
     assert.equal(await callout.innerText(),label);
     assert.equal(await row.getAttribute('aria-pressed'),'true');
     if (id==='2d-modern') {
-      assert.equal(await pixels(page,STREETS),0);
+      assert.ok(await pixels(page,STREETS)<STRAY,'No reachable streets before they are chosen');
       await card.getByLabel('Show reachable streets').selectOption('5');
     }
     await until(async()=>await pixels(page,STREETS)>40,'the reachable streets on '+id);
   }
   // The route can be cleared and chosen again without leaving the modern map.
   await row.click();
-  await until(async()=>await pixels(page,ROUTE)===0,'the route to clear');
+  await until(async()=>await pixels(page,ROUTE)<STRAY,'the route to clear');
   await row.click();
   await until(async()=>await pixels(page,ROUTE)>40,'the route to return');
   await toggle(page).selectOption('offline-directory');
