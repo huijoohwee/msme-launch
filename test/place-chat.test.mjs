@@ -4,6 +4,7 @@ import {mkdtempSync, rmSync} from 'node:fs';
 import net from 'node:net';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {fixtureEdition} from './fixtures/edition.mjs';
 import {DEMO_PIN, createRehearsal, loadChannel, openSavedChat, playDemo, servePlaceChat, shown} from '../scripts/place-chat.mjs';
 import {prepareOwners} from '../scripts/owners.mjs';
 
@@ -21,7 +22,7 @@ for (const kept of ['memory', 'file']) {
 const check = (name, run) => test(name + ' · ' + kept, run);
 const start = async options => {
   if (kept === 'file') folders.push(mkdtempSync(join(tmpdir(), 'place-chat-')));
-  const chat = await createRehearsal({channel, mapBase: 'http://127.0.0.1:1', saved: kept === 'file' ? await openSavedChat(folders.at(-1)) : null, ...options});
+  const chat = await createRehearsal({channel, edition: await fixtureEdition(), mapBase: 'http://127.0.0.1:1', saved: kept === 'file' ? await openSavedChat(folders.at(-1)) : null, ...options});
   chats.push(chat); return chat;
 };
 

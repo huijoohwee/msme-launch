@@ -3,7 +3,7 @@
   "name": "io.github.huijoohwee/msme-launch",
   "title": "MSME Launch",
   "description": "Read-only Singapore MSME launch board, directory, walking alternatives, and URA 2019 planning-area MCP server",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "repository": {
     "url": "https://github.com/huijoohwee/msme-launch",
     "source": "github"
@@ -13,24 +13,12 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "msme-launch",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "runtimeHint": "node",
       "transport": {
         "type": "stdio"
       },
       "packageArguments": [
-        {
-          "type": "named",
-          "name": "--sample",
-          "description": "Serve the fictional Singapore sample edition by default instead of the live snapshot",
-          "isRequired": false
-        },
-        {
-          "type": "named",
-          "name": "--live",
-          "description": "Serve the live Singapore snapshot by default (overrides MSME_EDITION=sample)",
-          "isRequired": false
-        },
         {
           "type": "named",
           "name": "--profile",
@@ -40,13 +28,6 @@
         }
       ],
       "environmentVariables": [
-        {
-          "name": "MSME_EDITION",
-          "description": "Default edition when --sample or --live is omitted (live or sample)",
-          "isRequired": false,
-          "isSecret": false,
-          "choices": ["live", "sample"]
-        },
         {
           "name": "MSME_MCP_PROFILE",
           "description": "Default read-only tool profile when --profile is omitted (all, directory, spatial, places)",

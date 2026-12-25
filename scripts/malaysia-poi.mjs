@@ -1,12 +1,13 @@
-import {execFileSync} from 'node:child_process';
+// Turn the pinned Malaysian dataset into the small view files the map, chat and agent tools read.
 import {createHash} from 'node:crypto';
-import {mkdir, writeFile} from 'node:fs/promises';
-import {join} from 'node:path';
-import {ownerImport, workspace} from './owners.mjs';
+import {existsSync} from 'node:fs';
+import {mkdir, mkdtemp, readFile, rename, rm, writeFile} from 'node:fs/promises';
+import {dirname, join} from 'node:path';
+import {ID_SHARDS, VIEW_SCHEMA, idShard} from '../src/map-places.mjs';
+import {ownerFile, ownerImport, pins, root} from './owners.mjs';
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
-const readGit = (revision, path) => execFileSync('git', ['-C', process.env.MSME_DATA_ROOT || join(workspace, 'agentic-data'),
-  'show', revision + ':' + path], {maxBuffer: 1_000_000});
+const DATASET = 'my-osm-poi';
 
 export function projectPoiPart(collection, centroid) {
   if (collection.type !== 'FeatureCollection' || !Array.isArray(collection.features)) throw Error('invalid-malaysia-poi-part');
@@ -20,32 +21,23 @@ export function projectPoiPart(collection, centroid) {
   });
 }
 
-export function readMalaysiaManifest(pin, readAt = readGit) {
-  if (!pin || !/^[a-f0-9]{40}$/.test(pin.revision) || !/^[a-f0-9]{64}$/.test(pin.manifestSha256))
-    throw Error('invalid-malaysia-poi-pin');
-  const bytes = readAt(pin.revision, pin.manifestPath);
-  if (digest(bytes) !== pin.manifestSha256) throw Error('malaysia-poi-manifest-mismatch');
-  const manifest = JSON.parse(bytes);
-  if (manifest.schema !== 'agentic-data/dataset/v1' || manifest.id !== 'my-osm-poi' ||
-      manifest.format !== 'geojson-parts' || !Array.isArray(manifest.parts)) throw Error('unexpected-malaysia-poi-dataset');
-  return manifest;
-}
-
-export async function buildMalaysiaPoi(pin, directory, readAt = readGit) {
-  const manifest = readMalaysiaManifest(pin, readAt);
-  const {featureCentroid} = await ownerImport('agentic-geo', 'src/boundaries.mjs');
-  const target = join(directory, 'my-poi');
-  await mkdir(target, {recursive:true});
-  const tiles = new Map(), ids = new Set(), coarse = new Map();
+/** parts: the dataset's verified files. regionNames: source code to state name, as recorded by the dataset. */
+export async function writeMapView({manifest, parts, centroid, states}, directory) {
+  await mkdir(directory, {recursive:true});
+  const tiles = new Map(), ids = new Set(), coarse = new Map(), regions = [], codes = new Map();
   let count = 0;
-  for (const part of manifest.parts) {
-    if (!/^[a-z0-9-]+$/.test(part.id) || ids.has(part.id)) throw Error('invalid-malaysia-poi-part-id');
-    ids.add(part.id);
-    const raw = readAt(pin.revision, part.path);
-    if (raw.length !== part.bytes || digest(raw) !== part.sha256) throw Error('malaysia-poi-part-mismatch: ' + part.id);
-    const rows = projectPoiPart(JSON.parse(raw), featureCentroid);
+  for (const {part, data} of parts) {
+    const rows = projectPoiPart(data, centroid);
     if (rows.length !== part.featureCount) throw Error('malaysia-poi-count-mismatch');
+    if (!codes.has(part.region)) {
+      codes.set(part.region, regions.length);
+      regions.push({code:part.region, name:data.features[0].properties.sourceArea?.state ?? 'Malaysia', records:0});
+    }
+    const region = codes.get(part.region);
+    regions[region].records += rows.length;
     for (const row of rows) {
+      if (ids.has(row[0])) throw Error('duplicate-malaysia-poi: ' + row[0]);
+      ids.add(row[0]); row.push(region);
       const [, , , x, y] = row;
       const col = Math.floor(x * 2), line = Math.floor(y * 2), key = col + '-' + line;
       if (!tiles.has(key)) tiles.set(key, {col, line, rows:[], medium:new Map()});
@@ -59,25 +51,47 @@ export async function buildMalaysiaPoi(pin, directory, readAt = readGit) {
     count += rows.length;
   }
   if (count !== manifest.review.featureCount) throw Error('malaysia-poi-total-mismatch');
-  const parts = [], mediumParts = [], overviewParts = [];
+  const detail = [], mediumParts = [], overviewParts = [], shards = Array.from({length:ID_SHARDS}, () => ({}));
+  async function save(name, value) {
+    const output = Buffer.from(JSON.stringify(value));
+    if (output.length >= 500000) throw Error('malaysia-poi-part-budget');
+    await writeFile(join(directory, name + '.json'), output);
+    return digest(output);
+  }
   async function writeParts(rows, prefix, bounds, list) {
     for (let i = 0; i < rows.length; i += 700) {
-      const id = prefix + '-' + Math.floor(i / 700);
-      const output = Buffer.from(JSON.stringify(rows.slice(i, i+700)));
-      if (output.length >= 500000) throw Error('malaysia-poi-part-budget');
-      await writeFile(join(target, id + '.json'), output);
-      list.push({id, bounds, sha256:digest(output)});
+      const id = prefix + '-' + Math.floor(i / 700), chunk = rows.slice(i, i+700);
+      if (list === detail) for (const row of chunk) shards[idShard(row[0])][row[0]] = detail.length;
+      list.push({id, bounds, sha256:await save(id, chunk), ...(list === detail ? {regions:[...new Set(chunk.map(row => row[5]))]} : {})});
     }
   }
   for (const [key, {col,line,rows,medium}] of tiles) {
     const bounds = [col/2,line/2,(col+1)/2,(line+1)/2];
-    await writeParts(rows, 'detail-' + key, bounds, parts);
+    await writeParts(rows, 'detail-' + key, bounds, detail);
     await writeParts([...medium.values()], 'medium-' + key, bounds, mediumParts);
   }
   await writeParts([...coarse.values()], 'overview', [-180,-90,180,90], overviewParts);
-  const index = Buffer.from(JSON.stringify({schema:'msme-launch/my-poi-view/v1', count,
-    attribution:manifest.attribution, parts, mediumParts, overviewParts}));
-  if (index.length >= 500000) throw Error('malaysia-poi-index-budget');
-  await writeFile(join(target, 'index.json'), index);
-  return {sha256:digest(index), attribution:manifest.attribution, count, offline:['index.json', ...overviewParts.map(({id}) => id + '.json')]};
+  await save('states', states);
+  const idFiles = await Promise.all(shards.map((shard, i) => save('ids-' + i, shard)));
+  const sha256 = await save('index', {schema:VIEW_SCHEMA, count, withheld:manifest.review.withheldCount, attribution:manifest.attribution,
+    regions, parts:detail, mediumParts, overviewParts, idsSha256:digest(idFiles.join('\n'))});
+  return {sha256, count, attribution:manifest.attribution, offline:['index.json', ...overviewParts.map(({id}) => id + '.json')]};
+}
+
+/** Built once for each pinned manifest and kept in the cache. Returns the folder and its summary. */
+export async function mapView(data, cache = join(root, '.cache/map-places')) {
+  const key = data.manifestSha256(DATASET).slice(0, 20) + '-' + digest(VIEW_SCHEMA + pins['agentic-geo'] + writeMapView + projectPoiPart).slice(0, 8);
+  const directory = join(cache, key), receipt = join(directory, 'view.json');
+  if (!existsSync(receipt)) {
+    const {featureCentroid} = await ownerImport('agentic-geo', 'src/boundaries.mjs');
+    await mkdir(dirname(directory), {recursive:true});
+    const stage = await mkdtemp(directory + '.');
+    try {
+      const summary = await writeMapView({manifest:data.manifest(DATASET), parts:data.parts(DATASET), centroid:featureCentroid,
+        states:JSON.parse(await readFile(ownerFile('agentic-geo', 'data/my/administrative/states.json'), 'utf8'))}, join(stage, 'my-poi'));
+      await writeFile(join(stage, 'view.json'), JSON.stringify(summary));
+      try { await rename(stage, directory); } catch (error) { if (!['EEXIST','ENOTEMPTY'].includes(error.code)) throw error; }
+    } finally { await rm(stage, {recursive:true, force:true}); }
+  }
+  return {directory:join(directory, 'my-poi'), ...JSON.parse(await readFile(receipt, 'utf8'))};
 }

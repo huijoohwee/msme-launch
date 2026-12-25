@@ -1,23 +1,26 @@
-// One-command local rehearsal of the place chat (V6). Fictional places, throwaway secret, no provider call.
+// One-command local rehearsal of the place chat (V6) on the one edition. Throwaway secret, no provider call.
 //   npm run place-chat              open the chat beside its turns, outgoing requests and curator queue
-//   npm run place-chat -- --script  play the demo in the terminal and check it against the place reads
+//   npm run place-chat -- --script  play the demo on fictional places and check it against the place reads
 //   npm run place-chat -- --store=/absolute/private/folder   keep the records there, so a restart carries on
-import {createHash, createHmac, randomBytes} from 'node:crypto';
+import {createHmac, randomBytes} from 'node:crypto';
 import {chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {isAbsolute, join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {shortDigest} from '../src/edition-name.mjs';
 import {createPlaceAgent} from '../src/place-agent.mjs';
 import {createSelectionLinks} from '../web/selection-link.mjs';
 import {bindDirectory} from './gateway.mjs';
 import {extractAsset, ownerImport, prepareOwners, root} from './owners.mjs';
-import {snapshotFor} from './snapshot.mjs';
+import {localEdition} from './edition.mjs';
 
 const SENDER = '6500000001', NUMBER = '100000000000001', ACCOUNT = '200000000000002', PERSON_MS = 24 * 3600_000, QUESTION_MS = 8 * PERSON_MS;
 // What the curator sees of a message that got no automatic reply. A shared pin is named but its coordinates are not kept.
 const heldText = turn => turn.kind === 'text' ? turn.text : turn.kind === 'choice' ? 'Tapped “' + turn.choice.title + '”'
   : turn.kind === 'location' ? 'Shared a location (not kept)' : 'Sent a message type the chat cannot open';
 let prepared = false;
+// The canonical local preview. The chat starts no second site.
+const MAP = 'http://127.0.0.1:4179';
 export const DEMO_PIN = Object.freeze({latitude: 1.285, longitude: 103.83});
 
 /** Uses the pinned gateway release. MSME_GATEWAY_DIR names a gateway checkout to rehearse before its release. */
@@ -44,17 +47,13 @@ export async function openSavedChat(folder) {
   } catch (error) { store.close(); throw error; }
 }
 
-/** saved: the result of openSavedChat. Without it, every record lasts until the process ends. */
-export async function createRehearsal({channel, snapshot, mapBase = '', now = Date.now(), monthlyCap = 900, saved = null}) {
+/** edition: a composed edition. saved: the result of openSavedChat. Without it, every record lasts until the process ends. */
+export async function createRehearsal({channel, edition, mapBase = '', now = Date.now(), monthlyCap = 900, saved = null}) {
   if (!prepared) { prepareOwners(); prepared = true; }
-  const edition = snapshot ?? await snapshotFor(true);
   const api = await bindDirectory(edition);
   const {createRecordLinkCodec} = await ownerImport('agentic-base', 'src/record-links.mjs');
   const links = createSelectionLinks(createRecordLinkCodec);
-  const everywhere = (await api.callTool('search_pois', {})).native.places;
-  const labels = {categories: [...new Set(edition.listings.map(row => row.category))].sort(),
-    areas: [...new Set(edition.listings.flatMap(row => [everywhere.find(place => place.id === row.id)?.planningArea, row.area]).filter(Boolean))].sort(),
-    places: edition.listings.map(({id, name}) => ({id, name}))};
+  const labels = {...await api.labels(), places: edition.listings.map(({id, name}) => ({id, name}))};
   const secret = randomBytes(32).toString('hex');
   const store = saved?.store ?? channel.createMemoryTurnStore(), queue = store.queue ?? new Map();
   const drafts = new Map(), outgoing = [], held = [], clock = {offset: saved?.offset ?? 0, base: now, started: Date.now()};
@@ -78,9 +77,10 @@ export async function createRehearsal({channel, snapshot, mapBase = '', now = Da
   };
 
   const agent = createPlaceAgent({day: edition.day, sample: edition.sample, labels,
-    digest: createHash('sha256').update(JSON.stringify(edition)).digest('hex').slice(0, 12),
+    digest: shortDigest(edition.digest),
     read: async (tool, args) => (await api.callTool(tool, args)).native,
-    mapUrl: ({id, area, located}) => mapBase + '/' + (located ? links.href({listing: id, area}) : '#listing/' + encodeURIComponent(id)),
+    // The map loads a Malaysian place by its ID, so its link carries no area.
+    mapUrl: ({id, kind, area, located}) => mapBase + '/' + (located ? links.href({listing: id, ...(kind === 'map-place' ? {} : {area})}) : '#listing/' + encodeURIComponent(id)),
     queue: {add: async item => { if (!queue.has(item.id)) queue.set(item.id, item); }}, notes});
   const messages = channel.createMessageChannel({store, handler: agent.handle, clock: time,
     policy: {phoneNumberId: NUMBER, senderKeySecret: saved?.senderKeySecret ?? randomBytes(32).toString('hex'), timeZone: 'Asia/Singapore', monthlyCap},
@@ -223,7 +223,7 @@ async function view(chat, log, status) {
   const closes = item => conversation?.windowClosesAt ?? item.replyBy;
   const left = item => { if (conversation?.state === 'stopped') return 'Chat stopped';
     const minutes = Math.floor((closes(item) - now) / 60_000); return minutes <= 0 ? 'Window closed' : Math.floor(minutes / 60) + ' h ' + minutes % 60 + ' min'; };
-  const name = id => chat.edition.listings.find(row => row.id === id)?.name;
+  const name = id => chat.edition.listings.find(row => row.id === id)?.name ?? id;
   return {status, chat: log, canRepeat: log.length > 0, canResume: conversation?.state === 'paused',
     queue: [...chat.queue.values()].map(item => ({id: item.id, text: item.kind === 'field-note' ? 'Field note, unverified: ' + item.text : item.text, place: name(item.placeId),
       left: item.kind === 'field-note' ? '—' : left(item), answered: item.answeredAt ? item.unconfirmed ? 'Tried, not confirmed' : 'Answered' : null,
@@ -234,7 +234,9 @@ async function view(chat, log, status) {
 
 /** Loopback page. It accepts only its own origin and JSON bodies under 16 KB. */
 export async function servePlaceChat(chat, {port = 4190} = {}) {
-  const page = readFileSync(join(root, 'scripts', 'place-chat.html'));
+  const {day, digest, sample} = chat.edition;
+  const page = readFileSync(join(root, 'scripts', 'place-chat.html'), 'utf8')
+    .replace('EDITION_LABEL', sample ? 'Fictional places' : 'Local edition ' + day + ' · ' + shortDigest(digest));
   const log = [];
   const record = (result, person = true) => {
     if (person) log.push({from: 'person', text: said(result.message)});
@@ -289,16 +291,16 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   prepareOwners();
   const channel = await loadChannel();
   if (process.argv.includes('--script')) {
-    const result = await playDemo(await createRehearsal({channel, mapBase: 'http://127.0.0.1:4188'}), console.log);
+    const {fixtureEdition} = await import('../test/fixtures/edition.mjs');
+    const result = await playDemo(await createRehearsal({channel, edition: await fixtureEdition(), mapBase: MAP}), console.log);
     console.log('\n' + result.replies + ' replies recorded, 0 sent to WhatsApp or any other service.');
   } else {
-    const {serve} = await import('./serve.mjs');
     const kept = process.argv.some(arg => arg === '--store' || arg.startsWith('--store='));
     const saved = kept ? await openSavedChat(flag('store')).catch(error => { console.error('Could not open the saved chat: ' + (REFUSED[error.code] ?? error.message)); process.exit(1); }) : null;
-    const map = await serve({sample: true, port: 0});
-    const chat = await createRehearsal({channel, mapBase: map.url, saved});
+    const edition = await localEdition().catch(error => { console.error(error.message); process.exit(1); });
+    const chat = await createRehearsal({channel, edition, mapBase: MAP, saved});
     const {url} = await servePlaceChat(chat, {port: Number(flag('port') ?? process.env.PORT ?? 4190)});
-    console.log(url + ' · Place chat rehearsal · fictional places, nothing is sent' + (saved ? ' · records kept in ' + flag('store') : ''));
+    console.log(url + ' · Place chat rehearsal · edition ' + edition.day + ' ' + shortDigest(edition.digest) + ' · nothing is sent · map links open ' + MAP + (saved ? ' · records kept in ' + flag('store') : ''));
     setInterval(() => chat.upkeep().catch(error => console.error('Upkeep failed: ' + error.message)), 60_000).unref();
     for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, async () => { await chat.close(); process.exit(0); });
   }

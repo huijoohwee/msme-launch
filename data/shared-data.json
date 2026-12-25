@@ -1,11 +1,8 @@
 {
-  "schema": "msme-launch/shared-data/v1",
-  "revision": "617e59a129a6cdaf6ef973b3d452c403002a99c4",
-  "manifestPath": "datasets/sg/hawker-centres/2026-12-20/manifest.json",
-  "manifestSha256": "b86ed33ac149fed816ed28ea3a5791c37f815fd945838b1d5752010f1eed0910",
-  "malaysia": {
-    "revision": "037cc7208818f4b198ddfcf496c07d9ba811bc67",
-    "manifestPath": "datasets/my/osm-poi/2026-12-23/manifest.json",
-    "manifestSha256": "0bfbc8d0c92418763b51075f13e3fcdf953bbc3adcc138afb9f8ca1bb30a85a5"
+  "schema": "msme-launch/shared-data/v2",
+  "revision": "037cc7208818f4b198ddfcf496c07d9ba811bc67",
+  "datasets": {
+    "sg-hawker-centres": {"manifestSha256": "b86ed33ac149fed816ed28ea3a5791c37f815fd945838b1d5752010f1eed0910"},
+    "my-osm-poi": {"manifestSha256": "0bfbc8d0c92418763b51075f13e3fcdf953bbc3adcc138afb9f8ca1bb30a85a5"}
   }
 }

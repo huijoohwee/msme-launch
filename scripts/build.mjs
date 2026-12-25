@@ -2,18 +2,20 @@ import qrcode from 'qrcode-generator';
 import {build as bundle} from 'esbuild';
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
-import {mkdir,readFile,rename,writeFile,mkdtemp,rm,readdir} from 'node:fs/promises';
+import {cp,mkdir,readFile,rename,writeFile,mkdtemp,rm,readdir} from 'node:fs/promises';
 import {dirname,join,relative,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {gzipSync} from 'node:zlib';
 import {formatContentSecurityPolicyHeader} from 'agentic-os/content-security-policy';
 import {extractAsset,ownerFile,ownerImport,planningPack,prepareOwners,root} from './owners.mjs';
 import {editionWalks} from '../web/walks.mjs';
+import {publicEdition} from '../src/edition.mjs';
 import {reviewSnapshot} from '../src/venues.mjs';
 import {importVenues} from './import-venues.mjs';
-import {snapshotFor} from './snapshot.mjs';
+import {hostOf, launchEdition, localEdition, withHost} from './edition.mjs';
 import {routeIdentity} from './gateway.mjs';
-import {streetNetwork, venueStreets} from './streets.mjs';
+import {venueStreets} from './streets.mjs';
+import {restoreRailTransit} from './transit.mjs';
 const require=createRequire(import.meta.url);
 const mapRoot=dirname(require.resolve('maplibre-gl/package.json'));
 // ML-N16: the one tile host of the opt-in online map (ML-F26), named with no wildcard.
@@ -22,25 +24,36 @@ export function editionPolicy(venues) {
   return `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'${tiles}; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`;
 }
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
-  if (sample && venues) throw Error('conflicting-editions');
+/** Without venues, the public output: the given edition or today's launches, always through the publication filter. */
+export async function buildEdition({edition=null, venues=null, dev=false}={}) {
+  if (edition && venues) throw Error('conflicting-editions');
   const streetInput=venues?.filter(arg=>arg.startsWith('--streets=')) ?? [];
   if (streetInput.length>1) throw Error('Use one street network');
   venues&&=venues.filter(arg=>!arg.startsWith('--streets='));
   prepareOwners();
   for (const path of ['site/panel-section.js','site/panel-section.css','site/skills-commands.css']) extractAsset('agentic-design-system',path);
   const areas=planningPack();
-  let staged, malaysiaPin;
-  if (venues?.[0] === '--shared') {
+  const shared=venues?.[0] === '--shared';
+  let staged, snapshot, host={};
+  if (shared) {
     if (venues.length !== 1) throw Error('Shared edition takes no source overrides');
-    const {readSharedProject, sharedPin} = await import('./shared-data.mjs');
-    malaysiaPin = sharedPin().malaysia;
-    const {restoreRailTransit} = await import('./transit.mjs');
-    staged = await restoreRailTransit(readSharedProject());
-  } else if (venues) staged = await importVenues(venues[0],venues[1],areas,venues[2]);
-  const snapshot=staged ? reviewSnapshot(staged) : await snapshotFor(sample);
-  if (snapshot.review && malaysiaPin) snapshot.review.malaysiaPoi = (await import('./malaysia-poi.mjs')).readMalaysiaManifest(malaysiaPin).attribution;
-  if (snapshot.review) snapshot.review.planningAreas=areas.features.map(({properties:{name,region}})=>({name,region}));
+    const composed=await localEdition({inputs:streetInput.length ? {streets:streetInput[0].slice(10)} : {}});
+    host=hostOf(composed);
+    staged=await restoreRailTransit(host.centres);
+    snapshot={...composed,review:{...reviewSnapshot(staged).review,malaysiaPoi:await host.mapPlaces.source()}};
+  } else if (venues) {
+    staged=await importVenues(venues[0],venues[1],areas,venues[2]);
+    snapshot=reviewSnapshot(staged);
+  } else {
+    const chosen=edition ?? await launchEdition();
+    host=hostOf(chosen);
+    snapshot=withHost(publicEdition(chosen),host);
+  }
+  if (snapshot.review) {
+    // The opening view is build data, so no venue is named in the shared browser code.
+    snapshot.review.landing=snapshot.listings.find(row=>row.coords && row.name.startsWith('Maxwell Food Centre'))?.id;
+    snapshot.review.planningAreas=areas.features.map(({properties:{name,region}})=>({name,region}));
+  }
   const transit=staged?.network;
   if (transit) {
     snapshot.review.transit=true;
@@ -51,11 +64,10 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
       listing.access={id,meters,name:stops.get(id),minutes:estimateWalkingMinutes(meters,{metersPerMinute:staged.walkSpeed})};
     }
   }
-  const {walks}=JSON.parse(await readFile(join(root,'data',sample?'sample-walks.json':'walks.json'),'utf8'));
   const {decodePolyline6ToLngLatPairs}=await ownerImport('agentic-geo','src/routes.mjs');
   const {geographicBounds,sphericalDistanceMeters}=await ownerImport('agentic-geo','src/core.mjs');
-  const paths=venues ? [] : editionWalks(walks,snapshot.listings,decodePolyline6ToLngLatPairs,sphericalDistanceMeters);
-  const streets=!venues ? streetNetwork(sample) : streetInput.length ? await venueStreets(streetInput[0].slice(10)) : null;
+  const paths=venues ? [] : editionWalks(host.walks ?? [],snapshot.listings,decodePolyline6ToLngLatPairs,sphericalDistanceMeters);
+  const streets=venues && !shared ? streetInput.length ? await venueStreets(streetInput[0].slice(10)) : null : host.network ?? null;
   const reviewCodes = Object.fromEntries(snapshot.listings.filter(row => row.reviewUrl).map(row => {
     const code = qrcode(0, 'M');
     code.addData(row.reviewUrl);
@@ -72,8 +84,8 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
   const land={type:'FeatureCollection',features:[singapore.land,malaysia]};
   const bounds=geographicBounds([...singapore.land.geometry.coordinates.flat(1),...malaysia.geometry.coordinates.flat(2)]);
   const directory={...singapore,land,areas,bounds};
-  const editionPath=venues ? ['venue-review',staged.provenance.outputSha256] : [sample?'sample':'live'];
-  const dist=join(root,dev?'.cache/dev':venues?'.cache':'dist',...editionPath);
+  const editionPath=venues ? ['venue-review',staged.provenance.outputSha256] : edition ? ['fixture',snapshot.digest] : ['live'];
+  const dist=join(root,dev?'.cache/dev':venues||edition?'.cache':'dist',...editionPath);
   await mkdir(join(dist,'assets'),{recursive:true});
   const tmp=await mkdtemp(join(dist,'assets','.building-'));
   try {
@@ -138,7 +150,8 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
     const chunks=await Promise.all(names.map(async name=>[name,await readFile(join(tmp,name))]));
     const oversize=chunks.filter(([,b])=>b.length>=500000);
     if(oversize.length) throw Error('chunk-budget: '+oversize.map(([n,b])=>n+' '+b.length));
-    const malaysia = malaysiaPin ? await (await import('./malaysia-poi.mjs')).buildMalaysiaPoi(malaysiaPin, tmp) : null;
+    const malaysia = shared ? await host.mapView() : null;
+    if (malaysia) await cp(malaysia.directory,join(tmp,'my-poi'),{recursive:true});
     const template=await readFile(join(root,'web/index.html'),'utf8');
     const swSource=await readFile(join(root,'web/sw.js'),'utf8');
     const outputs=result.metafile.outputs;
@@ -218,7 +231,7 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
       notices.push([c.source,c.sourceUrl,c.networkUrl,'accessed',c.accessedOn,c.licence,c.licenceUrl].filter(Boolean).join(' '));
     }
     for(const owner of ['agentic-base','agentic-design-system','agentic-geo','agentic-gateway','agentic-commerce-os']) notices.push(owner+'\n'+await readFile(ownerFile(owner,'LICENSE'),'utf8'));
-    if (paths.length) notices.push('Walking paths © OpenStreetMap contributors, ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/). Saved FOSSGIS OSRM foot routes. Source data: https://github.com/huijoohwee/msme-launch/blob/main/data/'+(sample?'sample-walks.json':'walks.json'));
+    if (paths.length) notices.push('Walking paths © OpenStreetMap contributors, ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/). Saved FOSSGIS OSRM foot routes. Source data: https://github.com/huijoohwee/msme-launch/blob/main/data/walks.json');
     if (streets) notices.push(['Street network',streets.id,streets.sourceDate,streets.attribution,streets.licence].join(' · '));
     notices.push(await readFile(ownerFile('agentic-design-system','site/THIRD-PARTY-NOTICES.txt'),'utf8'));
     for(const name of packageNames) {
@@ -237,8 +250,11 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
     await publish('health.json',JSON.stringify({id,day:snapshot.day}));
     await publish('index.html',html);
     await publish('sw.js',swSource.replaceAll('BUILD_ID',JSON.stringify(id)).replace('CORE',JSON.stringify(core)));
-    console.log(JSON.stringify({edition:venues?'review':sample?'sample':'live',day:snapshot.day,listings:snapshot.listings.length,initialGzipBytes:initialBytes,largestChunk:Math.max(...chunks.map(([,b])=>b.length)),build:id}));
+    console.log(JSON.stringify({edition:shared?'local':venues?'review':'public',day:snapshot.day,...(snapshot.digest?{digest:snapshot.digest}:{}),listings:snapshot.listings.length,initialGzipBytes:initialBytes,largestChunk:Math.max(...chunks.map(([,b])=>b.length)),build:id}));
     return dist;
   } finally { await rm(tmp,{recursive:true,force:true}); }
 }
-if(process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url) await buildEdition(process.argv.includes('--sample'));
+if(process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url) {
+  if (process.argv.includes('--sample')) { console.error('--sample was removed. Fictional businesses load only in automated tests.'); process.exit(1); }
+  await buildEdition();
+}

@@ -2,16 +2,24 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js';
 import {prepareOwners} from './owners.mjs';
-import {snapshotFor} from './snapshot.mjs';
+import {localEdition} from './edition.mjs';
 import {bindDirectory} from './gateway.mjs';
 import {MODERN_PROTOCOL_VERSION, createMsmeMcpDispatcher} from '../src/mcp-protocol.mjs';
-import {normalizeEdition} from '../src/routes.mjs';
+import {editionName} from '../src/edition-name.mjs';
+import {EDITION_REMOVED} from '../src/routes.mjs';
 import {startMcpHttpServer} from './mcp-http.mjs';
 
 export {MODERN_PROTOCOL_VERSION};
 
+/** The switches that chose an edition are refused with the reason, so an old configuration never reads as a different set of places. */
+export function refuseEditionSwitch(argv, env = process.env) {
+  if (env.MSME_EDITION) throw new Error('MSME_EDITION is set to “' + env.MSME_EDITION + '”. Remove it. ' + EDITION_REMOVED);
+  const found = argv.find(arg => /^--(?:sample|live|edition)(?:=|$)/.test(arg));
+  if (found) throw new Error(found + ' was removed. ' + EDITION_REMOVED);
+}
+
 export function parseMcpArgs(argv = process.argv.slice(2), env = process.env) {
-  let edition = normalizeEdition(env.MSME_EDITION, 'live');
+  refuseEditionSwitch(argv, env);
   let http = false;
   let host = env.MSME_MCP_HOST || '127.0.0.1';
   let port = Number(env.PORT ?? 4180);
@@ -19,11 +27,7 @@ export function parseMcpArgs(argv = process.argv.slice(2), env = process.env) {
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg === '--sample') edition = 'sample';
-    else if (arg === '--live') edition = 'live';
-    else if (arg === '--edition') edition = normalizeEdition(argv[++i], '');
-    else if (arg.startsWith('--edition=')) edition = normalizeEdition(arg.slice(10), '');
-    else if (arg === '--http' || arg === '--transport=http') http = true;
+    if (arg === '--http' || arg === '--transport=http') http = true;
     else if (arg === '--stdio' || arg === '--transport=stdio') http = false;
     else if (arg === '--transport') {
       const mode = argv[++i];
@@ -38,21 +42,21 @@ export function parseMcpArgs(argv = process.argv.slice(2), env = process.env) {
     else if (arg.startsWith('--profile=')) profile = arg.slice(10);
     else throw new Error(`Unknown MCP flag: ${arg}`);
   }
-  return {edition, sample: edition === 'sample', http, host, port, profile};
+  return {http, host, port, profile};
 }
 
-export async function createMcpRuntime({sample, edition, profile = 'all'} = {}) {
+/** `compose` returns the edition to serve. The command always uses the local one. Tests pass their fixture. */
+export async function createMcpRuntime({profile = 'all', compose = localEdition} = {}) {
   prepareOwners();
-  const resolvedEdition = edition !== undefined ? normalizeEdition(edition, 'live') : (sample ? 'sample' : 'live');
-  const snapshot = await snapshotFor(resolvedEdition === 'sample');
+  const snapshot = await compose();
   const api = await bindDirectory(snapshot);
   const dispatcher = createMsmeMcpDispatcher(api, {profile});
   return {snapshot, api, dispatcher};
 }
 
-export async function runMcpCli(argv = process.argv.slice(2)) {
+export async function runMcpCli(argv = process.argv.slice(2), {compose} = {}) {
   const options = parseMcpArgs(argv);
-  const {snapshot, dispatcher} = await createMcpRuntime(options);
+  const {snapshot, dispatcher} = await createMcpRuntime({profile: options.profile, compose});
 
   if (options.http) {
     const listener = await startMcpHttpServer({
@@ -70,8 +74,7 @@ export async function runMcpCli(argv = process.argv.slice(2)) {
       url: listener.url,
       endpoint: `${listener.url}/mcp`,
       healthz: `${listener.url}/healthz`,
-      edition: snapshot.sample ? 'sample' : 'live',
-      day: snapshot.day,
+      edition: editionName(snapshot),
       profile: options.profile,
     }));
     const shutdown = () => { listener.close().finally(() => process.exit(0)); };

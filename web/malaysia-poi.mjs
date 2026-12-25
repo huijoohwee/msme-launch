@@ -1,4 +1,5 @@
 // The view is generated from the pinned shared edition. Fetch only parts intersecting the camera.
+import {VIEW_SCHEMA, idShard} from '../src/map-places.mjs';
 const indexUrl = new URL('./my-poi/index.json', import.meta.url);
 const cache = new Map(), boundaries = new WeakMap();
 let indexPromise;
@@ -9,7 +10,7 @@ async function json(url) {
 }
 function index() {
   return indexPromise ??= json(indexUrl).then(value => {
-    if (value.schema !== 'msme-launch/my-poi-view/v1') throw Error('Unexpected Malaysian POI view');
+    if (value.schema !== VIEW_SCHEMA) throw Error('Unexpected Malaysian POI view');
     return value;
   }).catch(error => { indexPromise = null; throw error; });
 }
@@ -20,6 +21,15 @@ function part(id) {
     if (cache.size > 48) cache.delete(cache.keys().next().value);
   }
   return cache.get(id);
+}
+const listing = ([id, name, category, x, y]) => ({id, name, category, area:'Malaysia', coords:[x,y], summary:'OpenStreetMap · ' + category});
+/** One file of the view, for the browser tools. */
+export const readView = name => part(name.replace(/\.json$/, ''));
+/** One place by its ID, so a link from chat or an agent opens it wherever the map is. */
+export async function loadMalaysiaPlace(id) {
+  const data = await index(), at = (await part('ids-' + idShard(id)))[id];
+  const row = at === undefined ? null : (await part(data.parts[at].id)).find(item => item[0] === id);
+  return row ? listing(row) : null;
 }
 export function intersection(a, b) {
   const west = Math.max(a[0][0], b[0][0]), south = Math.max(a[0][1], b[0][1]);
@@ -36,8 +46,7 @@ export function selectPoiRows(parts, bounds, accepts = () => true, limit = 180) 
     const row = Math.min(11, Math.floor((y-south) / Math.max(north-south, 1e-9) * 12));
     const key = row * 15 + col;
     if (!cells.has(key)) cells.set(key, []);
-    cells.get(key).push({id, name, category, area:'Malaysia', coords:[x,y],
-      summary:'OpenStreetMap · ' + category});
+    cells.get(key).push(listing([id, name, category, x, y]));
   }
   const result = [];
   for (let i = 0; result.length < limit; i++) {

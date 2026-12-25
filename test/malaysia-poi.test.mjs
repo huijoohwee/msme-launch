@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {projectPoiPart, buildMalaysiaPoi} from '../scripts/malaysia-poi.mjs';
+import {projectPoiPart, writeMapView} from '../scripts/malaysia-poi.mjs';
+import {mkdtemp, readFile, rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createMapPlaces} from '../src/map-places.mjs';
 import {intersection, selectPoiRows} from '../web/malaysia-poi.mjs';
 import {validMalaysiaPoi, readMalaysiaSelections, writeMalaysiaSelections} from '../web/malaysia-saved.mjs';
 
@@ -23,9 +27,27 @@ test('select visible POIs, respect boundaries and bound markers', () => {
   assert.deepEqual(intersection(bounds, [[103,4],[105,6]]), [[103,4],[103.5,4.5]]);
   assert.equal(intersection(bounds, [[105,6],[106,7]]), null);
 });
-test('reject an altered shared manifest', async () => {
-  await assert.rejects(buildMalaysiaPoi({revision:'a'.repeat(40), manifestSha256:'b'.repeat(64),
-    manifestPath:'manifest.json'}, '/unused', () => Buffer.from('{}')), /manifest-mismatch/);
+test('the view reader finds places by point, state, words and ID, and says what it read', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'msme-map-view-'));
+  try {
+    const place = (id, name, category, coordinates, state) => ({id, properties:{name, category, sourceArea:{state}}, geometry:{type:'Point', coordinates}});
+    const johor = [place('osm-node-1','Kedai Kopi','amenity:cafe',[103.7,1.5],'Johor'), place('osm-node-2','Pasar','amenity:fast_food',[103.71,1.5],'Johor')];
+    const kl = [place('osm-way-3','Menara','tourism:attraction',[101.7,3.1],'W.P. Kuala Lumpur')];
+    const part = (region, features) => ({part:{region, featureCount:features.length}, data:{type:'FeatureCollection', features}});
+    const manifest = {review:{featureCount:3, withheldCount:1}, attribution:{source:'Test map', asOf:'2026-01-01', licence:'Test only', credit:'© Test'}};
+    await writeMapView({manifest, parts:[part('MY01', johor), part('MY14', kl)], centroid:null, states:{}}, directory);
+    const read = [], places = createMapPlaces({readJson:async name => { read.push(name); return JSON.parse(await readFile(join(directory, name), 'utf8')); },
+      createBoundaryIndex:() => ({lookupPoint:([x]) => x > 103 ? {name:'Johor'} : null}), distanceMeters:(a, b) => Math.hypot(a[0]-b[0], a[1]-b[1]) * 111_000});
+    assert.deepEqual(await places.regions(), ['Johor', 'Kuala Lumpur']);
+    const near = await places.near([103.7,1.5], {limit:1});
+    assert.deepEqual([near.places[0].row.id, near.regionsRead, near.withinKm, near.truncated], ['osm-node-1', ['Johor'], 2, true]);
+    assert.ok(!read.some(name => name.startsWith('detail-203')), 'Files far from the point are not read');
+    assert.deepEqual((await places.inRegion('johor', {limit:5, category:'fast food'})).places.map(row => row.id), ['osm-node-2']);
+    assert.deepEqual((await places.inRegion('KL', {limit:5, query:'menara'})).places.map(row => [row.id, row.area, row.status.verification]), [['osm-way-3','Kuala Lumpur','unverified']]);
+    assert.equal((await places.get('osm-way-3')).name, 'Menara'); assert.equal(await places.get('osm-node-9'), null); assert.equal(await places.get('../index'), null);
+    assert.equal(await places.lookupRegion([103.7,1.5]), 'Johor'); assert.equal(await places.lookupRegion([2,48]), null);
+    assert.equal(await places.inRegion('Atlantis'), null);
+  } finally { await rm(directory, {recursive:true, force:true}); }
 });
 test('selected Malaysian POIs survive device storage with invalid entries discarded', () => {
   const values = new Map(), storage = {getItem:k => values.get(k),setItem:(k,v) => values.set(k,v),removeItem:k => values.delete(k)};

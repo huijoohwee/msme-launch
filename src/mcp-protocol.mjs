@@ -1,5 +1,5 @@
 // Dual-era JSON-RPC 2.0 MCP protocol dispatcher (2026-07-28, 2025-11-25, 2024-11-05).
-import {SERVER_VERSION, mcpPrompts, mcpResources, mcpTools} from './routes.mjs';
+import {EDITION_REMOVED, SERVER_VERSION, mcpPrompts, mcpResources, mcpTools} from './routes.mjs';
 
 export const MODERN_PROTOCOL_VERSION = '2026-07-28';
 export const LEGACY_PROTOCOL_VERSION = '2025-11-25';
@@ -45,7 +45,7 @@ function checkSchemaArgs(schema, args) {
   const props = schema.properties ?? {};
   if (schema.additionalProperties === false) {
     for (const key of Object.keys(args)) {
-      if (!Object.hasOwn(props, key)) throw rpcError(-32602, `Unexpected argument: ${key}`);
+      if (!Object.hasOwn(props, key)) throw rpcError(-32602, key === 'edition' ? EDITION_REMOVED : `Unexpected argument: ${key}`);
     }
   }
   for (const req of schema.required ?? []) {
@@ -53,7 +53,7 @@ function checkSchemaArgs(schema, args) {
   }
 }
 
-const PUBLIC_INSTRUCTIONS = 'Read-only Singapore MSME Launch directory, listing alternatives, and URA 2019 planning-area MCP server ($0, offline snapshot; pass edition: "sample" or MSME_EDITION=sample to explore the fictional sample edition).';
+const PUBLIC_INSTRUCTIONS = 'Read-only MSME Launch edition: approved launches, reviewed Singapore hawker centres, Malaysian OpenStreetMap places and URA 2019 planning areas ($0, offline). Every record states its source, date, licence and verification status. State them in every answer, and never present a listed or mapped place as approved or trading.';
 
 /** The public directory by default. A private host may pass its own tools, so the two never mix. */
 export function createMsmeMcpDispatcher(api, {profile = 'all', name = 'msme-launch', version = SERVER_VERSION, tools = mcpTools(profile), resources = mcpResources(), prompts = mcpPrompts(),

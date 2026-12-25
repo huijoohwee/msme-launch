@@ -1,5 +1,6 @@
 // Zero-dependency stateless Streamable HTTP MCP transport for msme-launch.
 import {createServer} from 'node:http';
+import {editionName} from '../src/edition-name.mjs';
 import {MAX_WIRE_BYTES, SUPPORTED_PROTOCOL_VERSIONS} from '../src/mcp-protocol.mjs';
 
 const SECURITY_HEADERS = Object.freeze({
@@ -129,8 +130,7 @@ export async function startMcpHttpServer({dispatcher, snapshot, profile = 'all',
         version: dispatcher.serverInfo.version,
         transport: 'streamable-http',
         endpoint: '/mcp',
-        edition: snapshot.sample ? 'sample' : 'live',
-        day: snapshot.day,
+        edition: editionName(snapshot),
         profile,
         protocolVersions: [...SUPPORTED_PROTOCOL_VERSIONS],
       };

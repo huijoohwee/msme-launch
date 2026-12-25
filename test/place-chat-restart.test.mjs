@@ -4,11 +4,12 @@ import assert from 'node:assert/strict';
 import {mkdtempSync, readFileSync, rmSync, statSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {fixtureEdition} from './fixtures/edition.mjs';
 import {createRehearsal, loadChannel, openSavedChat, servePlaceChat, shown} from '../scripts/place-chat.mjs';
 
 const channel = await loadChannel(), DAY = 24 * 3600_000, text = value => ({kind: 'text', text: value});
 function place(t) { const folder = mkdtempSync(join(tmpdir(), 'place-restart-')); t.after(() => rmSync(folder, {recursive: true, force: true})); return folder; }
-const start = async (folder, options) => createRehearsal({channel, mapBase: 'http://127.0.0.1:1', saved: await openSavedChat(folder), ...options});
+const start = async (folder, options) => createRehearsal({channel, edition: await fixtureEdition(), mapBase: 'http://127.0.0.1:1', saved: await openSavedChat(folder), ...options});
 const queued = chat => [...chat.queue.values()];
 
 test('a handoff and its questions survive a restart, and the curator can still answer once', async t => {

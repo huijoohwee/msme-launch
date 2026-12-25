@@ -72,7 +72,7 @@ const upload = (stage, branch) => execFileSync('npx', ['--yes', wranglerPin, 'pa
 export async function run({publish = false, fetchFn = fetch, scratch = process.env.KIROCREW_SCRATCH || process.env.RUNNER_TEMP, day = singaporeDay()} = {}) {
   if (!scratch) fail('set KIROCREW_SCRATCH (or RUNNER_TEMP) for the staging directory');
   const {buildEdition} = await import('./build.mjs');
-  const dist = await buildEdition(false);
+  const dist = await buildEdition();
   const stage = join(mkdtempSync(join(scratch, 'daily-rebuild-')), 'stage');
   const built = stageEdition(dist, join(root, 'deploy/pages'), stage);
   if (built.day !== day) fail(`built day ${built.day} is not today in Singapore (${day})`);

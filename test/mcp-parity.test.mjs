@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
+import {spawnSync} from 'node:child_process';
 import {existsSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {prepareOwners, root} from '../scripts/owners.mjs';
-import {snapshotFor} from '../scripts/snapshot.mjs';
+import {emptyEdition, fixtureEdition} from './fixtures/edition.mjs';
 import {bindDirectory} from '../scripts/gateway.mjs';
 import {createMcpRuntime, parseMcpArgs} from '../scripts/mcp.mjs';
+import {runQuery} from '../scripts/query.mjs';
 import {MODERN_PROTOCOL_VERSION, createMsmeMcpDispatcher} from '../src/mcp-protocol.mjs';
 import {READ_ONLY_ANNOTATIONS, SERVER_VERSION, mcpTools} from '../src/routes.mjs';
 import {board, filterListings, sortListings} from '../src/launches.mjs';
@@ -14,7 +15,7 @@ import {phraseFilters} from '../src/phrase.mjs';
 import {queryPlanningAreas, planningAreasResourcePayload} from '../src/planning-areas.mjs';
 
 prepareOwners();
-const sampleSnapshot = await snapshotFor(true);
+const sampleSnapshot = await fixtureEdition();
 const api = await bindDirectory(sampleSnapshot);
 const dispatcher = createMsmeMcpDispatcher(api);
 
@@ -133,7 +134,8 @@ test('list_planning_areas, resources, prompts, and CLI query preserve URA attrib
     params: {uri: 'msme://edition/info'},
   });
   const editionInfo = JSON.parse(editionRes.result.contents[0].text);
-  assert.equal(editionInfo.edition, 'sample');
+  assert.deepEqual(editionInfo.edition, {day: sampleSnapshot.day, digest: sampleSnapshot.digest});
+  assert.match(editionInfo.verification.unverified, /unverified/);
   assert.equal(editionInfo.invariants.publicCounts, false);
   assert.equal('listingsCount' in editionInfo, false);
 
@@ -159,9 +161,7 @@ test('list_planning_areas, resources, prompts, and CLI query preserve URA attrib
   });
   assert.match(promptReply.result.messages[0].content.text, /Tiong Bahru/);
 
-  const cliOut = JSON.parse(execFileSync(process.execPath, [
-    'scripts/query.mjs', '--sample', '#directory', '--phrase=food & drink in tiong bahru', '--sort=name',
-  ], {cwd: root, encoding: 'utf8'}));
+  const cliOut = await runQuery(['#directory', '--phrase=food & drink in tiong bahru', '--sort=name'], {compose: fixtureEdition});
   assert.deepEqual(cliOut.native.map(r => r.id), ['common-loaf']);
 });
 
@@ -180,8 +180,7 @@ test('portable skill and plugin/registry manifests satisfy line, byte, and schem
   const serverManifest = JSON.parse(readFileSync(join(root, 'server.json'), 'utf8'));
   assert.equal(serverManifest.version, SERVER_VERSION);
   assert.equal(serverManifest.packages[0].transport.type, 'stdio');
-  const editionVar = serverManifest.packages[0].environmentVariables.find(v => v.name === 'MSME_EDITION');
-  assert.deepEqual(editionVar?.choices, ['live', 'sample']);
+  assert.doesNotMatch(JSON.stringify(serverManifest), /MSME_EDITION|--sample|--live/);
   assert.equal(serverManifest.remotes[0].type, 'streamable-http');
   assert.match(serverManifest.remotes[0].url, /\/mcp$/);
 
@@ -199,45 +198,24 @@ test('portable skill and plugin/registry manifests satisfy line, byte, and schem
   }
 });
 
-test('default live runtime stamps emptyLiveEdition hint and lazily switches to sample edition per call', async () => {
-  assert.deepEqual(JSON.parse(readFileSync(join(root, 'data/launches.json'), 'utf8')), []);
-  assert.equal(parseMcpArgs([], {}).edition, 'live');
-  assert.equal(parseMcpArgs([], {MSME_EDITION: 'sample'}).edition, 'sample');
-  assert.equal(parseMcpArgs(['--live'], {MSME_EDITION: 'sample'}).edition, 'live');
-  assert.equal(parseMcpArgs(['--edition=sample'], {}).edition, 'sample');
-  assert.throws(() => parseMcpArgs([], {MSME_EDITION: 'staging'}), /Unsupported MSME edition/);
-
-  const liveRuntime = await createMcpRuntime();
-  assert.equal(liveRuntime.snapshot.sample, false);
-
-  const defaultLive = await liveRuntime.api.callTool('query_launch_directory', {});
-  assert.equal(defaultLive.edition, 'live');
-  assert.equal(defaultLive.emptyLiveEdition, true);
-  assert.match(defaultLive.hint, /edition: "sample"/);
-  assert.match(defaultLive.hint, /MSME_EDITION=sample/);
-  assert.deepEqual(defaultLive.native, []);
-
-  const lazySampleDir = await liveRuntime.api.callTool('query_launch_directory', {
-    edition: 'sample',
-    phrase: 'food & drink in tiong bahru',
-  });
-  assert.equal(lazySampleDir.edition, 'sample');
-  assert.equal(lazySampleDir.fictionalSample, true);
-  assert.deepEqual(lazySampleDir.native.map(r => r.id), ['common-loaf']);
-
-  const lazySampleListing = await liveRuntime.api.callTool('get_launch_listing', {
-    edition: 'sample',
-    slug: 'common-loaf',
-    radiusKm: 20,
-  });
-  assert.equal(lazySampleListing.edition, 'sample');
-  assert.equal(lazySampleListing.fictionalSample, true);
-  assert.equal(lazySampleListing.native.listing.id, 'common-loaf');
-  assert.equal(lazySampleListing.native.walks[0].toSlug, 'paper-harbour');
-
-  const badEdition = await liveRuntime.api.callTool('query_launch_directory', {edition: 'invalid'});
-  assert.equal(badEdition.ok, false);
-  assert.equal(badEdition.reason, 'invalid-edition');
+test('no switch, variable or argument chooses an edition, and each refusal says why', async () => {
+  const reason = /There is one edition, so it cannot be chosen/;
+  assert.deepEqual(parseMcpArgs([], {}), {http: false, host: '127.0.0.1', port: 4180, profile: 'all'});
+  for (const flag of ['--sample', '--live', '--edition=sample', '--edition']) {
+    assert.throws(() => parseMcpArgs([flag, 'live'], {}), reason, flag);
+    await assert.rejects(runQuery([flag, 'live'], {compose: fixtureEdition}), reason, flag);
+  }
+  assert.throws(() => parseMcpArgs([], {MSME_EDITION: 'live'}), /Remove it/);
+  for (const [script, ...args] of [['mcp.mjs', '--sample'], ['query.mjs', '--sample'], ['build.mjs', '--sample'], ['serve.mjs', '--sample'], ['dev.mjs', '--sample']]) {
+    const run = spawnSync(process.execPath, ['scripts/' + script, ...args], {cwd: root, encoding: 'utf8', timeout: 20_000, input: ''});
+    assert.notEqual(run.status, 0, script); assert.match(run.stderr, /^--sample was removed\. [^\n]*automated tests/, script);
+  }
+  const {api: empty, snapshot} = await createMcpRuntime({compose: emptyEdition});
+  const found = await empty.callTool('query_launch_directory', {});
+  assert.deepEqual([snapshot.sample, found.native, found.edition], [false, [], {day: snapshot.day, digest: snapshot.digest}]);
+  assert.match(found.hint, /search_pois/);
+  const refused = await empty.callTool('query_launch_directory', {edition: 'sample'});
+  assert.deepEqual([refused.ok, refused.reason], [false, 'edition-removed']); assert.match(refused.message, reason);
 });
 
 test('planning area attribution comes from the owner and fails when absent', () => {
