@@ -12,8 +12,10 @@ export function contribution(channel) {
   return channel.priceCents * (FULL - channel.returnsBp - channel.feeBp) / FULL - channel.unitCostCents - channel.acquisitionCents;
 }
 const openDays = channel => channel.openDays * (FULL - channel.downtimeBp) / FULL;
-const daily = (channel, scenario) => channel.capacityPerDay === null ? channel.unitsPerDay[scenario]
-  : Math.min(channel.unitsPerDay[scenario], channel.capacityPerDay);
+const capped = (channel, units) => channel.capacityPerDay === null ? units : Math.min(units, channel.capacityPerDay);
+/** Sales a day before any limit: entered directly, or people passing or visiting times the share who buy. */
+const wanted = (channel, scenario) => channel.traffic ? channel.traffic.perDay[scenario] * channel.traffic.conversionBp[scenario] / FULL : channel.unitsPerDay[scenario];
+const daily = (channel, scenario) => capped(channel, wanted(channel, scenario));
 const monthlyUnits = (channel, scenario) => daily(channel, scenario) * openDays(channel);
 export const monthlySales = (channel, scenario) => monthlyUnits(channel, scenario) * channel.priceCents * (FULL - channel.returnsBp) / FULL;
 
@@ -82,7 +84,9 @@ function exposures(deal) {
   const rows = [
     ...deal.channels.flatMap(channel => {
       const units = monthlyUnits(channel, 'base');
-      return [{input: 'channels.' + channel.id + '.unitsPerDay', change: 'sales 20% lower', effect: -units * FIFTH * contribution(channel)},
+      // With more buyers than the business can serve, losing a fifth of them costs less than a fifth of its sales.
+      const lost = channel.traffic ? units - capped(channel, wanted(channel, 'base') * (1 - FIFTH)) * openDays(channel) : units * FIFTH;
+      return [{input: 'channels.' + channel.id + (channel.traffic ? '.traffic.perDay' : '.unitsPerDay'), change: channel.traffic ? 'footfall or conversion 20% lower' : 'sales 20% lower', effect: -lost * contribution(channel)},
         {input: 'channels.' + channel.id + '.unitCostCents', change: 'unit cost 20% higher', effect: -units * FIFTH * channel.unitCostCents}];
     }),
     ...deal.fixed.map(row => ({input: 'fixed.' + row.id + '.monthlyCents', change: row.name + ' 20% higher', effect: -row.monthlyCents * FIFTH})),
@@ -100,18 +104,38 @@ function mixShift(deal) {
   return {from: best.id, to: worst.id, units: Math.round(moved * 100) / 100, effectCents: round(moved * (contribution(worst) - contribution(best)))};
 }
 
+const hundredths = value => Math.round(value * 100) / 100;
+/** What footfall and conversion have to be. Each answer holds the other at the buyer's base case. */
+function trafficNeeds(channel, target) {
+  const units = target.channels?.find(row => row.channel === channel.id).unitsPerDay ?? null, {perDay: {base: people}, conversionBp: {base: rate}} = channel.traffic;
+  if (units === null || channel.capacityPerDay !== null && units > channel.capacityPerDay) return {peoplePerDay: null, conversionBp: null};
+  return {peoplePerDay: rate > 0 ? up(units * FULL / rate) : null, conversionBp: people > 0 && units <= people ? up(units * FULL / people) : null};
+}
+/** The conversion the settled sales imply at the base footfall. Sales counted twice cannot be placed in one channel, so they give no answer. */
+function impliedConversion(deal, channel) {
+  const row = deal.settled?.countedTwiceCents === 0 ? deal.settled.channels.find(item => item.channel === channel.id) : null;
+  const each = channel.priceCents * (FULL - channel.returnsBp) / FULL, people = channel.traffic.perDay.base * openDays(channel);
+  return row && each > 0 && people > 0 ? Math.round(row.cents / deal.settled.months / each / people * FULL) : null;
+}
+function trafficModel(deal, breakEven, forTarget) {
+  return deal.channels.filter(channel => channel.traffic).map(channel => ({channel: channel.id, perDay: channel.traffic.perDay, conversionBp: channel.traffic.conversionBp,
+    unitsPerDay: Object.fromEntries(SCENARIOS.map(name => [name, hundredths(daily(channel, name))])), limitedBy: SCENARIOS.filter(name => wanted(channel, name) > daily(channel, name)),
+    breakEven: trafficNeeds(channel, breakEven), forTarget: trafficNeeds(channel, forTarget), settledConversionBp: impliedConversion(deal, channel)}));
+}
+
 export function modelEconomics(deal) {
   const fixed = fixedAt(deal, 1) + cashOut(deal);
-  const mix = deal.channels.map(channel => ({channel: channel.id, unitsPerDay: daily(channel, 'base'), contributionCents: Math.round(contribution(channel) * 100) / 100,
+  const mix = deal.channels.map(channel => ({channel: channel.id, unitsPerDay: hundredths(daily(channel, 'base')), contributionCents: hundredths(contribution(channel)),
     salesCents: round(monthlySales(channel, 'base'))}));
+  const breakEven = withCapacity(deal, unitsFor(deal, fixed)), forTarget = {monthlyCents: round(outlay(deal) / deal.targetMonths), ...withCapacity(deal, unitsFor(deal, fixed + outlay(deal) / deal.targetMonths))};
   return {
     currency: deal.currency, outlayCents: outlay(deal), termMonths: deal.termMonths, targetMonths: deal.targetMonths,
     scenarios: Object.fromEntries(SCENARIOS.map(name => [name, scenario(deal, name)])),
-    breakEven: withCapacity(deal, unitsFor(deal, fixed)),
-    forTarget: {monthlyCents: round(outlay(deal) / deal.targetMonths), ...withCapacity(deal, unitsFor(deal, fixed + outlay(deal) / deal.targetMonths))},
+    breakEven, forTarget, traffic: trafficModel(deal, breakEven, forTarget),
     ifInputsHold: {low: cashCeiling(deal, 'low'), base: cashCeiling(deal, 'base')},
     mix, mixShift: mixShift(deal), exposures: exposures(deal),
-    basis: ['One month has the stated open days, less downtime.', 'Payment and platform fees apply to the full price of every sale.',
+    basis: ['One month has the stated open days, less downtime.',
+      ...(deal.channels.some(channel => channel.traffic) ? ['Estimated sales a day are people passing or visiting times the share who buy, up to the most the business can serve or stock.', 'An estimate from footfall never settles the sales evidence.'] : []), 'Payment and platform fees apply to the full price of every sale.',
       'A returned sale loses its revenue and keeps its costs.', 'Paid before trading: asking price, setup and working capital.',
       'Results before capital spending, tax and debt are shown separately from cash after them.',
       'Figures come from the buyer’s inputs. They are not a valuation or a forecast.'],

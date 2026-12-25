@@ -24,7 +24,7 @@ button.main{background:var(--act);color:var(--panel);border-color:var(--act)}but
 :is(button,input,select,textarea,summary,a):focus-visible{outline:2px solid var(--act);outline-offset:2px}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 fieldset{border:0;border-top:1px solid var(--line);margin:14px 0 0;padding:12px 0 0;min-width:0}legend{font-weight:600;padding:0 8px 0 0;font-size:15px}
-.fields{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));align-items:end}
+.fields{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));align-items:end}.three{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}
 label{display:grid;gap:4px;font-size:14px;color:var(--soft)}label.tick{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--ink)}.tick input{width:20px;min-height:20px}
 input,select,textarea{width:100%;min-width:0;font:inherit;padding:8px 10px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--page);color:var(--ink)}.full{grid-column:1/-1}
 details{border-top:1px solid var(--line)}summary{cursor:pointer;min-height:44px;padding:10px 0}summary b{font-weight:600}.record{border-left:3px solid var(--line);padding:2px 0 2px 12px;margin:10px 0;overflow-wrap:anywhere}.record.old{opacity:.65}
@@ -60,6 +60,7 @@ let state, busy = false;
 const money = value => value === null ? 'Withheld' : (value < 0 ? '−' : '') + {SGD: 'S$', MYR: 'RM'}[state.deal.currency] + (Math.abs(value) / 100).toLocaleString('en-SG', {minimumFractionDigits: value % 100 ? 2 : 0, maximumFractionDigits: 2});
 const payback = ({month, steadyMonths, reason}) => month !== null ? (steadyMonths ?? month) + ' months' : {'no-price': 'Enter a price', 'no-payback': 'No payback', 'term-ends-first': 'Not before the term ends', 'over-ten-years': 'Over ten years'}[reason];
 const channelName = id => state.deal.channels.find(row => row.id === id)?.name ?? id;
+const percent = value => value / 100 + '%', people = value => value.toLocaleString('en-SG') + ' people a day';
 const perDay = target => target.channels ? target.channels.map(row => row.unitsPerDay + ' a day' + (target.channels.length > 1 ? ' · ' + channelName(row.channel) : '')).join(', ') + (target.reason ? ' (above capacity)' : '') : 'Not possible at this margin';
 const fact = (name, value) => make('div', {}, make('dt', {textContent: name}), make('dd', {textContent: value}));
 const fill = (node, ...children) => node.replaceChildren(...children.filter(child => child !== null));
@@ -80,7 +81,7 @@ async function post(path, body) {
 // ---- Input form. It mirrors the dossier, so what is shown is what is saved.
 const field = (name, value, props = {}) => make('label', {className: props.full ? 'full' : ''}, name, make('input', {type: 'number', min: '0', step: 'any', inputMode: 'decimal', required: true, ...props.input, value: value ?? ''})); // The type comes first: a number field drops text.
 const words = (name, value, props = {}) => field(name, value, {...props, input: {type: 'text', inputMode: 'text', maxLength: 80, ...props.input}});
-const choice = (name, options, value) => make('label', {}, name, make('select', {}, ...Object.entries(options).map(([id, text]) => make('option', {value: id, textContent: text, selected: id === value}))));
+const choice = (name, options, value, className = '') => make('label', {className}, name, make('select', {}, ...Object.entries(options).map(([id, text]) => make('option', {value: id, textContent: text, selected: id === value}))));
 const tick = (name, checked) => { const box = make('input', {type: 'checkbox', checked}); return make('label', {className: 'tick'}, box, name); };
 const control = label => label.querySelector('input,select,textarea');
 const amount = label => { const {value} = control(label); return value === '' ? null : Math.round(Number(value) * 100); };
@@ -88,7 +89,7 @@ const count = label => { const {value} = control(label); return value === '' ? n
 const typed = label => control(label).value.trim();
 const dollars = value => value === null ? '' : value / 100;
 const freeId = (stem, taken) => { let n = 1; while (taken.includes(stem + '-' + n)) n += 1; return stem + '-' + n; };
-const optional = {input: {required: false}};
+const optional = {input: {required: false}}, LEVELS = ['low', 'base', 'high'], each = pick => Object.fromEntries(LEVELS.map(name => [name, pick(name)]));
 const group = (name, ...children) => make('fieldset', {}, make('legend', {textContent: name}), make('div', {className: 'fields'}, ...children));
 let collect;
 
@@ -101,8 +102,19 @@ function inputForm(deal) {
   function addChannel(channel) {
     const row = {source: channel, name: words('Channel', channel.name), kind: choice('Where it sells', {premises: 'At premises', online: 'Online'}, channel.kind), price: field('Price per sale', dollars(channel.priceCents)), unit: field('Cost per sale', dollars(channel.unitCostCents)),
       acquisition: field('Marketing per sale', dollars(channel.acquisitionCents)), fee: field('Fees, %', channel.feeBp / 100, {input: {max: '100'}}), returns: field('Returned, %', channel.returnsBp / 100, {input: {max: '100'}}), days: field('Open days a month', channel.openDays, {input: {max: '31'}}),
-      down: field('Downtime, %', channel.downtimeBp / 100, {input: {max: '100'}}), cap: field('Most it can do a day', channel.capacityPerDay, optional), low: field('Sales a day, low', channel.unitsPerDay.low), base: field('Sales a day, base', channel.unitsPerDay.base), high: field('Sales a day, high', channel.unitsPerDay.high)};
-    const {source, ...labels} = row; channels.push(row); row.node = group('Sales channel', ...Object.values(labels), removable(channels, row, 1)); holder.append(row.node);
+      down: field('Downtime, %', channel.downtimeBp / 100, {input: {max: '100'}}), cap: field('Daily limit, if any', channel.capacityPerDay, optional), basis: choice('How you estimate sales', {direct: 'Sales a day', traffic: 'Footfall and conversion'}, channel.traffic ? 'traffic' : 'direct', 'full'),
+      ...Object.fromEntries(LEVELS.map(name => [name, field('Sales a day, ' + name, channel.unitsPerDay?.[name])])), ...Object.fromEntries(LEVELS.map(name => ['people-' + name, field('People a day, ' + name, channel.traffic?.perDay[name])])),
+      ...Object.fromEntries(LEVELS.map(name => ['rate-' + name, field('Of those, buy %, ' + name, channel.traffic ? channel.traffic.conversionBp[name] / 100 : '', {input: {max: '100'}})])), hint: make('p', {className: 'soft full'})};
+    const {source, ...labels} = row; channels.push(row); const three = prefix => make('div', {className: 'three full'}, ...LEVELS.map(name => row[prefix + name])), direct = three(''), people = three('people-'), rates = three('rate-');
+    row.node = group('Sales channel', ...Object.values(labels).filter(label => !label.parentNode && label !== row.hint), direct, people, rates, row.hint, removable(channels, row, 1)); holder.append(row.node);
+    const show = () => {
+      const counted = typed(row.basis) === 'traffic', online = typed(row.kind) === 'online', passing = LEVELS.map(name => count(row['people-' + name])), share = LEVELS.map(name => count(row['rate-' + name])), limit = count(row.cap);
+      for (const name of LEVELS) for (const [label, on] of [[row[name], !counted], [row['people-' + name], counted], [row['rate-' + name], counted]]) { label.hidden = !on; control(label).disabled = !on; }
+      direct.hidden = counted; for (const block of [people, rates, row.hint]) block.hidden = !counted;
+      row.hint.textContent = (online ? 'Count visits to this shop or page.' : 'Count only people who pass this exact front while it is open and could buy.') + (passing.includes(null) || share.includes(null) ? ' Low, base and high should each be an ordinary day.'
+        : ' That is about ' + passing.map((number, i) => { const units = number * share[i] / 100; return Math.round((limit === null ? units : Math.min(units, limit)) * 100) / 100; }).join(', ') + ' sales a day.');
+    };
+    for (const label of [row.basis, row.kind]) control(label).addEventListener('change', show); row.node.addEventListener('input', show); show();
   }
   function addCost(cost) { const [step] = cost.steps, row = {source: cost, name: words('Cost', cost.name), monthly: field('A month', dollars(cost.monthlyCents)), later: field('Later, a month', step ? dollars(step.monthlyCents) : '', optional), from: field('Starting in month', step?.month, {input: {required: false, min: '2', max: '120', step: '1'}})};
     const pair = () => { for (const [one, other] of [[row.later, row.from], [row.from, row.later]]) control(one).required = control(other).value !== ''; }; for (const label of [row.later, row.from]) control(label).oninput = pair; fixed.push(row); row.node = make('div', {className: 'fields', style: 'margin-top:8px', role: 'group', ariaLabel: cost.name || 'New cost'}, row.name, row.monthly, row.later, row.from, removable(fixed, row, 0)); costs.append(row.node); }
@@ -123,7 +135,8 @@ function inputForm(deal) {
     const ids = channels.map(row => row.source.id);
     return {name: typed(general.name), structure: typed(general.structure), currency: typed(general.currency), askingCents: amount(general.askingCents), capCents: amount(general.capCents), targetMonths: count(general.targetMonths), termMonths: count(general.termMonths), usesPremises: control(general.usesPremises).checked,
       channels: channels.map(row => ({...row.source, name: typed(row.name), kind: typed(row.kind), priceCents: amount(row.price), unitCostCents: amount(row.unit), acquisitionCents: amount(row.acquisition), feeBp: amount(row.fee), returnsBp: amount(row.returns), openDays: count(row.days), downtimeBp: amount(row.down),
-        capacityPerDay: count(row.cap), unitsPerDay: {low: count(row.low), base: count(row.base), high: count(row.high)}})),
+        capacityPerDay: count(row.cap),
+        ...(typed(row.basis) === 'traffic' ? {unitsPerDay: null, traffic: {perDay: each(name => count(row['people-' + name])), conversionBp: each(name => amount(row['rate-' + name]))}} : {unitsPerDay: each(name => count(row[name])), traffic: null})})),
       fixed: fixed.map(row => ({...row.source, name: typed(row.name), monthlyCents: amount(row.monthly), steps: count(row.from) === null ? [] : [{month: count(row.from), monthlyCents: amount(row.later)}, ...row.source.steps.slice(1)]})), other: Object.fromEntries(Object.entries(other).map(([key, label]) => [key, amount(label)])),
       settled: control(settled.on).checked ? {months: count(settled.months), receivedCents: amount(settled.received), countedTwiceCents: amount(settled.twice), channels: claimed.filter(([id]) => ids.includes(id)).map(([channel, label]) => ({channel, cents: amount(label)}))} : null,
       options: quotes.map(row => ({...row.source, kind: typed(row.kind), cents: amount(row.amount), date: typed(row.date), reference: typed(row.reference), includes: [...new Set(typed(row.includes).split(',').map(item => item.trim()).filter(Boolean))]}))};
@@ -131,7 +144,7 @@ function inputForm(deal) {
   const units = {low: 0, base: 0, high: 0}, now = new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Singapore'});
   const add = (text, run) => make('button', {type: 'button', textContent: text, onclick: run});
   $('inputs').replaceChildren(make('div', {className: 'fields'}, ...Object.values(general)), holder,
-    make('div', {className: 'row'}, add('Add a sales channel', () => addChannel({id: freeId('channel', channels.map(row => row.source.id)), name: '', kind: 'online', priceCents: 0, unitCostCents: 0, acquisitionCents: 0, feeBp: 0, returnsBp: 0, openDays: 30, downtimeBp: 0, capacityPerDay: null, unitsPerDay: units}))),
+    make('div', {className: 'row'}, add('Add a sales channel', () => addChannel({id: freeId('channel', channels.map(row => row.source.id)), name: '', kind: 'online', priceCents: 0, unitCostCents: 0, acquisitionCents: 0, feeBp: 0, returnsBp: 0, openDays: 30, downtimeBp: 0, capacityPerDay: null, unitsPerDay: units, traffic: null}))),
     make('fieldset', {}, make('legend', {textContent: 'Fixed costs a month'}), costs, make('div', {className: 'row'}, add('Add a fixed cost', () => addCost({id: freeId('cost', fixed.map(row => row.source.id)), name: '', monthlyCents: 0, steps: []})))),
     group('Other money', ...Object.values(other)), make('fieldset', {}, make('legend', {textContent: 'Money actually received'}), settled.on, period),
     make('fieldset', {}, make('legend', {textContent: 'Quotes for the alternatives'}), offers, make('div', {className: 'row'}, add('Add a quote', () => addQuote({id: freeId('quote', quotes.map(row => row.source.id)), kind: 'replacement', cents: 0, date: now, reference: '', includes: []})))),
@@ -167,12 +180,12 @@ function recordForm(condition = 'cash') {
   writing = false;
   const {labels, deal} = state, {price, ...conditions} = labels.conditions, applies = Object.fromEntries(Object.entries(conditions).filter(([id]) => state.assessment.conditions.some(row => row.id === id)));
   const form = {condition: choice('Condition', applies, condition), kind: choice('What kind', labels.kinds, 'statement'), issuer: choice('Who it comes from', labels.issuers, 'seller'), finding: choice('What it says', {supports: 'Supports the claim', contradicts: 'Contradicts it', unclear: 'Unclear'}, 'supports'),
-    date: field('Date', new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Singapore'}), {input: {type: 'date'}}), from: field('Observed from', '', {input: {type: 'datetime-local'}}), to: field('Observed to', '', {input: {type: 'datetime-local'}}), count: field('Count, if any', '', optional),
+    date: field('Date', new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Singapore'}), {input: {type: 'date'}}), from: field('Observed from', '', {input: {type: 'datetime-local'}}), to: field('Observed to', '', {input: {type: 'datetime-local'}}), count: field('People counted, if any', '', optional), buyers: field('Of those, how many bought', '', optional),
     confirmed: tick('Confirmed directly with whoever issued it', false), disputed: tick('Its authenticity is in doubt', false), relationship: words('Their link to the deal, including any payment', '', {full: true, input: {required: false, maxLength: 200}}),
     note: make('label', {className: 'full'}, 'What was seen or said', make('textarea', {rows: 3, maxLength: 1000})), reference: words('Where the record is kept', '', {full: true, input: {required: false, maxLength: 200}}), replaces: make('div', {className: 'full'}), share: tick('Include these details in the brief and for assistants', false)};
   const update = () => {
     const seen = typed(form.kind) === 'observation', paper = typed(form.kind) === 'document';
-    for (const label of [form.from, form.to, form.count]) { label.hidden = !seen; control(label).disabled = !seen; }
+    for (const label of [form.from, form.to, form.count, form.buyers]) { label.hidden = !seen; control(label).disabled = !seen; }
     form.confirmed.hidden = !paper; if (!paper) control(form.confirmed).checked = false;
     const others = deal.evidence.filter(row => row.condition === typed(form.condition) && !state.evidence.find(item => item.id === row.id).replacedBy);
     form.replaces.replaceChildren(...(others.length ? [make('span', {className: 'soft', textContent: 'This settles or corrects:'}), ...others.map(row => { const label = tick(row.id + ' · ' + labels.issuers[row.issuer], false); label.dataset.id = row.id; return label; })] : []));
@@ -183,14 +196,14 @@ function recordForm(condition = 'cash') {
     event.preventDefault();
     const seen = typed(form.kind) === 'observation', {deal} = state, id = freeId(typed(form.condition), deal.evidence.map(row => row.id));
     const data = await post('/save', {revision: deal.revision, evidence: [{id, condition: typed(form.condition), kind: typed(form.kind), issuer: typed(form.issuer), finding: typed(form.finding), confirmed: control(form.confirmed).checked, disputed: control(form.disputed).checked, date: typed(form.date),
-      window: seen ? {from: typed(form.from), to: typed(form.to)} : null, count: seen ? count(form.count) : null, relationship: typed(form.relationship), reference: typed(form.reference), note: typed(form.note), access: control(form.share).checked ? 'share' : 'private',
+      window: seen ? {from: typed(form.from), to: typed(form.to)} : null, count: seen ? count(form.count) : null, buyers: seen ? count(form.buyers) : null, relationship: typed(form.relationship), reference: typed(form.reference), note: typed(form.note), access: control(form.share).checked ? 'share' : 'private',
       replaces: [...form.replaces.querySelectorAll('label')].filter(label => control(label).checked).map(label => label.dataset.id)}]});
     if (data) { const at = typed(form.condition); render(data, 'record'); say('Added ' + id + '. Saved as revision ' + data.deal.revision + '.'); const shown = document.querySelector('#conditions [data-id="' + at + '"]'); shown.open = true; shown.querySelector('summary').focus(); }
   };
 }
 function record(row) {
   const when = row.window ? row.window.from.replace('T', ' ') + ' to ' + row.window.to.replace('T', ' ') : row.date;
-  return make('div', {className: 'record' + (row.replacedBy ? ' old' : '')}, make('p', {}, make('b', {textContent: FINDING[row.finding]}), ' · ' + state.labels.kinds[row.kind] + ' · ' + row.issuedBy + ' · ' + when + (row.count === null ? '' : ' · count ' + row.count)),
+  return make('div', {className: 'record' + (row.replacedBy ? ' old' : '')}, make('p', {}, make('b', {textContent: FINDING[row.finding]}), ' · ' + state.labels.kinds[row.kind] + ' · ' + row.issuedBy + ' · ' + when + (row.count === null ? '' : ' · ' + row.count.toLocaleString('en-SG') + ' counted' + (row.buyers === null ? '' : ', ' + row.buyers + ' bought') + (row.conversionBp === null ? '' : ' (' + percent(row.conversionBp) + ')'))),
     row.note ? make('p', {textContent: row.note}) : null, make('p', {className: 'soft', textContent: [row.limits, row.relationship && 'Link to the deal: ' + row.relationship + '.', row.disputed && 'Authenticity in doubt.', row.replacedBy && 'Replaced by ' + row.replacedBy + '.', row.reference && 'Kept at ' + row.reference + '.', row.access === 'private' ? 'Details kept private.' : 'Details can be shared.', row.id].filter(Boolean).join(' ')}));
 }
 
@@ -215,6 +228,12 @@ function render(next, from = null) {
       ...(all.some(row => row.cashCents !== row.resultCents) ? [['Cash after repairs, tax and loan', ...all.map(row => money(row.cashCents))]] : []), ['Payback', ...all.map(row => payback(row.payback))]], [1, 2, 3]),
     make('dl', {}, fact('Break-even', perDay(model.breakEven)), fact('Repay in ' + model.targetMonths + ' months', perDay(model.forTarget)), fact('Ceiling if inputs hold', money(model.ifInputsHold.base.cents))),
     top ? make('p', {textContent: 'Biggest exposure: ' + top.change + (deal.channels.length > 1 && top.input.startsWith('channels.') ? ' in ' + channelName(top.input.split('.')[1]) : '') + ' takes the base result to ' + money(top.resultCents) + '.'}) : null,
+    ...model.traffic.flatMap(row => { const name = model.traffic.length > 1 ? channelName(row.channel) + ': ' : '', {breakEven: even, forTarget: aim} = row;
+      const need = (goal, {peoplePerDay, conversionBp}) => peoplePerDay === null && conversionBp === null ? null : goal + ' needs ' + [peoplePerDay === null ? null : people(peoplePerDay) + ' at ' + percent(row.conversionBp.base), conversionBp === null ? null : percent(conversionBp) + ' buying at ' + people(row.perDay.base)].filter(Boolean).join(', or ') + '.';
+      return [make('p', {textContent: name + 'The base case assumes ' + people(row.perDay.base) + ' and ' + percent(row.conversionBp.base) + ' buying, or ' + row.unitsPerDay.base + ' sales a day.' + (row.limitedBy.length ? ' Capacity limits the ' + row.limitedBy.join(' and ') + ' case.' : '')}),
+        make('p', {textContent: [need('Break-even', even), need('Repaying in ' + model.targetMonths + ' months', aim)].filter(Boolean).join(' ') || 'No footfall or conversion reaches break-even with the other inputs as they are.'}),
+        row.settledConversionBp === null ? null : make('p', {textContent: 'Settled sales match ' + percent(row.settledConversionBp) + ' buying at your base footfall.'})]; }).filter(Boolean),
+    model.traffic.length ? make('p', {className: 'soft', textContent: 'These sales are an estimate.' + (item('cash').status === 'passed' ? '' : ' The price ceiling still needs settled sales.')}) : null,
     model.mixShift ? make('p', {textContent: 'Break-even assumes the base sales mix. Moving a tenth of sales from ' + channelName(model.mixShift.from) + ' to ' + channelName(model.mixShift.to) + ' changes the month by ' + money(model.mixShift.effectCents) + '.'}) : null,
     settled.status === 'missing' ? null : make('p', {textContent: 'Received ' + money(settled.receivedCents) + ' over ' + settled.months + ' months against ' + money(settled.claimedCents) + ' of recorded sales. ' + (settled.reason ? item('cash').why : 'They match within 1%.')}),
     make('details', {}, make('summary', {textContent: 'How this is worked out'}), ...model.basis.map(line => make('p', {className: 'soft', textContent: line}))));

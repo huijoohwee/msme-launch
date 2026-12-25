@@ -2,7 +2,7 @@
 import {SCENARIOS, modelEconomics} from './deal-model.mjs';
 import {CONDITIONS, ISSUERS, KINDS, assess} from './deal-evidence.mjs';
 
-export const SCHEMA = 'msme-launch/deal@1', CALCULATOR = '1.0.0';
+export const SCHEMA = 'msme-launch/deal@1', CALCULATOR = '1.1.0';
 const OPTIONS = Object.freeze({resale: 'Resale value of the assets', replacement: 'Same equipment, bought and installed', standalone: 'Your own setup from scratch'});
 const MAX_CENTS = 100_000_000_00;
 
@@ -23,6 +23,9 @@ const shape = fields => (value, path) => {
   for (const key of Object.keys(value)) if (!Object.hasOwn(fields, key)) refuse(path + '.' + key, 'no such field');
   return Object.fromEntries(Object.entries(fields).map(([key, check]) => Object.hasOwn(value, key) ? [key, check(value[key], path + '.' + key)] : refuse(path + '.' + key, 'missing')));
 };
+/** Fields added after the first release. A file saved before them reads as if they were empty. */
+const later = (names, check) => (value, path) => check(value !== null && typeof value === 'object' && !Array.isArray(value) ? {...value, ...Object.fromEntries(names.filter(name => !Object.hasOwn(value, name)).map(name => [name, null]))} : value, path);
+const levels = check => shape(Object.fromEntries(SCENARIOS.map(name => [name, check])));
 const list = (check, max, min = 0) => (value, path) => {
   if (!Array.isArray(value) || value.length > max || value.length < min) refuse(path, 'a list of ' + min + ' to ' + max);
   const rows = value.map((row, index) => check(row, path + '.' + (row?.id ?? index)));
@@ -31,11 +34,12 @@ const list = (check, max, min = 0) => (value, path) => {
   return rows;
 };
 
-const channel = shape({id: slug, name: text(80), kind: oneOf(['premises', 'online']), priceCents: cents, unitCostCents: cents, acquisitionCents: cents, feeBp: rate, returnsBp: rate,
-  openDays: number(31), downtimeBp: rate, capacityPerDay: maybe(number(100_000)), unitsPerDay: shape(Object.fromEntries(SCENARIOS.map(name => [name, number(100_000)])))});
-const evidence = shape({id: slug, condition: oneOf(Object.keys(CONDITIONS).filter(key => key !== 'price')), kind: oneOf(Object.keys(KINDS)), issuer: oneOf(Object.keys(ISSUERS)),
-  finding: oneOf(['supports', 'contradicts', 'unclear']), confirmed: flag, disputed: flag, date: day, window: maybe(shape({from: minute, to: minute})), count: maybe(number(1_000_000)),
-  relationship: text(200, true), reference: text(200, true), note: text(1000, true), access: oneOf(['share', 'private']), replaces: list(slug, 20)});
+const channel = later(['traffic'], shape({id: slug, name: text(80), kind: oneOf(['premises', 'online']), priceCents: cents, unitCostCents: cents, acquisitionCents: cents, feeBp: rate, returnsBp: rate,
+  openDays: number(31), downtimeBp: rate, capacityPerDay: maybe(number(100_000)), unitsPerDay: maybe(levels(number(100_000))),
+  traffic: maybe(shape({perDay: levels(number(1_000_000)), conversionBp: levels(rate)}))}));
+const evidence = later(['buyers'], shape({id: slug, condition: oneOf(Object.keys(CONDITIONS).filter(key => key !== 'price')), kind: oneOf(Object.keys(KINDS)), issuer: oneOf(Object.keys(ISSUERS)),
+  finding: oneOf(['supports', 'contradicts', 'unclear']), confirmed: flag, disputed: flag, date: day, window: maybe(shape({from: minute, to: minute})), count: maybe(number(1_000_000)), buyers: maybe(number(1_000_000)),
+  relationship: text(200, true), reference: text(200, true), note: text(1000, true), access: oneOf(['share', 'private']), replaces: list(slug, 20)}));
 const check = shape({schema: oneOf([SCHEMA]), id: slug, revision: whole(1, 1_000_000), name: text(120), currency: oneOf(['SGD', 'MYR']), sample: flag, structure: oneOf(['assets', 'shares']), usesPremises: flag,
   askingCents: cents, capCents: maybe(cents), targetMonths: whole(1, 120), termMonths: maybe(whole(0, 600)),
   channels: list(channel, 8, 1), fixed: list(shape({id: slug, name: text(80), monthlyCents: cents, steps: list(shape({month: whole(2, 120), monthlyCents: cents}), 10)}), 20),
@@ -46,8 +50,9 @@ const check = shape({schema: oneOf([SCHEMA]), id: slug, revision: whole(1, 1_000
 export function readDeal(value) {
   const deal = check(value, 'deal'), ids = new Set(deal.evidence.map(row => row.id)), channels = new Set(deal.channels.map(row => row.id));
   for (const row of deal.channels) {
-    const {low, base, high} = row.unitsPerDay;
-    if (low > base || base > high) refuse('deal.channels.' + row.id + '.unitsPerDay', 'low, base and high in rising order');
+    const path = 'deal.channels.' + row.id;
+    if ((row.unitsPerDay === null) === (row.traffic === null)) refuse(path, 'either sales a day or footfall and conversion');
+    for (const [name, {low, base, high}] of Object.entries(row.traffic ?? {unitsPerDay: row.unitsPerDay})) if (low > base || base > high) refuse(path + '.' + name, 'low, base and high in rising order');
     if (row.feeBp + row.returnsBp > 10_000) refuse('deal.channels.' + row.id, 'fees and returns of at most 100% together');
   }
   for (const row of deal.fixed) if (row.steps.some((step, index) => index && step.month <= row.steps[index - 1].month)) refuse('deal.fixed.' + row.id + '.steps', 'months in rising order');
@@ -58,6 +63,7 @@ export function readDeal(value) {
   for (const row of deal.evidence) {
     const path = 'deal.evidence.' + row.id;
     if (row.kind === 'observation' && !row.window) refuse(path + '.window', 'the time an observation started and ended');
+    if (row.buyers !== null && (row.count === null || row.buyers > row.count)) refuse(path + '.buyers', 'a count of people that includes the buyers');
     if (row.window && row.window.to <= row.window.from) refuse(path + '.window', 'an end after the start');
     const target = row.replaces.find(id => id === row.id || !ids.has(id) || deal.evidence.find(other => other.id === id).condition !== row.condition);
     if (target) refuse(path + '.replaces', 'another record of the same condition');
@@ -86,7 +92,7 @@ export function changeDeal(deal, {revision, changes = [], evidence: added = []} 
   const next = structuredClone(deal);
   for (const change of changes) {
     if (typeof change?.input !== 'string' || !Object.hasOwn(change, 'value')) refuse('changes', 'an input and a value');
-    setInput(next, change.input, change.value);
+    setInput(next, change.input, structuredClone(change.value));
   }
   next.evidence.push(...added); next.revision += 1;
   return readDeal(next);
@@ -103,12 +109,12 @@ export function reprice(before, after) {
 
 /** Private records keep their role in the result, and lose their words. */
 const shared = row => row.access === 'share' ? row : {id: row.id, condition: row.condition, kind: row.kind, issuer: row.issuer, finding: row.finding, confirmed: row.confirmed, disputed: row.disputed,
-  date: row.date, replaces: row.replaces, access: 'private', withheld: ['window', 'count', 'relationship', 'reference', 'note'].filter(key => row[key]).sort()};
+  date: row.date, replaces: row.replaces, access: 'private', withheld: ['window', 'count', 'buyers', 'relationship', 'reference', 'note'].filter(key => row[key] !== null && row[key] !== '').sort()};
 const scope = row => row.kind === 'observation' ? 'Covers only the time it was observed.' : row.kind === 'statement' ? 'Shows what was said and not that it is so.' : row.confirmed ? 'Confirmed with the party that issued it.' : 'Not confirmed with the party that issued it.';
 
 export function reviewEvidence(deal, {condition, everything = false} = {}) {
   const review = assess(deal), replaced = new Map(deal.evidence.flatMap(row => row.replaces.map(id => [id, row.id])));
-  const rows = deal.evidence.filter(row => !condition || row.condition === condition).map(row => ({...(everything ? row : shared(row)), issuedBy: ISSUERS[row.issuer], limits: scope(row), replacedBy: replaced.get(row.id) ?? null}));
+  const rows = deal.evidence.filter(row => !condition || row.condition === condition).map(row => everything ? row : shared(row)).map(row => ({...row, conversionBp: row.count && row.buyers !== null && row.buyers !== undefined ? Math.round(row.buyers / row.count * 10_000) : null, issuedBy: ISSUERS[row.issuer], limits: scope(row), replacedBy: replaced.get(row.id) ?? null}));
   return {conditions: review.conditions.filter(row => !condition || row.id === condition), evidence: rows, reconciliation: review.reconciliation,
     conflicts: review.conditions.filter(row => row.reason === 'conflicting' && (!condition || row.id === condition)).map(row => ({condition: row.id, evidence: row.evidence})),
     next: review.conditions.filter(row => row.next && (!condition || row.id === condition)).map(({id, name, next}) => ({id, name, next}))};
@@ -128,7 +134,7 @@ const tool = (name, title, description, properties = {}) => Object.freeze({name,
 const proposal = {type: 'array', maxItems: 40, items: {type: 'object', additionalProperties: false, required: ['input', 'value'], properties: {input: {type: 'string', maxLength: 120}, value: {}}},
   description: 'Draft inputs to try, such as {"input":"fixed.rent.monthlyCents","value":100000}. Nothing is saved. Only the buyer can accept a change, in the form.'};
 export const dealTools = Object.freeze([
-  tool('model_business_economics', 'Model the Deal', 'Recompute low, base and high results, break-even, cash payback and the largest exposures from the buyer’s inputs. With changes, show the same figures before and after as a draft. Money is in cents and rates in basis points.', {changes: proposal}),
+  tool('model_business_economics', 'Model the Deal', 'Recompute low, base and high results, break-even, cash payback and the largest exposures from the buyer’s inputs, including sales estimated from footfall and conversion. With changes, show the same figures before and after as a draft. Money is in cents and rates in basis points.', {changes: proposal}),
   tool('review_business_evidence', 'Review the Evidence', 'List each condition with its evidence, who issued it, what it can establish, conflicts and the next check. Private notes and references are withheld.', {condition: {type: 'string', enum: Object.keys(CONDITIONS)}}),
   tool('compare_acquisition_options', 'Compare Buying With the Alternatives', 'Set the asking price beside dated quotes for resale, replacement and a standalone setup, with what each leaves out.'),
   tool('assess_business_deal', 'Assess the Deal', 'Apply the buyer’s conditions and return go, hold or no-go, the three most important unresolved items, and a price ceiling only when the evidence supports one.', {changes: proposal}),
@@ -153,6 +159,7 @@ export function readTool(deal, name, args = {}) {
 }
 
 export const money = (value, currency) => value === null ? 'withheld' : (value < 0 ? '−' : '') + {SGD: 'S$', MYR: 'RM'}[currency] + (Math.abs(value) / 100).toLocaleString('en-SG', {minimumFractionDigits: value % 100 ? 2 : 0, maximumFractionDigits: 2});
+export const percent = value => value / 100 + '%';
 export function paybackText({month, steadyMonths, reason}) {
   return month !== null ? (steadyMonths ?? month) + ' months' : {'no-price': 'Enter a price', 'no-payback': 'No payback', 'term-ends-first': 'Not before the term ends', 'over-ten-years': 'Over ten years'}[reason];
 }
@@ -166,10 +173,11 @@ export function brief(deal, today) {
     '**' + {go: 'Go', hold: 'Hold', 'no-go': 'No-go'}[review.decision] + '** under the buyer’s own conditions. Revision ' + deal.revision + ', ' + today + ', calculator ' + CALCULATOR + '.', '',
     '| Scenario | Monthly sales | Fixed costs | Result | Payback |', '|---|---:|---:|---:|---|',
     ...SCENARIOS.map(name => { const row = model.scenarios[name]; return '| ' + name[0].toUpperCase() + name.slice(1) + ' | ' + cash(row.salesCents) + ' | ' + cash(row.fixedCents) + ' | ' + cash(row.resultCents) + ' | ' + paybackText(row.payback) + ' |'; }), '',
+    ...model.traffic.map(row => '- ' + plain(deal.channels.find(item => item.id === row.channel).name) + ': base sales are estimated from ' + row.perDay.base.toLocaleString('en-SG') + ' people a day and ' + percent(row.conversionBp.base) + ' buying, giving ' + row.unitsPerDay.base + ' sales a day.' + (row.limitedBy.includes('base') ? ' Capacity limits this.' : '') + ' This is an estimate.'), ...(model.traffic.length ? [''] : []),
     'Asking price: ' + cash(deal.askingCents) + '. Supported ceiling: ' + (review.ceiling.cents === null ? 'withheld until these are settled: ' + review.ceiling.withheldBy.map(id => named(id).name).join(', ') : cash(review.ceiling.cents) + ' over ' + review.ceiling.months + ' months') + '.', '',
     ...(review.unresolved.length ? ['## Resolve first', '', ...review.unresolved.map((id, index) => (index + 1) + '. **' + named(id).name + '.** ' + named(id).why + ' ' + named(id).next), ''] : []),
     '## Conditions before closing', '', '| Condition | Status | Evidence |', '|---|---|---|', ...review.conditions.map(row => '| ' + row.name + ' | ' + row.status + ' | ' + (row.evidence.join(', ') || '—') + ' |'), '',
-    '## Evidence', '', ...(deal.evidence.length ? deal.evidence.map(row => '- `' + row.id + '` · ' + KINDS[row.kind] + ' · ' + ISSUERS[row.issuer] + ' · ' + row.date + ' · ' + row.finding + (row.access === 'share' && row.relationship ? ' · relationship: ' + plain(row.relationship) : '') +
+    '## Evidence', '', ...(deal.evidence.length ? deal.evidence.map(row => '- `' + row.id + '` · ' + KINDS[row.kind] + ' · ' + ISSUERS[row.issuer] + ' · ' + row.date + ' · ' + row.finding + (row.access === 'share' && row.count !== null ? ' · counted ' + row.count + (row.buyers === null ? '' : ', of whom ' + row.buyers + ' bought') + (row.window ? ' from ' + row.window.from.replace('T', ' ') + ' to ' + row.window.to.replace('T', ' ') : '') : '') + (row.access === 'share' && row.relationship ? ' · relationship: ' + plain(row.relationship) : '') +
       (row.access === 'share' && row.note ? ' · ' + plain(row.note) : row.access === 'private' ? ' · details kept private' : '')) : ['None recorded.']), '',
     (kept ? kept + (kept === 1 ? ' record keeps' : ' records keep') + ' private details. ' : '') + 'Figures come from the buyer’s inputs. This is not a valuation, or legal, financial or investment advice.', ''].join('\n');
 }
