@@ -17,6 +17,8 @@ import {checkCategoryChips} from './category-chips.mjs';
 import {checkCameraRegression,checkDevAnnotations,checkGroupClearance} from './transit-browser.mjs';
 import {checkReachInteraction} from './reach-interaction.mjs';
 import {checkOfflinePreview} from './travel-browser.mjs';
+import './place-chat-browser.mjs'; // These two run and finish before the suite below starts.
+import './deal-review-browser.mjs';
 const executable=process.env.CHROME_PATH;
 // ML-V14 phrase filters, ML-V11 pin groups and ML-V12 phone sheet, on the sample edition.
 async function checkWiring(browser,url,width) {
