@@ -1,0 +1,30 @@
+{
+  "schema": "msme-launch/deal@1",
+  "id": "sample-kiosk",
+  "revision": 1,
+  "name": "Mall drinks kiosk",
+  "currency": "SGD",
+  "sample": true,
+  "structure": "assets",
+  "usesPremises": true,
+  "askingCents": 1000000,
+  "capCents": null,
+  "targetMonths": 12,
+  "termMonths": null,
+  "channels": [
+    {"id": "kiosk", "name": "Kiosk sales", "kind": "premises", "priceCents": 500, "unitCostCents": 175, "acquisitionCents": 0, "feeBp": 300, "returnsBp": 0,
+      "openDays": 30, "downtimeBp": 0, "capacityPerDay": null, "unitsPerDay": {"low": 20, "base": 35, "high": 50}}
+  ],
+  "fixed": [
+    {"id": "rent", "name": "Rent", "monthlyCents": 80000, "steps": []},
+    {"id": "utilities", "name": "Utilities", "monthlyCents": 10000, "steps": []},
+    {"id": "labour", "name": "Staff", "monthlyCents": 170000, "steps": []}
+  ],
+  "other": {"setupCents": 0, "workingCapitalCents": 0, "exitCents": 0, "capexCents": 0, "taxCents": 0, "debtCents": 0},
+  "settled": null,
+  "options": [],
+  "evidence": [
+    {"id": "seller-sales-claim", "condition": "cash", "kind": "statement", "issuer": "seller", "finding": "supports", "confirmed": false, "disputed": false, "date": "2026-12-14", "window": null, "count": null,
+      "relationship": "Selling the kiosk", "reference": "", "note": "Says the kiosk sells about 35 drinks on an ordinary day.", "access": "share", "replaces": []}
+  ]
+}
