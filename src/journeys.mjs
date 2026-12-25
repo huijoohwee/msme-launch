@@ -11,13 +11,13 @@ const STREET_NOTES = Object.freeze([
   'Mapped streets can be incomplete or out of date. Physical access is unverified.',
 ]);
 
-export function createJourneys({network = null, indexRouting, listings, distanceMeters}) {
+export function createJourneys({network = null, privateNetwork = false, indexRouting, listings, distanceMeters}) {
   let engine = null;
   const streets = () => engine ??= indexRouting(network);
   const profile = avoidStairs => ({mode: 'walk', metersPerSecond: WALK_METERS_PER_SECOND, avoid: avoidStairs ? ['steps'] : []});
   const find = slug => listings.find(row => row.id === slug);
   const source = network && Object.freeze({id: network.id, sourceDate: network.sourceDate,
-    attribution: network.attribution, licence: network.licence});
+    attribution: network.attribution, licence: network.licence, ...(privateNetwork ? {private: 'This street network stays on this computer.'} : {})});
 
   function list({slug, categories = [], maxMinutes = 15, avoidStairs = false, basis = 'street-network', only = null} = {}) {
     const listing = find(slug);

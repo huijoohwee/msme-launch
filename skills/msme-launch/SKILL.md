@@ -1,8 +1,8 @@
 ---
 name: msme-launch
 description: >-
-  Query and verify the Singapore MSME Launch board, directory, walking alternatives, URA 2019
-  planning areas, and private concierge ledger workflows; not for live scraping, popularity
+  Query and verify the MSME Launch board, Singapore hawker centres, Malaysian map places, walking
+  journeys, URA 2019 planning areas, and private concierge ledger workflows; not for live scraping, popularity
   rankings, or legal, tax, financial, or licensing advice.
 ---
 
@@ -14,15 +14,13 @@ approval, network, or deployment authority.
 
 ## Inspect the active snapshot and planning areas
 
-Start every discovery or neighbourhood request from the local snapshot and bundled boundaries:
+Start every discovery or neighbourhood request from the local edition and bundled boundaries:
 
-1. Read `msme://edition/info` to confirm the active edition (`live` or `sample`, controlled by
-   `MSME_EDITION=live|sample`, `--live`, or `--sample`), Singapore date (`Asia/Singapore`),
-   published categories, and published neighbourhood labels.
-2. When the default `live` edition has `emptyLiveEdition: true`, pass `edition: "sample"` on
-   `query_launch_directory` or `get_launch_listing` (or start with `MSME_EDITION=sample`) to
-   explore the fictional Singapore sample edition (`fictionalSample: true`) without modifying
-   `data/launches.json`.
+1. Read `msme://edition/info` for the edition day and digest (`Asia/Singapore`), the sources and
+   licences, what each verification status means, and the listed categories and areas.
+2. There is one edition. Never pass `edition`, `--live`, `--sample` or `MSME_EDITION`; they are
+   refused. If the server says Agentic Data is missing, report that. Never fill the gap with
+   invented places. `fictionalSample: true` appears only in tests.
 3. Call `list_planning_areas` (or read `msme://planning-areas`) when filtering by region,
    matching area names, or resolving `[longitude, latitude]` coordinates across the 55 URA
    Master Plan 2019 planning areas.
@@ -50,6 +48,10 @@ Use the deterministic read-only MCP, WebMCP, or CLI tools so agent answers match
   from a `point`, read one place, line up two to four, or inspect coverage. State the distance
   basis, source, date and verification status. Never turn a comparison into a score, and say when a
   point is outside coverage. `npm run place-chat` rehearses the same reads as a chat, offline.
+- **Kinds of place:** A `launch` is approved by a curator. A `hawker-centre` is listed by NEA. A
+  `stall-registration` is an address record, not proof of trading. A `map-place` is an unverified
+  OpenStreetMap contribution in Malaysia. Only a launch may be called approved. Name a state such
+  as Johor, or give a point, to search Malaysia, and state the `regionsRead`.
 - **Closed public intake (`/launch`):** Public submission returns `concierge-only` until pilot
   gates pass. Never fabricate public intake endpoints.
 

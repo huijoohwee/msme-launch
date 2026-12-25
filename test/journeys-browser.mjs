@@ -7,7 +7,7 @@ import {chromium} from 'playwright-core';
 import {bindDirectory} from '../scripts/gateway.mjs';
 import {root} from '../scripts/owners.mjs';
 import {serve} from '../scripts/serve.mjs';
-import {snapshotFor} from '../scripts/snapshot.mjs';
+import {fixtureEdition} from './fixtures/edition.mjs';
 
 // On a phone the drawn route, both places and its label stay in view above the card, and the chosen row stays in the card.
 async function checkRouteInView(page, ids, when) {
@@ -170,14 +170,14 @@ async function checkVenues(browser, url, expected, width) {
   } finally { await ctx.close(); }
 }
 
-const {server, url} = await serve({sample: true, port: 0});
+const {server, url} = await serve({edition: await fixtureEdition(), port: 0});
 const dir = await mkdtemp(join(tmpdir(), 'msme-venue-streets-'));
 let browser, venues;
 try {
-  const sample = (await snapshotFor(true)).listings.filter(row => ['common-loaf', 'paper-harbour'].includes(row.id));
+  const sample = (await fixtureEdition()).listings.filter(row => ['common-loaf', 'paper-harbour'].includes(row.id));
   assert.equal(sample.length, 2);
   venues = await venueReview(dir, sample);
-  const api = await bindDirectory(await snapshotFor(true));
+  const api = await bindDirectory(await fixtureEdition());
   const read = async args => { const reply = await api.callTool('list_listing_journeys', {slug: 'common-loaf', ...args}); return reply.native; };
   const expected = {quick: await read({}), level: await read({avoidStairs: true})};
   browser = await chromium.launch({headless: true, ...(process.env.CHROME_PATH ? {executablePath: process.env.CHROME_PATH} : {channel: 'chrome'}),

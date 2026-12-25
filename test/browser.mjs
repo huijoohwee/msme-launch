@@ -3,7 +3,7 @@ import {mkdir,readFile} from 'node:fs/promises';
 import {chromium} from 'playwright-core';
 import {serve} from '../scripts/serve.mjs';
 import {ownerFile} from '../scripts/owners.mjs';
-import {snapshotFor} from '../scripts/snapshot.mjs';
+import {fixtureEdition} from './fixtures/edition.mjs';
 import {bindDirectory} from '../scripts/gateway.mjs';
 import {checkEditionUpdate, checkLegacyMigration} from './edition-update.mjs';
 import {checkMapArea,checkSavedWalks} from './map-area.mjs';
@@ -143,12 +143,12 @@ async function checkShortlist(browser,url,width) {
   assert.deepEqual(errors,[]);
   await ctx.close();
 }
-const {server,url}=await serve({port:0,sample:true});
+const {server,url}=await serve({port:0,edition:await fixtureEdition()});
 let browser;
 try {
   browser=await chromium.launch({...executable?{executablePath:executable}:{channel:'chrome'},headless:true,
     args:['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
-  const snapshot=await snapshotFor(true);
+  const snapshot=await fixtureEdition();
   // A selected pin must remain a real hit target when its detail panel is open.
   const selectionContext=await browser.newContext({viewport:{width:1104,height:900}});
   try {
@@ -184,7 +184,7 @@ try {
   await checkReachInteraction();
   if (process.argv.length > 2) await checkUnitReview(browser, process.argv.slice(2));
   await checkEditionUpdate(browser);
-  if (process.env.MSME_LEGACY_EDITION) await checkLegacyMigration(browser,process.env.MSME_LEGACY_EDITION);
+  if (process.env.MSME_LEGACY_EDITION) await checkLegacyMigration(browser,process.env.MSME_LEGACY_EDITION,'.cache/fixture/'+snapshot.digest);
   const api=await bindDirectory(snapshot);
   const agentRows=(await api.invoke('@today')).native;
   assert.equal((await api.invoke('/launch')).native.reason,'concierge-only');
@@ -228,7 +228,7 @@ try {
     assert.equal(await page.locator('#edition').textContent(),'Sample edition');
     await page.waitForFunction(()=>window.directoryTestTool?.name==='query_launch_directory');
     const reply=await page.evaluate(()=>window.directoryTestTool.execute({route:'@today'}));
-    assert.equal(reply.edition,'sample'); assert.equal(reply.fictionalSample,true);
+    assert.deepEqual(reply.edition,{day:snapshot.day,digest:snapshot.digest}); assert.equal(reply.fictionalSample,true);
     assert.deepEqual(reply.native,agentRows);
     const webMcpSummary=await page.evaluate(async()=>({
       names:Object.keys(window.directoryTestTools).sort(),

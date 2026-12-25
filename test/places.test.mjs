@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {prepareOwners} from '../scripts/owners.mjs';
-import {snapshotFor} from '../scripts/snapshot.mjs';
+import {emptyEdition, fixtureEdition} from './fixtures/edition.mjs';
 import {bindDirectory} from '../scripts/gateway.mjs';
 import {createPlaces} from '../src/places.mjs';
 
 prepareOwners();
-const snapshot = await snapshotFor(true);
+const snapshot = await fixtureEdition();
 const api = await bindDirectory(snapshot);
 const read = async (name, args = {}) => (await api.callTool(name, args)).native;
 const PIN = [103.83, 1.285];
@@ -40,10 +40,10 @@ test('search_pois says when a point is outside coverage and rejects bad input', 
   const outside = await read('search_pois', {point: [2.3, 48.8]});
   assert.deepEqual([outside.coverage, outside.containingArea, outside.places], ['outside', null, []]);
   const places = createPlaces({listings: snapshot.listings, day: snapshot.day, distanceMeters: () => 0});
-  for (const point of [[1], [200, 1], ['103.8', 1.2], [NaN, 1]]) assert.equal(places.search_pois({point}).reason, 'invalid-coordinates');
-  for (const limit of [0, 11, 1.5]) assert.equal(places.search_pois({limit}).reason, 'invalid-limit');
-  assert.equal(places.search_pois({area: 4}).reason, 'invalid-filter');
-  assert.equal(places.search_pois({point: PIN}).coverage, 'unknown');
+  for (const point of [[1], [200, 1], ['103.8', 1.2], [NaN, 1]]) assert.equal((await places.search_pois({point})).reason, 'invalid-coordinates');
+  for (const limit of [0, 11, 1.5]) assert.equal((await places.search_pois({limit})).reason, 'invalid-limit');
+  assert.equal((await places.search_pois({area: 4})).reason, 'invalid-filter');
+  assert.equal((await places.search_pois({point: PIN})).coverage, 'unknown');
 });
 
 test('get_poi returns the listing facts with a source and date each, and names what is missing', async () => {
@@ -69,9 +69,9 @@ test('compare_pois lines up the same fields with no score or ranking', async () 
   assert.doesNotMatch(JSON.stringify(found), /"(?:score|rank|votes?|winner)"/i);
   const places = createPlaces({listings: snapshot.listings, day: snapshot.day});
   for (const bad of [['common-loaf'], ['common-loaf', 'common-loaf'], ['a', 'b', 'c', 'd', 'e'], 'common-loaf']) {
-    assert.equal(places.compare_pois({ids: bad}).reason, 'invalid-place-ids');
+    assert.equal((await places.compare_pois({ids: bad})).reason, 'invalid-place-ids');
   }
-  assert.deepEqual(places.compare_pois({ids: ['common-loaf', 'not-listed']}), {ok: false, reason: 'place-not-found', ids: ['not-listed']});
+  assert.deepEqual(await places.compare_pois({ids: ['common-loaf', 'not-listed']}), {ok: false, reason: 'place-not-found', ids: ['not-listed']});
 });
 
 test('inspect_coverage states counts, dates and gaps, and leaves the withheld count unknown without a host', async () => {
@@ -83,12 +83,13 @@ test('inspect_coverage states counts, dates and gaps, and leaves the withheld co
   assert.ok(area.gaps.includes('no-category:Services'));
   assert.deepEqual((await read('inspect_coverage', {area: 'Jurong West'})).gaps.slice(0, 1), ['no-places']);
   assert.equal((await read('inspect_coverage', {area: 'Atlantis'})).reason, 'area-not-found');
-  assert.equal(createPlaces({listings: snapshot.listings, day: snapshot.day}).inspect_coverage().withheld, null);
+  assert.equal((await createPlaces({listings: snapshot.listings, day: snapshot.day}).inspect_coverage()).withheld, null);
 });
 
-test('an empty live edition answers without inventing a place', async () => {
-  const live = await api.callTool('search_pois', {edition: 'live', point: PIN});
-  assert.equal(live.edition, 'live');
-  assert.deepEqual(live.native.places, []);
-  assert.equal(live.native.verification, 'curator-approved');
+test('an edition with no approved launch answers without inventing a place', async () => {
+  const bound = await bindDirectory(await emptyEdition());
+  const found = await bound.callTool('search_pois', {point: PIN});
+  assert.equal(found.fictionalSample, undefined);
+  assert.deepEqual([found.native.coverage, found.native.places, found.native.basis], ['inside', [], []]);
+  assert.match((await bound.callTool('query_launch_directory', {})).hint, /No launch is approved yet/);
 });

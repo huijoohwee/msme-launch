@@ -18,13 +18,14 @@ import {mountBrowseBrief} from './browse-brief.mjs';
 import {createMapSession} from './map-session.mjs';
 import {mountTravel} from './travel.mjs';
 import {readMalaysiaSelections} from './malaysia-saved.mjs';
-import {createRegionalListings, appendMalaysiaCredit} from './regional-listings.mjs';
+import {createRegionalListings, appendMalaysiaCredit, appendPrivateFiles} from './regional-listings.mjs';
 import {$, el, link, button} from './dom.mjs';
-const rows = snapshot.listings, links = createSelectionLinks(createRecordLinkCodec);
+// The agent tools keep the edition itself. The map adds Malaysian places to its own list as it moves.
+const toolEdition = {...snapshot, listings: [...snapshot.listings]}, rows = snapshot.listings, links = createSelectionLinks(createRecordLinkCodec);
 const review = snapshot.review;
 if (review?.malaysiaPoi) rows.push(...readMalaysiaSelections().filter((row, i, all) => all.findIndex(other => other.id === row.id) === i));
 const units = review?.attribution.units;
-const landingVenue = review && !location.hash ? rows.find(row => row.coords && row.name.startsWith('Maxwell Food Centre')) : null;
+const landingVenue = review && !location.hash ? rows.find(row => row.id === review.landing) : null;
 const reachPanel = Object.assign(el('div', 'Loading travel-time controls…', 'transit-filter'), {hidden: true});
 let reachView, routeRevision = 0;
 $('filters').after(reachPanel);
@@ -37,7 +38,7 @@ const reachReady = (review?.transit ? import('transit-preview') : Promise.resolv
   reachPanel.textContent = 'Travel-time filter unavailable. The directory remains available.';
   console.error(error);
 });
-const edition = review ? 'Local venue review' : snapshot.sample ? 'Sample edition' : 'Local edition';
+const edition = review && !snapshot.digest ? 'Local venue review' : snapshot.sample ? 'Sample edition' : 'Local edition';
 let boardDay = snapshot.day, sinceDay = '', groupIds = null;
 const boardCalendar = createCalendarNavigator(document, {
   label: 'Board date', value: boardDay, max: snapshot.day, showLabel: false, onSelect: selectBoardDay,
@@ -61,8 +62,8 @@ const updateDashboard = mountDashboard(snapshot, selectBoardDay);
 if (review) {
   $('venues-toggle').hidden = false; $('workspace').classList.add('venue-workspace');
   document.querySelector('.area-panel').remove(); $('planning-areas').remove();
-  $('edition').textContent = 'Review';
-  $('edition-date').firstChild.textContent = 'As of ';
+  $('edition').textContent = snapshot.digest ? edition : 'Review';
+  if (!snapshot.digest) $('edition-date').firstChild.textContent = 'As of ';
   document.querySelector('.skip').textContent = 'Skip to listings';
   for (const selector of ['#nav-board', '.pack-link']) document.querySelector(selector).hidden = true;
   const brand = document.querySelector('.brand'); brand.id = 'site-home'; brand.className = 'agentic-toolbar-item'; brand.href = '#map'; brand.replaceChildren(createDesignIcon('Rocket'), 'MSME Launch'); document.querySelector('.agentic-toolbar').prepend(brand); $('nav-directory').remove();
@@ -80,7 +81,7 @@ if (review) {
       ' matched registrations. Current occupancy is unverified.');
     content.append(note);
   }
-  if (review.malaysiaPoi) appendMalaysiaCredit(content, review.malaysiaPoi, el, credit);
+  if (review.malaysiaPoi) appendMalaysiaCredit(content, review.malaysiaPoi, el, credit); appendPrivateFiles(content, snapshot.privateFiles, el);
   const mapCredit = el('div', undefined, 'source-map-credit agentic-panel-section-description'); mapCredit.id = 'info-map-credit';
   const mapRendererInfo = el('div', $('online-map-note').textContent, 'agentic-panel-section-description');
   mapRendererInfo.append(' ', ...[...$('online-credit').childNodes].map(node => node.cloneNode(true)));
@@ -110,8 +111,7 @@ const regional = createRegionalListings({rows, validIds:validListingIds, shortli
   addCategory(category) {
     if (![...$('category').options].some(option => option.value === category)) $('category').add(new Option(category, category));
   }, render});
-const {onRows:onRegionalRows, onComparisonChange} = regional;
-mountShortlistPanel($('shortlist'), shortlist, rows, row => profileLink(row));
+const {onRows:onRegionalRows, onComparisonChange} = regional; mountShortlistPanel($('shortlist'), shortlist, rows, row => profileLink(row));
 const filterMenus = mountBrowseFilters({review, state, mapSession:() => mapSession, render, reachPanel, hasCoordinates:rows.some(row => row.coords)});
 const categoryChips = mountCategoryChips($('filters'), $('category'), labelsFor('category'), review ? rows : null);
 const shortlistFilter = $('shortlist-filter');
@@ -392,7 +392,7 @@ function applySelectionLink(oldHash = '') {
   mapSession.setPending(walkTo ? null : (found.row?.coords ? {center: found.row.coords, zoom: 14, bearing: 0, pitch: 0} : null), walkTo);
 }
 async function enterRoute(returning = false, browse = history.state?.browse, oldHash = '') {
-  const revision = ++routeRevision, requestedHash = location.hash; await reachReady;
+  const revision = ++routeRevision, requestedHash = location.hash; await Promise.all([reachReady, regional.loadLinked(location.hash)]);
   if (revision !== routeRevision || location.hash !== requestedHash) return;
   if (review && /^#directory(?:\?|$)/.test(location.hash)) history.replaceState(history.state, '', location.hash.replace(/^#directory(?=\?|$)/, '#map'));
   const migration = review?.transit && migrateTransitHash(location.hash, reachView, links);
@@ -496,4 +496,4 @@ async function connection() {
 }
 window.addEventListener('online', connection); window.addEventListener('offline', connection); void connection();
 const toolHost = document.modelContext ?? navigator.modelContext;
-if (!review && toolHost?.registerTool) import('./tools.mjs').then(m => m.register(toolHost, snapshot)).catch(error => console.error('WebMCP registration unavailable', error));
+if (snapshot.digest && toolHost?.registerTool) import('./tools.mjs').then(m => m.register(toolHost, toolEdition)).catch(error => console.error('WebMCP registration unavailable', error));

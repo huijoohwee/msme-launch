@@ -1,3 +1,5 @@
+import {MAP_PLACE_ID} from '../src/map-places.mjs';
+import {verificationLabel} from '../src/record-status.mjs';
 import {createComparisonTray} from 'collection-layout-owner';
 import {sphericalDistanceMeters} from 'geo-owner';
 import {estimateWalkingMinutes} from 'geo-routes';
@@ -23,6 +25,9 @@ export function metadata(row, onCategory) {
   const category = onCategory ? button(row.category, 'tag touch-action', onCategory) : el('span', row.category, 'tag');
   if (onCategory) category.title = 'Filter by ' + row.category;
   meta.append(category, el('span', row.area));
+  // A curator's own venue file carries no status. Malaysian places are added by ID as the map moves.
+  const checked = row.status?.verification ?? (MAP_PLACE_ID.test(row.id) ? 'unverified' : null);
+  if (checked) meta.append(el('span', verificationLabel(checked), 'verification'));
   return meta;
 }
 

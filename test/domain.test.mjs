@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {ownerImport,prepareOwners} from '../scripts/owners.mjs';
 import {board,filterListings,nearbyAlternatives,publicListings,singaporeDay,sortListings,validateRecords} from '../src/launches.mjs';
 import {createComparison,estimateWalkMinutes,formatDistance,formatWalkSummary} from '../web/compare.mjs';
-const samples=JSON.parse(readFileSync(new URL('../data/sample.json',import.meta.url)));
+const samples=JSON.parse(readFileSync(new URL('./fixtures/sample.json',import.meta.url)));
 const day='2026-12-02';
 test('board-day ignores legacy votes and orders name, submission timestamp and slug',()=>{
   const rows=publicListings(samples.map((row,i)=>({...row,votes:999-i})),day);

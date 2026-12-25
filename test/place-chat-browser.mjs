@@ -4,14 +4,15 @@ import {chromium} from 'playwright-core';
 import {createRehearsal, loadChannel, servePlaceChat} from '../scripts/place-chat.mjs';
 import {prepareOwners} from '../scripts/owners.mjs';
 import {serve} from '../scripts/serve.mjs';
+import {fixtureEdition} from './fixtures/edition.mjs';
 
 prepareOwners();
-const channel = await loadChannel(), map = await serve({sample: true, port: 0});
+const channel = await loadChannel(), edition = await fixtureEdition(), map = await serve({edition, port: 0});
 const browser = await chromium.launch({headless: true, ...(process.env.CHROME_PATH ? {executablePath: process.env.CHROME_PATH} : {channel: 'chrome'})});
 const servers = [map.server];
 try {
   await Promise.all([360, 1280].map(async width => {
-    const {server, url} = await servePlaceChat(await createRehearsal({channel, mapBase: map.url}), {port: 0});
+    const {server, url} = await servePlaceChat(await createRehearsal({channel, edition, mapBase: map.url}), {port: 0});
     servers.push(server);
     const context = await browser.newContext({viewport: {width, height: 850}}), page = await context.newPage(), problems = [];
     page.on('pageerror', error => problems.push(error.message));

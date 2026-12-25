@@ -68,9 +68,9 @@ export async function checkEditionUpdate(browser) {
 }
 
 // Use an actual built v0.1 edition when validating the one-time migration.
-export async function checkLegacyMigration(browser, predecessor) {
+export async function checkLegacyMigration(browser, predecessor, successor) {
   const {resolve,sep,extname}=await import('node:path');
-  const before=resolve(predecessor), after=resolve('dist/sample');
+  const before=resolve(predecessor), after=resolve(successor);
   let root=before;
   const types={'.js':'application/javascript','.css':'text/css','.html':'text/html','.json':'application/json'};
   const server=createServer(async(req,res)=>{

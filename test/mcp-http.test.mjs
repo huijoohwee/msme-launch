@@ -4,12 +4,13 @@ import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {createInterface} from 'node:readline';
 import {root} from '../scripts/owners.mjs';
+import {fixtureEdition} from './fixtures/edition.mjs';
 import {createMcpRuntime} from '../scripts/mcp.mjs';
 import {startMcpHttpServer} from '../scripts/mcp-http.mjs';
 import {MODERN_PROTOCOL_VERSION} from '../src/mcp-protocol.mjs';
 
 test('stateless Streamable HTTP enforces methods, Origin/Host guards, 256 KiB cap, and dual-era MCP', async () => {
-  const {snapshot, dispatcher} = await createMcpRuntime({sample: true, profile: 'all'});
+  const {snapshot, dispatcher} = await createMcpRuntime({compose: fixtureEdition, profile: 'all'});
   const listener = await startMcpHttpServer({dispatcher, snapshot, host: '127.0.0.1', port: 0});
   try {
     const healthRes = await fetch(`${listener.url}/healthz`);
@@ -19,7 +20,8 @@ test('stateless Streamable HTTP enforces methods, Origin/Host guards, 256 KiB ca
     assert.equal(healthRes.headers.get('x-frame-options'), 'DENY');
     const health = await healthRes.json();
     assert.equal(health.ok, true);
-    assert.equal(health.version, '0.2.0');
+    assert.equal(health.version, '0.3.0');
+    assert.deepEqual(health.edition, {day: snapshot.day, digest: snapshot.digest});
     assert.equal(health.endpoint, '/mcp');
 
     for (const method of ['GET', 'DELETE']) {
@@ -86,7 +88,7 @@ test('stateless Streamable HTTP enforces methods, Origin/Host guards, 256 KiB ca
       assert.equal(initRes.status, 200);
       const initJson = await initRes.json();
       assert.equal(initJson.result.protocolVersion, version);
-      assert.equal(initJson.result.serverInfo.version, '0.2.0');
+      assert.equal(initJson.result.serverInfo.version, '0.3.0');
     }
 
     const modernTools = await fetch(`${listener.url}/mcp`, {
@@ -146,7 +148,7 @@ test('stateless Streamable HTTP enforces methods, Origin/Host guards, 256 KiB ca
 
 test('scripts/mcp.mjs --http CLI serves /healthz, filters --profile, and shuts down cleanly', async () => {
   const child = spawn(process.execPath, [
-    'scripts/mcp.mjs', '--sample', '--http', '--host', '127.0.0.1', '--port', '0', '--profile', 'spatial',
+    'test/fixtures/mcp.mjs', '--http', '--host', '127.0.0.1', '--port', '0', '--profile', 'spatial',
   ], {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
 
   try {
@@ -170,49 +172,23 @@ test('scripts/mcp.mjs --http CLI serves /healthz, filters --profile, and shuts d
   }
 });
 
-test('default scripts/mcp.mjs --http (without --sample) supports per-call edition: "sample" and point lookup', async () => {
-  const child = spawn(process.execPath, [
-    'scripts/mcp.mjs', '--http', '--host', '127.0.0.1', '--port', '0',
-  ], {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
-
+test('every HTTP answer names one edition, and a request to choose another is refused with the reason', async () => {
+  const child = spawn(process.execPath, ['test/fixtures/mcp.mjs', '--http', '--host', '127.0.0.1', '--port', '0'],
+    {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
   try {
-    const rl = createInterface({input: child.stdout});
-    const [firstLine] = await once(rl, 'line');
+    const [firstLine] = await once(createInterface({input: child.stdout}), 'line');
     const info = JSON.parse(firstLine);
-    assert.equal(info.edition, 'live');
-
-    const rpc = async (id, name, args) => {
-      const res = await fetch(info.endpoint, {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({jsonrpc: '2.0', id, method: 'tools/call', params: {name, arguments: args}}),
-      });
-      assert.equal(res.status, 200);
-      return (await res.json()).result;
-    };
-
-    const liveRes = await rpc(1, 'query_launch_directory', {});
-    assert.equal(liveRes.structuredContent.edition, 'live');
-    assert.equal(liveRes.structuredContent.emptyLiveEdition, true);
-    assert.match(liveRes.structuredContent.hint, /edition: "sample"/);
-
-    const sampleRes = await rpc(2, 'query_launch_directory', {
-      edition: 'sample',
-      phrase: 'food & drink in tiong bahru',
-    });
-    assert.equal(sampleRes.structuredContent.edition, 'sample');
-    assert.equal(sampleRes.structuredContent.fictionalSample, true);
-    assert.deepEqual(sampleRes.structuredContent.native.map(r => r.id), ['common-loaf']);
-
-    const listingRes = await rpc(3, 'get_launch_listing', {slug: 'common-loaf', edition: 'sample'});
-    assert.equal(listingRes.structuredContent.edition, 'sample');
-    assert.equal(listingRes.structuredContent.fictionalSample, true);
-    assert.equal(listingRes.structuredContent.native.listing.id, 'common-loaf');
-
-    const pointRes = await rpc(4, 'list_planning_areas', {point: [103.832, 1.284]});
-    assert.equal(pointRes.structuredContent.native.containingArea.id, 'sg-planning-area:bukit-merah');
-    assert.equal(pointRes.structuredContent.native.containingArea.name, 'Bukit Merah');
-    assert.equal(pointRes.structuredContent.native.containingArea.region, 'Central Region');
+    const rpc = async (id, name, args) => (await fetch(info.endpoint, {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({jsonrpc: '2.0', id, method: 'tools/call', params: {name, arguments: args}})})).json();
+    const found = (await rpc(1, 'query_launch_directory', {phrase: 'food & drink in tiong bahru'})).result.structuredContent;
+    assert.deepEqual([found.edition, found.fictionalSample, found.native.map(row => row.id)], [info.edition, true, ['common-loaf']]);
+    const listing = (await rpc(2, 'get_launch_listing', {slug: 'common-loaf'})).result.structuredContent;
+    assert.deepEqual([listing.edition, listing.native.listing.id], [info.edition, 'common-loaf']);
+    for (const edition of ['live', 'sample']) {
+      assert.match((await rpc(3, 'query_launch_directory', {edition})).error.message, /There is one edition/, edition);
+    }
+    const point = (await rpc(4, 'list_planning_areas', {point: [103.832, 1.284]})).result.structuredContent.native.containingArea;
+    assert.deepEqual([point.id, point.name, point.region], ['sg-planning-area:bukit-merah', 'Bukit Merah', 'Central Region']);
   } finally {
     child.kill('SIGTERM');
     await once(child, 'exit');

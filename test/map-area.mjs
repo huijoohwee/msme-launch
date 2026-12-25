@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import data from '../data/sample-walks.json' with {type:'json'};
+import data from './fixtures/sample-walks.json' with {type:'json'};
 import {ownerImport} from '../scripts/owners.mjs';
 import {editionWalks} from '../web/walks.mjs';
 

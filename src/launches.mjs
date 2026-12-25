@@ -51,11 +51,14 @@ export function board(rows, day) {
     byName.compare(a.name, b.name) || a.submitted.localeCompare(b.submitted) || a.id.localeCompare(b.id, 'en'));
 }
 
+// Places that are not launches have no launch or opening date, so they follow the dated ones.
+const latest = (a = '', b = '') => b.localeCompare(a);
+
 export function sortListings(rows, order = 'launch') {
   return [...rows].sort((a, b) => {
-    if (order === 'opened' && a.opened !== b.opened) return b.opened.localeCompare(a.opened);
-    if (order !== 'name' && a.day !== b.day) return b.day.localeCompare(a.day);
-    return byName.compare(a.name, b.name) || b.day.localeCompare(a.day) || a.id.localeCompare(b.id, 'en');
+    if (order === 'opened' && a.opened !== b.opened) return latest(a.opened, b.opened);
+    if (order !== 'name' && a.day !== b.day) return latest(a.day, b.day);
+    return byName.compare(a.name, b.name) || latest(a.day, b.day) || a.id.localeCompare(b.id, 'en');
   });
 }
 

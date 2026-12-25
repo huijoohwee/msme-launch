@@ -1,3 +1,4 @@
+import {shortDigest} from '../src/edition-name.mjs';
 import {createNativeDashboard} from 'dashboard-owner';
 import {createDesignIcon, hydrateDesignIcons} from 'design-icons';
 import {createRecordLinkCodec} from 'record-links-owner';
@@ -143,7 +144,7 @@ export function mountDashboard(snapshot, selectDay) {
   edition.textContent = snapshot.sample ? 'Sample edition' : 'Local edition';
   const editionDate = document.createElement('span');
   editionDate.id = 'edition-date';
-  editionDate.append('Edition date ', Object.assign(document.createElement('time'), {dateTime: snapshot.day, textContent: snapshot.day}));
+  editionDate.append('Edition date ', Object.assign(document.createElement('time'), {dateTime: snapshot.day, textContent: snapshot.day}), ...(snapshot.digest ? [' · ' + shortDigest(snapshot.digest)] : []));
   source.append(createDesignIcon('Globe2'), 'Singapore', document.createTextNode(' / '), edition, document.createTextNode(' · '), editionDate);
   const title = document.createElement('div');
   title.append(source, heading);
