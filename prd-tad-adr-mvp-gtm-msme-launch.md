@@ -1,20 +1,20 @@
 ---
 title: "MSME Launch — Acquisition diligence for online and offline MSMEs"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.33.0"
-revision: "0.33.0"
+version: "0.34.0"
+revision: "0.34.0"
 date: "2026-12-25"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "MSME Launch product owner"
 continuity_id: "PRD-TAD-ADR-MSME-LAUNCH-001"
-prior_revision: "0.32.0"
-prd_revision: "0.33.0"
-tad_revision: "0.33.0"
-adr_revision: "0.33.0"
-mvp_revision: "0.33.0"
-gtm_revision: "0.33.0"
-grounding_revision: "0.33.0"
+prior_revision: "0.33.0"
+prd_revision: "0.34.0"
+tad_revision: "0.34.0"
+adr_revision: "0.34.0"
+mvp_revision: "0.34.0"
+gtm_revision: "0.34.0"
+grounding_revision: "0.34.0"
 local_rung: "spec-complete"
 delivered_rung: "spec-complete"
 lifecycle_status: "proposed"
@@ -22,7 +22,7 @@ demand_status: "unvalidated"
 runtime_readiness_policy: "fail-closed"
 lane: "authoring"
 universal_scope: false
-worktree_id: "agent/device-0232231d4a19/one-edition-spec"
+worktree_id: "agent/device-0232231d4a19/agentic-data-pin"
 agent_id: "claude"
 guideline_revision: "3.6.0"
 load_policy: "on-demand"
@@ -34,7 +34,7 @@ source_docs:
   - "huijoohwee.github.io@6df0503a3ac2c106ff2ef4af3d8fde2ff0527263:guidelines/pitch-deck-guidelines.md"
   - "huijoohwee.github.io@6df0503a3ac2c106ff2ef4af3d8fde2ff0527263:guidelines/pd-bp-fm-guidelines.md"
   - "agentic-base@c916eadb14f04eddd5c8a4715ce9623a8d58303c:docs/PRODUCT.md"
-  - "agentic-data@b921154c328c65b6afc893201859f288b2281b9d:catalog.json"
+  - "agentic-data@037cc7208818f4b198ddfcf496c07d9ba811bc67:catalog.json"
 ---
 
 # MSME Launch · Should I buy this business?
@@ -218,13 +218,13 @@ flowchart LR
 
 | Owner | Reuse | Change needed | State on 25 December 2026 |
 |---|---|---|---|
-| Agentic Data | Datasets, manifests and one reader for whole and split files | Land the Malaysian dataset and reader. Leave out the listing viewer that sits in the same lane. | The pinned Malaysian commit `92f0d99` exists only in an unpushed lane on one computer. The repository’s workflow profile also fails its health check, because it names no required check. |
+| Agentic Data | Datasets, manifests and one reader for whole and split files | Done. The Malaysian dataset, the night markets and the reader landed without the listing viewer. | Pinned at `037cc72`, on its pushed main branch. A hosted check runs on every change. The repository is private and its GitHub plan has no branch protection, so LAND and END cannot run there. Merge on GitHub at a checked commit. |
 | Agentic Geo | Planning areas, Malaysian boundaries, distances, routing | None | In use at `223c0d8` |
 | Agentic Base | Table views and the documented place and listing fields | None. Its contract already expects a source, date, licence and verification status on each record. | Documented at `c916ead` |
 | Agentic Design System | Toolbar, map panel, floating panel, bottom sheet, collection layout and inline chip | None expected. Show verification with the inline chip. | In use at `cec17d6` |
 | Agentic Commerce OS | Opening offer rules | None. Its `agentic-msme-mcp` answers from published statistics and stays separate. | In use at `97e30aa` |
 | Agentic Gateway | Source connectors, resolver and chat channel | None | In use at `19dd685` |
-| Agentic OS | Lanes, checks and the managed preview on port 4179 | None. Keep the revision and instance headers it verifies. | Pinned in `owners.json` |
+| Agentic OS | Lanes, checks and the managed preview on port 4179 | Done. Agentic Data is registered for the shared release check (`41ebd64`). Keep the revision and instance headers it verifies. | Pinned in `owners.json` |
 | MSME Launch | Launch records, consent, wording, composition and the publication filter | Compose, filter, single layout and guard. Remove its own two dataset readers. | Eight files in `web/` branch on the review edition |
 
 | Command | After the change |
@@ -243,7 +243,7 @@ flowchart LR
 | Owner | Responsibility for D1–D5 | State on 24 December 2026 |
 |---|---|---|
 | Agentic Gateway | Compile a supplied OpenStreetMap JSON extract into a street network, with exclusion counts. Makes no request. | Landed at `87640ea`. |
-| Agentic Data | Hold the reviewed network and place editions with digest, bounds, dates, licence and counts. | No network edition. START is blocked until the repository binds its pinned enforcement action. |
+| Agentic Data | Hold the reviewed network and place editions with digest, bounds, dates, licence and counts. | No network edition. The Malaysian place edition is on main. |
 | Agentic Geo | Validate the network and compute routes, one-to-many times and reachable streets on the device. | Landed at `21b4aa9`. Places beside cut-off paths join a connected street from `223c0d8`. |
 | Agentic Design System | Render the journey list with its basis, markers and route callout. | Route list landed at `cec17d6`. Markers and callout already in use. |
 | Agentic Base | Show listings and stored journey fields in existing table views. | Field contract documented. No code change. |
@@ -407,7 +407,7 @@ flowchart LR
 
 | Step | Change | Done when | Undo |
 |---|---|---|---|
-| 1 · Secure the data | Give Agentic Data a required check and a passing workflow profile. Land the datasets and reader from the unpushed lane without the viewer. Move the pin to the landed commit. | Every pin is on a pushed main branch. Port 4179 shows the same records and digests as before. | Restore the previous pin. |
+| 1 · Secure the data (done 25 December 2026) | Give Agentic Data a hosted check and a passing workflow profile. Land the datasets and reader without the viewer. Move the pin to the landed commit. | Every pin is on a pushed main branch. Port 4179 shows the same records and digests as before. | Restore the previous pin. |
 | 2 · Compose one edition | Add the composer, record status and filter. Move chat, MCP, browser tools and the command line onto it. Move fictional files into the tests. | V7 parity, refusal and public scan cases pass. | Revert the change. |
 | 3 · Use one layout | Move the board, dates, launch brief and planning areas into the review layout. Delete the edition branches. | V7 layout, offline and upgrade cases pass. | Revert the change. |
 | 4 · Refuse variants | Add the guard. Remove the old commands. Update the README, source ledger, agent skill and manifests. | Each guard case fails when its rule is broken on purpose. | Revert the change. |
@@ -417,7 +417,7 @@ flowchart LR
 |---|---|
 | The public sample site at `demo.msme-launch.pages.dev` | The parked Chinatown street lane, until its routes are walked and publication is approved |
 | Old local servers and cached builds of earlier editions | Lanes with work that has not landed |
-| The unmerged listing viewer in the Agentic Data lane, once its datasets have landed | The private deal review and its fictional kiosk |
+| The unmerged listing viewer, kept on a local Agentic Data branch, and the finished lane’s folder | The private deal review and its fictional kiosk |
 | Fictional files left in `data/` after they move into the tests | The import manifests in `data/venues`, which bind the curator’s source files |
 
 **Open decisions.** Until the product owner decides otherwise, each takes its default.
@@ -425,7 +425,7 @@ flowchart LR
 | Question | Default |
 |---|---|
 | Should reviewed hawker centres become public? | No. Stall registrations can contain a person’s name and need their own privacy review. |
-| Should the 59 Penang night markets in the Agentic Data lane join the edition? | Not in this change. They land in Agentic Data and wait for review here. |
+| Should the 59 Penang night markets in Agentic Data join the edition? | Not in this change. They wait for review here. |
 | What replaces the public sample site for demonstrations? | The scripted chat demo and a recorded walkthrough. |
 
 **Release.** Landing these steps publishes nothing. A public release also needs the daily publishing job to work. At least its last eight scheduled runs to 25 December 2026 failed, the latest because the Cloudflare secrets are not set. Only the repository owner can add them.
@@ -565,7 +565,9 @@ In the kiosk fixture the open items are **1. Sales and margin evidence**, **2. S
 
 Use the existing registered lane. Keep files under 600 lines, chunks under 500,000 bytes and initial load within 200,000 gzip bytes. Load private review and MCP views on demand. Record runtime verification, release, deployment and demand separately. Require exact candidate, passing checks, publication authority, enforced CSP and confirmed $0 provider cap before deployment. Unknown quota or spend blocks provider effects. Roll back the private feature independently of the existing directory.
 
-Revision 0.33.0 supersedes 0.32.0. It specifies one edition in place of three (E1–E7), its owners and commands, decisions A13–A16, cycle R-ED, check V7 and the cleanup list. It folds in the earlier note on the shared venue edition. This revision changes no code, data or published page.
+Revision 0.34.0 supersedes 0.33.0. It records step 1 of R-ED as done: the Malaysian dataset is on the Agentic Data main branch and the pin points there. It corrects two statements in 0.33.0. Agentic OS did need a change, to register Agentic Data. LAND and END cannot run in that repository on its current GitHub plan. The records, digests and published page are unchanged.
+
+Revision 0.33.0 superseded 0.32.0. It specifies one edition in place of three (E1–E7), its owners and commands, decisions A13–A16, cycle R-ED, check V7 and the cleanup list. It folds in the earlier note on the shared venue edition. This revision changes no code, data or published page.
 
 Revision 0.32.0 superseded 0.31.0. It adds sales estimated from footfall and conversion to the private deal review, and counts of buyers to observations. The checks use the fictional kiosk. No real footfall has been counted.
 
