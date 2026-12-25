@@ -2,48 +2,50 @@ import qrcode from 'qrcode-generator';
 import {build as bundle} from 'esbuild';
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
-import {mkdir,readFile,rename,writeFile,mkdtemp,rm,readdir} from 'node:fs/promises';
+import {cp,mkdir,readFile,rename,writeFile,mkdtemp,rm,readdir} from 'node:fs/promises';
 import {dirname,join,relative,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {gzipSync} from 'node:zlib';
 import {formatContentSecurityPolicyHeader} from 'agentic-os/content-security-policy';
 import {extractAsset,ownerFile,ownerImport,planningPack,prepareOwners,root} from './owners.mjs';
 import {editionWalks} from '../web/walks.mjs';
-import {reviewSnapshot} from '../src/venues.mjs';
-import {importVenues} from './import-venues.mjs';
-import {snapshotFor} from './snapshot.mjs';
+import {publicEdition} from '../src/edition.mjs';
+import {editionLabel} from '../src/edition-name.mjs';
+import {stopIfRemoved} from '../src/removed-switches.mjs';
+import {venueCredits} from '../src/venues.mjs';
+import {hostOf, launchEdition} from './edition.mjs';
 import {routeIdentity} from './gateway.mjs';
-import {streetNetwork, venueStreets} from './streets.mjs';
 const require=createRequire(import.meta.url);
 const mapRoot=dirname(require.resolve('maplibre-gl/package.json'));
 // ML-N16: the one tile host of the opt-in online map (ML-F26), named with no wildcard.
-export function editionPolicy(venues) {
-  const tiles=venues ? '' : ' https://tiles.openfreemap.org';
+export function editionPolicy(local) {
+  const tiles=local ? '' : ' https://tiles.openfreemap.org';
   return `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'${tiles}; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`;
 }
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
-  if (sample && venues) throw Error('conflicting-editions');
-  const streetInput=venues?.filter(arg=>arg.startsWith('--streets=')) ?? [];
-  if (streetInput.length>1) throw Error('Use one street network');
-  venues&&=venues.filter(arg=>!arg.startsWith('--streets='));
+/** The public output: the given edition or today's launches, always through the publication filter. local: a composed local edition, for this computer only. */
+export async function buildEdition({edition=null, local=null, dev=false}={}) {
+  if (edition && local) throw Error('conflicting-editions');
+  if (local && local.scope!=='local') throw Error('Expected a local edition');
   prepareOwners();
   for (const path of ['site/panel-section.js','site/panel-section.css','site/skills-commands.css']) extractAsset('agentic-design-system',path);
   const areas=planningPack();
-  let staged, malaysiaPin;
-  if (venues?.[0] === '--shared') {
-    if (venues.length !== 1) throw Error('Shared edition takes no source overrides');
-    const {readSharedProject, sharedPin} = await import('./shared-data.mjs');
-    malaysiaPin = sharedPin().malaysia;
-    const {restoreRailTransit} = await import('./transit.mjs');
-    staged = await restoreRailTransit(readSharedProject());
-  } else if (venues) staged = await importVenues(venues[0],venues[1],areas,venues[2]);
-  const snapshot=staged ? reviewSnapshot(staged) : await snapshotFor(sample);
-  if (snapshot.review && malaysiaPin) snapshot.review.malaysiaPoi = (await import('./malaysia-poi.mjs')).readMalaysiaManifest(malaysiaPin).attribution;
-  if (snapshot.review) snapshot.review.planningAreas=areas.features.map(({properties:{name,region}})=>({name,region}));
+  const chosen=local ?? edition ?? await launchEdition(), host=hostOf(chosen);
+  const staged=local ? await host.transit() : null, credits=local ? venueCredits(host.centres) : [];
+  let snapshot=local ? {...local} : publicEdition(chosen);
+  if (local && host.mapPlaces) {
+    const map=await host.mapPlaces.source();
+    snapshot.mapPlaces=true;
+    credits.push({parts:[{text:map.credit,url:map.attributionUrl},{text:map.source,url:map.sourceUrl},{text:map.licence,url:map.licenceUrl}],
+      note:'Malaysian locations are indicative. Zoom in to reveal more POIs.',changes:map.changes});
+  }
+  // The page gets its name, credits, areas and opening view as data. The browser code shows what it finds and never asks which edition it is in (E4).
+  snapshot={...snapshot,label:editionLabel(snapshot),credits,
+    planningAreas:areas.features.map(({properties:{name,region}})=>({name,region})),
+    landing:snapshot.listings.find(row=>row.coords && row.name.startsWith('Maxwell Food Centre'))?.id};
   const transit=staged?.network;
   if (transit) {
-    snapshot.review.transit=true;
+    snapshot.transit={kind:transit.kind};
     const {estimateWalkingMinutes}=await ownerImport('agentic-geo','src/routes.mjs');
     const stops=new Map(transit.stops.map(stop=>[stop.id,stop.name]));
     for (const listing of snapshot.listings) if (listing.access) {
@@ -51,11 +53,10 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
       listing.access={id,meters,name:stops.get(id),minutes:estimateWalkingMinutes(meters,{metersPerMinute:staged.walkSpeed})};
     }
   }
-  const {walks}=JSON.parse(await readFile(join(root,'data',sample?'sample-walks.json':'walks.json'),'utf8'));
   const {decodePolyline6ToLngLatPairs}=await ownerImport('agentic-geo','src/routes.mjs');
   const {geographicBounds,sphericalDistanceMeters}=await ownerImport('agentic-geo','src/core.mjs');
-  const paths=venues ? [] : editionWalks(walks,snapshot.listings,decodePolyline6ToLngLatPairs,sphericalDistanceMeters);
-  const streets=!venues ? streetNetwork(sample) : streetInput.length ? await venueStreets(streetInput[0].slice(10)) : null;
+  const paths=local ? [] : editionWalks(host.walks ?? [],snapshot.listings,decodePolyline6ToLngLatPairs,sphericalDistanceMeters);
+  const streets=host.network ?? null;
   const reviewCodes = Object.fromEntries(snapshot.listings.filter(row => row.reviewUrl).map(row => {
     const code = qrcode(0, 'M');
     code.addData(row.reviewUrl);
@@ -72,8 +73,8 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
   const land={type:'FeatureCollection',features:[singapore.land,malaysia]};
   const bounds=geographicBounds([...singapore.land.geometry.coordinates.flat(1),...malaysia.geometry.coordinates.flat(2)]);
   const directory={...singapore,land,areas,bounds};
-  const editionPath=venues ? ['venue-review',staged.provenance.outputSha256] : [sample?'sample':'live'];
-  const dist=join(root,dev?'.cache/dev':venues?'.cache':'dist',...editionPath);
+  const editionPath=local ? ['local',snapshot.digest] : edition ? ['fixture',snapshot.digest] : ['live'];
+  const dist=join(root,dev?'.cache/dev':local||edition?'.cache':'dist',...editionPath);
   await mkdir(join(dist,'assets'),{recursive:true});
   const tmp=await mkdtemp(join(dist,'assets','.building-'));
   try {
@@ -89,13 +90,11 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
           'transit-controls-style':staged.paths['transit-control.css'],
         } : {}),
         'map-engine':join(mapRoot,'src/index.ts'),'map-style':join(mapRoot,'dist/maplibre-gl.css'),
-        'dashboard-owner':ownerFile('agentic-design-system','site/dashboard.mjs'),
         'calendar-owner':ownerFile('agentic-design-system','site/calendar.mjs'),
         'dropdown-owner':ownerFile('agentic-design-system','site/native-select.js'),
         'menu-owner':ownerFile('agentic-design-system','site/dropdown-menu.js'),
         'base-browser-view':ownerFile('agentic-base','packages/views-react/dist/browser-data-view.js'),
         'record-links-owner':ownerFile('agentic-base','src/record-links.mjs'),
-        'bottom-sheet-owner':ownerFile('agentic-design-system','site/bottom-sheet.js'),
         'floating-panel-owner':ownerFile('agentic-design-system','site/floating-panel.js'),
         'panel-section-owner':ownerFile('agentic-design-system','site/panel-section.js'),
         'design-icons':ownerFile('agentic-design-system','site/toolbar-icons.js'),
@@ -138,7 +137,8 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
     const chunks=await Promise.all(names.map(async name=>[name,await readFile(join(tmp,name))]));
     const oversize=chunks.filter(([,b])=>b.length>=500000);
     if(oversize.length) throw Error('chunk-budget: '+oversize.map(([n,b])=>n+' '+b.length));
-    const malaysia = malaysiaPin ? await (await import('./malaysia-poi.mjs')).buildMalaysiaPoi(malaysiaPin, tmp) : null;
+    const malaysia = snapshot.mapPlaces ? await host.mapView() : null;
+    if (malaysia) await cp(malaysia.directory,join(tmp,'my-poi'),{recursive:true});
     const template=await readFile(join(root,'web/index.html'),'utf8');
     const swSource=await readFile(join(root,'web/sw.js'),'utf8');
     const outputs=result.metafile.outputs;
@@ -164,12 +164,12 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
     if (!walksEntry) throw Error('Missing offline saved-walk entry');
     addOffline(walksEntry[0]);
     // Offline map browsing must work on the first visit, including lazy Malaysia district packs.
-    for (const entry of ['web/map.mjs','web/malaysia-areas.mjs','web/journeys.mjs']) {
+    for (const entry of ['web/map.mjs','web/malaysia-areas.mjs','web/journeys.mjs','web/planning-areas.mjs']) {
       const output = Object.entries(outputs).find(([, item]) => item.entryPoint === entry);
       if (!output) throw Error('Missing offline map entry: ' + entry);
       addOffline(output[0]);
     }
-    for (const file of ['site/map-panel.js','site/bottom-sheet.js']) {
+    for (const file of ['site/map-panel.js']) {
       const entry = ownerFile('agentic-design-system', file);
       const output = Object.entries(outputs).find(([, item]) =>
         item.entryPoint && resolve(root, item.entryPoint) === resolve(entry));
@@ -188,11 +188,11 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
       if (!Object.values(outputs).some(output=>output.entryPoint==='web/transit.mjs')) throw Error('Missing offline transit entry');
       // A transit bookmark opens the shared directory, map and controls on a first offline visit.
       addOffline(appEntry);
-      offline.add(relative(root,join(tmp,'planning-area-table.css')));
     }
+    offline.add(relative(root,join(tmp,'planning-area-table.css')));
     const cached=Array.from(offline,path=>relative(tmp,resolve(root,path))).sort();
     // Cache membership and the HTML response headers are part of the build identity.
-    const id=hash([template,swSource,...(dev?['local-dev']:[]),...(venues?[editionPolicy(venues)]:[]),
+    const id=hash([template,swSource,...(dev?['local-dev']:[]),...(local?[editionPolicy(local)]:[]),
       ...chunks.map(([n,b])=>n+':'+hash(b)),...(malaysia ? [malaysia.sha256] : []),...cached].join('\n')).slice(0,20);
     const base='assets/'+id+'/';
     const html=template.replace('./app.js','./'+base+'app.js').replace('./style.css','./'+base+'style.css');
@@ -206,19 +206,13 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
     const notices=['Singapore land geometry: Natural Earth (public domain), distributed in world-atlas 2.0.2.',
       'Malaysia boundaries: generalized from Department of Statistics Malaysia (DOSM) geodata under the DOSM Open Data License. Reference and limitations: https://github.com/huijoohwee/agentic-geo/blob/86fcf02919d040f64efb741d40272cd161174d4d/docs/malaysia-administrative.md',
       'Contains simplified Master Plan 2019 Planning Area Boundary (No Sea), Urban Redevelopment Authority, accessed 2026-12-03. Source https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view · Singapore Open Data Licence https://data.gov.sg/open-data-licence'];
-    if (venues) {
-      const {source,sourceUrl,licence,licenceUrl,accessedOn}=snapshot.review.attribution;
-      notices.push([source,sourceUrl,'accessed',accessedOn,licence,licenceUrl].filter(Boolean).join(' '));
-      if (malaysia) { const a=malaysia.attribution; notices.push([a.credit,a.attributionUrl,a.sourceUrl,a.licence,a.licenceUrl,a.changes].join(' ')); }
-      const units=snapshot.review.attribution.units;
-      if (units) notices.push([units.source,units.sourceUrl,'accessed',units.accessedOn,units.licence,units.licenceUrl].join(' '));
-    }
+    for (const {parts,note,changes} of credits) notices.push([...parts.flatMap(({text,url})=>[text,url]),note,changes].filter(Boolean).join(' '));
     if (transit) {
       const c=transit.credit;
       notices.push([c.source,c.sourceUrl,c.networkUrl,'accessed',c.accessedOn,c.licence,c.licenceUrl].filter(Boolean).join(' '));
     }
     for(const owner of ['agentic-base','agentic-design-system','agentic-geo','agentic-gateway','agentic-commerce-os']) notices.push(owner+'\n'+await readFile(ownerFile(owner,'LICENSE'),'utf8'));
-    if (paths.length) notices.push('Walking paths © OpenStreetMap contributors, ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/). Saved FOSSGIS OSRM foot routes. Source data: https://github.com/huijoohwee/msme-launch/blob/main/data/'+(sample?'sample-walks.json':'walks.json'));
+    if (paths.length) notices.push('Walking paths © OpenStreetMap contributors, ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/). Saved FOSSGIS OSRM foot routes. Source data: https://github.com/huijoohwee/msme-launch/blob/main/data/walks.json');
     if (streets) notices.push(['Street network',streets.id,streets.sourceDate,streets.attribution,streets.licence].join(' · '));
     notices.push(await readFile(ownerFile('agentic-design-system','site/THIRD-PARTY-NOTICES.txt'),'utf8'));
     for(const name of packageNames) {
@@ -233,12 +227,15 @@ export async function buildEdition(sample=false, venues=null, {dev=false}={}) {
       const stage=join(dist,'.'+name+'.'+process.pid+'.tmp'); await writeFile(stage,bytes); await rename(stage,join(dist,name));
     }
     await publish('NOTICE.txt',notices.join('\n\n'));
-    await publish('_headers','/*\n'+formatContentSecurityPolicyHeader('enforce',editionPolicy(venues))+'\n  X-Content-Type-Options: nosniff\n');
+    await publish('_headers','/*\n'+formatContentSecurityPolicyHeader('enforce',editionPolicy(local))+'\n  X-Content-Type-Options: nosniff\n');
     await publish('health.json',JSON.stringify({id,day:snapshot.day}));
     await publish('index.html',html);
     await publish('sw.js',swSource.replaceAll('BUILD_ID',JSON.stringify(id)).replace('CORE',JSON.stringify(core)));
-    console.log(JSON.stringify({edition:venues?'review':sample?'sample':'live',day:snapshot.day,listings:snapshot.listings.length,initialGzipBytes:initialBytes,largestChunk:Math.max(...chunks.map(([,b])=>b.length)),build:id}));
+    console.log(JSON.stringify({edition:snapshot.scope,day:snapshot.day,digest:snapshot.digest,listings:snapshot.listings.length,initialGzipBytes:initialBytes,largestChunk:Math.max(...chunks.map(([,b])=>b.length)),build:id}));
     return dist;
   } finally { await rm(tmp,{recursive:true,force:true}); }
 }
-if(process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url) await buildEdition(process.argv.includes('--sample'));
+if(process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url) {
+  stopIfRemoved();
+  await buildEdition();
+}

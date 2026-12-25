@@ -4,11 +4,12 @@ import assert from 'node:assert/strict';
 import {mkdtempSync, readFileSync, rmSync, statSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {fixtureEdition} from './fixtures/edition.mjs';
 import {createRehearsal, loadChannel, openSavedChat, servePlaceChat, shown} from '../scripts/place-chat.mjs';
 
 const channel = await loadChannel(), DAY = 24 * 3600_000, text = value => ({kind: 'text', text: value});
 function place(t) { const folder = mkdtempSync(join(tmpdir(), 'place-restart-')); t.after(() => rmSync(folder, {recursive: true, force: true})); return folder; }
-const start = async (folder, options) => createRehearsal({channel, mapBase: 'http://127.0.0.1:1', saved: await openSavedChat(folder), ...options});
+const start = async (folder, options) => createRehearsal({channel, edition: await fixtureEdition(), mapBase: 'http://127.0.0.1:1', saved: await openSavedChat(folder), ...options});
 const queued = chat => [...chat.queue.values()];
 
 test('a handoff and its questions survive a restart, and the curator can still answer once', async t => {
@@ -38,6 +39,16 @@ test('a stop, the reply count and the time already skipped survive a restart', a
   const back = await again.send(text('start'));
   assert.deepEqual([back.replies.length, back.reason], [0, 'cap_reached']);
   await again.close();
+});
+
+test('a stop during a handoff survives a restart', async t => {
+  const folder = place(t), chat = await start(folder);
+  await chat.send(text('ask a person')); const {turnId} = await chat.send(text('Open?')); await chat.send(text('stop')); await chat.close();
+  const again = await start(folder), {server, url} = await servePlaceChat(again, {port: 0});
+  t.after(async () => { server.close(); server.closeAllConnections(); await again.close(); });
+  const state = await (await fetch(url + '/state')).json();
+  assert.deepEqual([state.canResume, state.queue.map(item => [item.left, item.canAnswer])], [false, [['Chat stopped', false], ['Chat stopped', false]]]);
+  assert.equal((await again.answer(turnId, 'Yes')).reason, 'stopped'); assert.equal(again.outgoing.length, 0);
 });
 
 test('the privacy notice is not repeated after a restart, and an unsaved note is gone while a saved one stays', async t => {

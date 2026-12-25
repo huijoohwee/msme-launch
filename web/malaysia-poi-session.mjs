@@ -1,5 +1,5 @@
 // Load Malaysian POIs wherever the map viewport intersects Malaysia.
-export function createMalaysiaPoiSession({review, getView, getState, onRegionalRows, setStatus}) {
+export function createMalaysiaPoiSession({mapPlaces, getView, getState, onRegionalRows, setStatus}) {
   let fallback = null, timer = 0, request = 0, automatic = false, country;
   function clear() {
     fallback = null; automatic = false; ++request;
@@ -7,7 +7,7 @@ export function createMalaysiaPoiSession({review, getView, getState, onRegionalR
   }
   function viewport() {
     const view = getView();
-    if (!review?.malaysiaPoi || !getState().mapMode || !view) return;
+    if (!mapPlaces || !getState().mapMode || !view) return;
     const bounds = view.bounds?.() ?? fallback?.bounds;
     if (!bounds) return;
     clearTimeout(timer);

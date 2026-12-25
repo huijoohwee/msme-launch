@@ -8,6 +8,7 @@ import {pathToFileURL} from 'node:url';
 import {serve} from '../scripts/serve.mjs';
 import {serveDev} from '../scripts/dev.mjs';
 import {ownerFile} from '../scripts/owners.mjs';
+import {venueEdition} from './fixtures/venues.mjs';
 import {checkWalkingReach} from './travel-browser.mjs';
 
 async function showVenues(page) {
@@ -69,7 +70,7 @@ export async function checkDevAnnotations(browser, {withTransit = false} = {}) {
     await new Promise(resolve => server.close(resolve));
   }
   try {
-    host = await serve({venues,port:0});
+    host = await serve({local:await venueEdition(venues),port:0});
     const {assertAnnotationTargets} = await import(ownerFile('agentic-design-system','site/annotation-targets.js'));
     const {port} = host.server.address();
     const page = await context.newPage();
@@ -85,7 +86,7 @@ export async function checkDevAnnotations(browser, {withTransit = false} = {}) {
     const previousBuild = await (await fetch(host.url+'/health.json')).json();
     await stop();
 
-    host = await serveDev({venues},port);
+    host = await serveDev({local:await venueEdition(venues)},port);
     const headers = (await fetch(host.url)).headers;
     assert.ok(headers.has('content-security-policy-report-only'));
     assert.equal(headers.has('content-security-policy'),false);
@@ -418,7 +419,7 @@ async function checkSelectedCamera(browser,url,{id='place-1',mapped=1,fallback=f
 export async function checkCameraRegression(browser,url) {
   const sample=url?null:fixture(); let host;
   try {
-    if (sample) host=await serve({venues:sample.venues.slice(0,2),port:0});
+    if (sample) host=await serve({local:await venueEdition(sample.venues.slice(0,2)),port:0});
     for (const options of [{},{mobile:true},{fallback:true},{fallback:true,mobile:true},...(sample?[{slow:true}]:[])])
       await checkSelectedCamera(browser,url ?? host.url,{...options,travel:!sample});
   } finally {
@@ -431,7 +432,7 @@ export async function checkGroupClearance(browser) {
   const sample=fixture({includeClose:true,includeBounds:true}); let host;
   const ctx=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:'block',reducedMotion:'reduce'});
   try {
-    host=await serve({venues:sample.venues.slice(0,2),port:0});
+    host=await serve({local:await venueEdition(sample.venues.slice(0,2)),port:0});
     const p=await ctx.newPage(); p.setDefaultTimeout(10000);
     await p.goto(host.url+'/#map');
     const pin=p.locator('.agentic-map-marker[data-id="place-0"]:not([hidden])');
@@ -481,7 +482,7 @@ async function checkUnavailableStop(browser) {
   const sample=fixture({includeRemote:true}); let host;
   const ctx=await browser.newContext({viewport:{width:1280,height:900}});
   try {
-    host=await serve({venues:sample.venues,port:0});
+    host=await serve({local:await venueEdition(sample.venues),port:0});
     const p=await ctx.newPage(); p.setDefaultTimeout(10000);
     await p.goto(host.url+'/#map?listing=place-2');
     const selection=p.locator('#selection'); await selection.waitFor({state:'visible'});
@@ -545,21 +546,21 @@ if (process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1]))
   const sample=url?null:fixture();
   let host,browser;
   try {
-    if (sample) host=await serve({venues:sample.venues,port:0});
+    if (sample) host=await serve({local:await venueEdition(sample.venues),port:0});
     browser=await chromium.launch({channel:'chrome',headless:true});
     if (sample) await checkDevAnnotations(browser,{withTransit:true});
     for (const width of [360,1280]) await check(browser,url || host.url,width,!!url);
     if (sample) {
       await checkTravelFilter(browser,host.url);
       for (const width of [360,1280]) await checkWalkingReach(browser,host.url,width);
-      const walkHost=await serve({venues:sample.venues.slice(0,2),port:0});
+      const walkHost=await serve({local:await venueEdition(sample.venues.slice(0,2)),port:0});
       try { for (const width of [360,1280]) await checkWalkingReach(browser,walkHost.url,width,{rail:false}); }
       finally { walkHost.server.close(); }
       for (const width of [360,1280]) await checkSelectedVenue(browser,host.url,width);
       for (const width of [360,1280]) await checkReachSelection(browser,host.url,width);
       const close=fixture({includeClose:true}); let closeHost;
       try {
-        closeHost=await serve({venues:close.venues,port:0});
+        closeHost=await serve({local:await venueEdition(close.venues),port:0});
         for (const width of [360,1280]) await checkReachSelection(browser,closeHost.url,width,{grouped:true});
       } finally { closeHost?.server.close(); close.dispose(); }
       await checkCameraRegression(browser,host.url);

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
-import {serve} from '../scripts/serve.mjs';
+import {serveDev} from '../scripts/dev.mjs';
 import {ownerFile} from '../scripts/owners.mjs';
 
-const owned = process.env.MSME_PREVIEW_URL ? null : await serve({venues:['--shared'], dev:true, port:0});
+const owned = process.env.MSME_PREVIEW_URL ? null : await serveDev({inputs:{}}, 0);
 const url = process.env.MSME_PREVIEW_URL || owned.url;
 async function verifySharedCards(page) {
   const cards = await page.locator('#results .row').evaluateAll(nodes => nodes.map(card => {
@@ -52,7 +52,8 @@ async function verifyListingMark(browser, area, id, name) {
     } else await page.goto(url + '/#map?area=' + encodeURIComponent(area) + '&listing=' + id);
     const card = page.locator('#card-' + id);
     await card.waitFor({state:'attached'});
-    if (!await card.isVisible()) await page.getByRole('button', {name:'Listings', exact:true}).click();
+    // The list opens with the page, a moment after its cards are drawn.
+    await page.locator('#detail-drawer .feed').waitFor({state:'visible'});
     const mark = card.getByRole('button', {name:'Preview details: ' + name, exact:true});
     await mark.scrollIntoViewIfNeeded();
     await mark.hover();
@@ -77,7 +78,8 @@ async function verifyRedhillTargets(browser) {
     await page.goto(url + '/#map?area=Bukit+Merah&listing=nea-150085');
     const card = page.locator('#card-nea-150085');
     await card.waitFor({state:'attached'});
-    if (!await card.isVisible()) await page.getByRole('button', {name:'Listings', exact:true}).click();
+    // The list opens with the page, a moment after its cards are drawn.
+    await page.locator('#detail-drawer .feed').waitFor({state:'visible'});
     await card.waitFor({state:'visible'});
     const category = card.getByRole('button', {name:'Hawker centre', exact:true});
     const target = await card.getAttribute('data-selection-target');

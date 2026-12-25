@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import test from 'node:test';
 import {prepareVenueOwners, ownerImport, planningPack} from '../scripts/owners.mjs';
 import {importVenues} from '../scripts/import-venues.mjs';
-import {reviewVenues, reviewSnapshot} from '../src/venues.mjs';
+import {reviewVenues, venueCredits, venueSnapshot} from '../src/venues.mjs';
 import {board, filterListings, publicListings} from '../src/launches.mjs';
 
 prepareVenueOwners();
@@ -28,7 +28,8 @@ function run(features, fields={}, stalls) {
 test('independent categories, mapping, digest and publication boundaries', async () => {
   const project=await run([point('studio',{consentRef:'private',status:'approved',day:'2020-01-02',votes:43}),
     point('school',{category:'Education',privateNotes:'private'})]);
-  const snapshot=reviewSnapshot(project);
+  const snapshot=venueSnapshot(project);
+  assert.deepEqual(venueCredits(project).map(({parts})=>parts.map(({text})=>text)),[['Synthetic','Accessed 2020-01-03','Test only']]);
   assert.deepEqual(snapshot.listings.map(r=>r.category).sort(), ['Education','Workshop']);
   assert.match(project.featureCollection.attribution.areaCredit, /Urban Redevelopment Authority/);
   assert.ok(snapshot.listings.every(row=>row.area && row.areaId.startsWith('sg-planning-area:')));
@@ -102,9 +103,9 @@ test('each reviewed unit links to one centre, searchable by name and unit withou
     excluded:{ineligible:2,incomplete:1,ambiguous:0,addressMismatch:2,noCentre:1}});
   assert.equal(sha(JSON.stringify(result.featureCollection)), result.provenance.outputSha256);
   assert.doesNotMatch(JSON.stringify(result),/private|entity_status_description|primary_ssic_code/);
-  const {listings, review} = reviewSnapshot(result);
-  assert.equal(review.stalls,2);
-  assert.equal(review.attribution.units.inputSha256,sha(stalls.bytes));
+  const {listings} = venueSnapshot(result), [,units] = venueCredits(result);
+  assert.match(units.note,/^Directory total of 2 matched registrations\. Current occupancy is unverified\.$/);
+  assert.equal(result.featureCollection.attribution.units.inputSha256,sha(stalls.bytes));
   assert.equal(listings.length,1);
   assert.deepEqual(listings[0].units,[
     {id:'stall-012345-01-07',parentId:'nea-012345',name:'Fixture Porridge',unit:'#01-07'},

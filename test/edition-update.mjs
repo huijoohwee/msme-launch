@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
+import {ids, open, panel, saved, visit} from './fixtures/page.mjs';
 
 export async function checkEditionUpdate(browser) {
   const source=await readFile(new URL('../web/sw.js',import.meta.url),'utf8');
@@ -67,11 +68,10 @@ export async function checkEditionUpdate(browser) {
   }
 }
 
-// Use an actual built v0.1 edition when validating the one-time migration.
-export async function checkLegacyMigration(browser, predecessor) {
+// Serves a built edition from disk. The deployed folder can change while the page stays open.
+async function deploy(folder) {
   const {resolve,sep,extname}=await import('node:path');
-  const before=resolve(predecessor), after=resolve('dist/sample');
-  let root=before;
+  let root=resolve(folder);
   const types={'.js':'application/javascript','.css':'text/css','.html':'text/html','.json':'application/json'};
   const server=createServer(async(req,res)=>{
     const pathname=new URL(req.url,'http://localhost').pathname;
@@ -81,15 +81,61 @@ export async function checkLegacyMigration(browser, predecessor) {
     catch { res.writeHead(404).end(); }
   });
   await new Promise(done=>server.listen(0,'127.0.0.1',done));
+  return {url:'http://127.0.0.1:'+server.address().port, replace(next) { root=resolve(next); },
+    async close() { server.closeAllConnections(); await new Promise(done=>server.close(done)); }};
+}
+
+// V7: a browser that holds the previous public edition and a shortlist moves to this one, online and then offline.
+export async function checkPublicUpgrade(browser, predecessor, successor) {
+  for (const width of [360,1280]) {
+    const site=await deploy(predecessor), {ctx,page,errors}=await open(browser,site.url,width);
+    try {
+      await page.goto(site.url+'/#directory?area=Tiong+Bahru');
+      await page.locator('#card-common-loaf').getByRole('button',{name:'Save to shortlist: Common Loaf',exact:true}).click();
+      await saved(page);
+      const old=await page.evaluate(()=>document.querySelector('script[type="module"]').src);
+      const moved=page.evaluate(()=>new Promise(done=>navigator.serviceWorker.addEventListener('controllerchange',done,{once:true}))).catch(()=>{});
+      site.replace(successor);
+      await page.evaluate(()=>navigator.serviceWorker.getRegistration().then(found=>found.update())).catch(()=>{});
+      await moved;
+      await page.waitForFunction(old=>{const script=document.querySelector('script[type="module"]'); return script && script.src!==old;},old);
+      for (const online of [true,false]) {
+        await ctx.setOffline(!online);
+        // The open page and every kind of kept link work with the saved place.
+        await visit(page,site.url+'/#directory?area=Tiong+Bahru'); await page.reload();
+        await page.waitForFunction(()=>location.hash==='#map?area=Tiong+Bahru');
+        await panel(page).waitFor({state:'visible'});
+        assert.deepEqual(await ids(page),['common-loaf','paper-harbour']);
+        assert.equal(await page.locator('#results').getByRole('button',{name:'Remove from shortlist: Common Loaf',exact:true}).getAttribute('aria-pressed'),'true');
+        await page.locator('#shortlist-toggle').click();
+        assert.deepEqual(await page.locator('#shortlist li a').allInnerTexts(),['Common Loaf']);
+        await page.goto('about:blank');
+        await visit(page,site.url+'/#board/2026-12-01');
+        assert.deepEqual(await ids(page),['little-mill','paper-harbour','roving-repair']);
+        await visit(page,site.url+'/#listing/common-loaf');
+        await page.locator('#card-common-loaf #listing').waitFor({state:'visible'});
+        await page.goto(site.url+'/#map?area=Queenstown&listing=second-stitch');
+        await page.locator('#selection[data-id="second-stitch"]').waitFor({state:'visible'});
+        await page.goto(site.url+'/#opening-pack');
+        await page.locator('#brief-form').waitFor({state:'visible'});
+      }
+      assert.deepEqual(errors,[]);
+    } finally { await ctx.close(); await site.close(); }
+  }
+  console.log('Previous public edition → this one, online and offline, with a saved shortlist and old links: passed');
+}
+
+// Use an actual built v0.1 edition when validating the one-time migration.
+export async function checkLegacyMigration(browser, predecessor, successor) {
+  const site=await deploy(predecessor), {url}=site;
   const ctx=await browser.newContext();
   try {
     const page=await ctx.newPage();
-    const url='http://127.0.0.1:'+server.address().port;
     await page.goto(url+'/#listing/common-loaf');
     await page.waitForFunction(()=>navigator.serviceWorker.controller && /votes/.test(document.querySelector('#listing').textContent));
     await page.reload();
     await page.waitForFunction(()=>/votes/.test(document.querySelector('#listing').textContent));
-    root=after;
+    site.replace(successor);
     await page.evaluate(()=>navigator.serviceWorker.getRegistration().then(r=>r.update()));
     await page.getByText('Show review QR').waitFor();
     await ctx.setOffline(true);
@@ -100,5 +146,5 @@ export async function checkLegacyMigration(browser, predecessor) {
     await page.goto(url+'/#board/2026-12-01');
     await page.waitForFunction(()=>document.querySelector('.row-title')?.textContent==='Little Mill');
     console.log('Actual v0.1 → v0.2 offline upgrade, archive order and permanent slug: passed');
-  } finally { await ctx.close(); server.closeAllConnections(); await new Promise(done=>server.close(done)); }
+  } finally { await ctx.close(); await site.close(); }
 }

@@ -1,3 +1,5 @@
+import {MAP_PLACE_ID} from '../src/map-places.mjs';
+import {verificationLabel} from '../src/record-status.mjs';
 import {createComparisonTray} from 'collection-layout-owner';
 import {sphericalDistanceMeters} from 'geo-owner';
 import {estimateWalkingMinutes} from 'geo-routes';
@@ -23,6 +25,9 @@ export function metadata(row, onCategory) {
   const category = onCategory ? button(row.category, 'tag touch-action', onCategory) : el('span', row.category, 'tag');
   if (onCategory) category.title = 'Filter by ' + row.category;
   meta.append(category, el('span', row.area));
+  // A curator's own venue file carries no status. Malaysian places are added by ID as the map moves.
+  const checked = row.status?.verification ?? (MAP_PLACE_ID.test(row.id) ? 'unverified' : null);
+  if (checked) meta.append(el('span', verificationLabel(checked), 'verification'));
   return meta;
 }
 
@@ -117,22 +122,13 @@ export function mountBriefForm(form, status) {
   });
 }
 
-function currentSurface() {
-  const hash = location.hash.slice(1);
-  if (hash.startsWith('listing/')) return 'listing';
-  if (hash === 'opening-pack') return 'pack';
-  if (hash === 'map' || hash.startsWith('map?')) return 'map';
-  if (hash === 'directory' || hash.startsWith('directory?')) return 'directory';
-  return 'board';
-}
-
-export function createListingView({snapshot, shortlist, profileLink, showOnMap, walkOnMap, showReachable, stationLink, onDismiss, onPanelChange, onGroupFilter, validListingIds, onComparisonChange}) {
+export function createListingView({snapshot, shortlist, profileLink, showOnMap, walkOnMap, showReachable, stationLink, onDismiss, onGroupFilter, validListingIds, onComparisonChange}) {
   const rows = snapshot.listings;
   const comparison = createComparison(validListingIds ?? new Set(rows.map(row => row.id)));
   if (onComparisonChange) { onComparisonChange(comparison.list()); comparison.subscribe(() => onComparisonChange(comparison.list())); }
   const drawerHost = document.getElementById('detail-drawer');
   const drawer = drawerHost ? mountDetailDrawer(drawerHost, {
-    snapshot, shortlist, comparison, profileLink, showOnMap, walkOnMap, showReachable, metadata, formatWalkSummary, stationLink, onDismiss, onPanelChange, onGroupFilter,
+    snapshot, shortlist, comparison, profileLink, showOnMap, walkOnMap, showReachable, metadata, formatWalkSummary, stationLink, onDismiss, onGroupFilter,
   }) : null;
   const trayHost = document.getElementById('comparison-tray');
   if (trayHost) mountComparisonTray(trayHost, {createComparisonTray, store: comparison, rows, profileLink, showOnMap});
@@ -141,14 +137,12 @@ export function createListingView({snapshot, shortlist, profileLink, showOnMap, 
     previewBtn.type = 'button';
     previewBtn.dataset.previewId = row.id;
     previewBtn.setAttribute('aria-label', 'Preview details: ' + row.name);
-    if (!snapshot.review) previewBtn.setAttribute('aria-haspopup', 'dialog');
-    previewBtn.setAttribute('aria-controls', snapshot.review ? 'listing' : 'detail-drawer');
+    previewBtn.setAttribute('aria-controls', 'listing');
     previewBtn.setAttribute('aria-expanded', String(drawer?.currentId === row.id));
     previewBtn.addEventListener('click', () => drawer?.open(row, previewBtn));
     return [compareButton(comparison, row), previewBtn];
   });
 
-  let lastSurface = currentSurface();
   return {
     openGroup(members, trigger, onSelect) { return drawer?.openGroup(members, trigger, onSelect); },
     clearGroup() { drawer?.clearGroup(); },
@@ -156,11 +150,6 @@ export function createListingView({snapshot, shortlist, profileLink, showOnMap, 
     showVenues(focus = true, id = null) { return drawer?.showVenues(focus, id); },
     reconcile() { drawer?.reconcile(); },
     closePanel() { drawer?.close(false); },
-    clear() {
-      const surface = currentSurface();
-      if (surface === 'pack' || (!snapshot.review && surface !== 'listing' && surface !== lastSurface)) drawer?.close(false);
-      lastSurface = surface;
-    },
     show(id) {
       if (drawer?.currentId !== id) return drawer?.open(id);
     },

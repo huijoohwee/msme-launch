@@ -28,7 +28,7 @@ export function mountMapFilterOptions(options) {
   }
 }
 
-function mountPopup(trigger, popup, {onOpen, onClose, focus, recoverFocus} = {}) {
+function mountPopup(trigger, popup, {onOpen, onClose, focus, recoverFocus, ready} = {}) {
   let release;
   function close(restoreFocus = false) {
     release?.(); release = undefined; popup.hidden = true; onClose?.();
@@ -42,7 +42,7 @@ function mountPopup(trigger, popup, {onOpen, onClose, focus, recoverFocus} = {})
     release = bindToolbarPopover(trigger, popup, close);
   }
   trigger.addEventListener('click', event => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || ready?.() === false) return;
     if (popup.hidden) { open(); focus?.(); } else close(true);
   });
   popup.addEventListener('focusout', () => setTimeout(() => {
@@ -56,29 +56,29 @@ function mountPopup(trigger, popup, {onOpen, onClose, focus, recoverFocus} = {})
 function mountMapPopup() {
   const mapTrigger = document.getElementById('browse-map');
   mapTrigger.setAttribute('aria-expanded', 'false'); mapTrigger.setAttribute('aria-haspopup', 'menu'); mapTrigger.append(createDesignIcon('ChevronDown'));
+  // From the board or the brief this link only leads back to the full list. There, it opens the map options.
+  const onMap = () => mapTrigger.getAttribute('aria-current') === 'page';
   mapTrigger.addEventListener('click', event => {
-    if (!document.getElementById('map-dock').hidden && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) event.preventDefault();
+    if (onMap() && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) event.preventDefault();
   });
   const mapPopup = document.createElement('section'); mapPopup.id = 'map-options-popup';
   mapPopup.className = MENU_CLASS_NAME + ' agentic-menu-popup map-options-popup';
   mapPopup.setAttribute('role', 'menu'); mapPopup.setAttribute('aria-label', 'Map options');
   mapPopup.hidden = true; mapPopup.textContent = 'Loading map controls…'; document.body.append(mapPopup);
   mountPopup(mapTrigger, mapPopup, {
+    ready: onMap,
     focus: () => mapPopup.querySelector('button:not(:disabled)')?.focus({preventScroll:true}),
   });
 }
 // The original selects and search input remain the authoritative filter controls.
-export function mountToolbarControls(searchTrigger, search, fields, travel, travelAvailable, onMalaysia, onSingapore, onOverview) {
-  const nav = searchTrigger.closest('nav');
-  nav.dataset.venueNavigation = '';
+function mountToolbarControls(searchTrigger, search, example, fields, travel, regions) {
   const travelTrigger = document.getElementById('travel-toggle');
-  const controls = fields.map(field => mountToolbarMultiSelect(travelTrigger, {...field, onMalaysia:field.select.id === 'area' ? onMalaysia : null, onSingapore:field.select.id === 'area' ? onSingapore : null, onOverview:field.select.id === 'area' ? onOverview : null}));
+  const controls = fields.map(field => mountToolbarMultiSelect(travelTrigger, {...field, ...(field.select.id === 'area' ? regions : {})}));
 
   const travelPopup = document.createElement('section');
   travelPopup.id = 'travel-popup'; travelPopup.className = MENU_CLASS_NAME + ' agentic-menu-popup travel-popup';
   travelPopup.setAttribute('role', 'region'); travelPopup.setAttribute('aria-label', 'Travel time controls');
   travelPopup.hidden = true; travelPopup.append(travel); document.body.append(travelPopup);
-  travelTrigger.hidden = !travelAvailable;
   const travelControl = mountPopup(travelTrigger, travelPopup, {
     onOpen: () => { const details = travel.querySelector('.reach-settings'); if (details) details.open = true; },
     focus: () => travel.querySelector('.reach-settings > summary')?.focus({preventScroll:true}),
@@ -95,7 +95,12 @@ export function mountToolbarControls(searchTrigger, search, fields, travel, trav
   popup.id = 'venue-search-popup'; popup.className = MENU_CLASS_NAME + ' agentic-menu-popup venue-search-popup';
   popup.setAttribute('role', 'search'); popup.setAttribute('aria-label', 'Venue search');
   popup.hidden = true; popup.append(field); document.body.append(popup);
-  searchTrigger.hidden = false;
+  // The search box also reads phrases, so it shows one that works in this edition.
+  if (example) {
+    const hint = document.createElement('small');
+    hint.id = 'search-hint'; hint.textContent = 'Try “' + example + '”';
+    search.setAttribute('aria-describedby', hint.id); popup.append(hint);
+  }
   const nativeFocus = search.focus.bind(search);
   const searchPopup = mountPopup(searchTrigger, popup, {
     onOpen: () => search.setAttribute('data-selection-target', 'venues.search'),
@@ -116,25 +121,20 @@ export function mountToolbarControls(searchTrigger, search, fields, travel, trav
   return [...controls, {refresh}, {refresh: () => travelTrigger.toggleAttribute('data-active', Boolean(document.getElementById('travel-enabled')?.checked))}];
 }
 
-export function mountBrowseFilters({review, state, mapSession, render, reachPanel, hasCoordinates}) {
+export function mountBrowseFilters({state, mapSession, render, reachPanel, planning, example}) {
   const $ = id => document.getElementById(id);
   mountMapPopup();
-  const controls = (review ? ['sort'] : ['category', 'sort']).map(id => enhanceSelect($(id)));
-  const onMalaysia = (area, district, constituency) => {
-    if (!state.mapMode) { location.hash = 'map'; render(); }
-    void mapSession().focusMalaysia(area, district, constituency);
-  };
-  const onSingapore = (name, region) => mapSession().focusSingapore(name, region);
-  const onOverview = name => {
-    if (!state.mapMode) { location.hash = 'map'; render(); }
-    void mapSession().focusOverview(name);
-  };
-  if (!review) controls.push(mountToolbarMultiSelect($('travel-toggle'), {
-    label:'Area', icon:'Pin', select:$('area'), onMalaysia, onSingapore, onOverview, single:true,
-  }));
-  else controls.push(...mountToolbarControls($('venue-search-toggle'), $('search'), [
-    {label:'Area', icon:'Pin', select:$('area'), planning:review.planningAreas},
+  const sort = enhanceSelect($('sort'));
+  // The shared trigger hides with its panel, so it needs to hear when the panel opens.
+  new MutationObserver(sort.refresh).observe($('detail-drawer'), {attributes:true, subtree:true, attributeFilter:['hidden']});
+  // A region needs the map, so choosing one leaves the board or the brief.
+  const onMap = act => { if (!state.mapMode || state.daily) { location.hash = 'map'; render(); } act(mapSession()); };
+  return [sort, ...mountToolbarControls($('venue-search-toggle'), $('search'), example, [
+    {label:'Area', icon:'Pin', select:$('area'), planning},
     {label:'Category', icon:'LayoutGrid', select:$('category')},
-  ], reachPanel, hasCoordinates, onMalaysia, onSingapore, onOverview));
-  return controls;
+  ], reachPanel, {
+    onMalaysia: (...area) => onMap(map => void map.focusMalaysia(...area)),
+    onSingapore: (name, region) => mapSession().focusSingapore(name, region),
+    onOverview: name => onMap(map => void map.focusOverview(name)),
+  })];
 }

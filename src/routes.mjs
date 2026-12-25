@@ -1,10 +1,13 @@
+import {EDITION_REMOVED} from './removed-switches.mjs';
 import {board, filterListings, nearbyAlternatives, sortListings, validDay} from './launches.mjs';
 import {createJourneys} from './journeys.mjs';
 import {phraseFilters} from './phrase.mjs';
+import {editionName} from './edition-name.mjs';
 import {PLACE_ROUTES, createPlaces, placeTools as placeReads} from './places.mjs';
+import {KINDS, VERIFICATION} from './record-status.mjs';
 import {planningAreasResourcePayload, queryPlanningAreas} from './planning-areas.mjs';
 
-export const SERVER_VERSION = '0.2.0';
+export const SERVER_VERSION = '0.3.0';
 export const READ_ONLY_ANNOTATIONS = Object.freeze({
   readOnlyHint: true,
   destructiveHint: false,
@@ -13,39 +16,25 @@ export const READ_ONLY_ANNOTATIONS = Object.freeze({
 });
 
 const SORTS = new Set(['launch', 'opened', 'name']);
-const EDITIONS = new Set(['live', 'sample']);
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-export const EMPTY_LIVE_HINT =
-  'The live edition currently has no approved public listings. Pass edition: "sample" or set MSME_EDITION=sample (or --sample) to query the fictional Singapore sample edition.';
+export const NO_LAUNCHES_HINT = 'No launch is approved yet. Use search_pois for the other places in this edition.';
+const isLaunch = row => row.status.kind === 'launch';
 
-export function normalizeEdition(value, fallback = 'live') {
-  if (value === undefined || value === null || value === '') return fallback;
-  const normalized = String(value).trim().toLowerCase();
-  if (!EDITIONS.has(normalized)) {
-    throw new RangeError(`Unsupported MSME edition: ${value} (expected "live" or "sample")`);
-  }
-  return normalized;
-}
-
+/** Every answer names the edition it came from by date, digest and source revision. */
 export function decorateEditionEnvelope(envelope, snapshot) {
   if (!envelope || typeof envelope !== 'object') return envelope;
-  if (snapshot.sample) return {...envelope, edition: 'sample', fictionalSample: true};
-  if (snapshot.listings.length === 0) {
-    return {...envelope, edition: 'live', emptyLiveEdition: true, hint: EMPTY_LIVE_HINT};
-  }
-  return {...envelope, edition: 'live'};
+  return {...envelope, edition: editionName(snapshot), ...(snapshot.sample ? {fictionalSample: true} : {})};
 }
 
 export const directoryTool = {
   name: 'query_launch_directory',
   title: 'Query MSME Launch Directory',
-  description: 'Read a saved Singapore launch board by date (alphabetical order), filter or sort the business directory by area, category, launch date or exact phrase, or check submission availability.',
+  description: 'Read the saved Singapore launch board by date (alphabetical order), filter or sort approved launches by area, category, launch date or exact phrase, or check submission availability. Other places are in search_pois.',
   annotations: READ_ONLY_ANNOTATIONS,
   inputSchema: {
     type: 'object',
     additionalProperties: false,
     properties: {
-      edition: {type: 'string', enum: ['live', 'sample']},
       route: {type: 'string', enum: ['@today', '#directory', '#category', '/launch']},
       day: {type: 'string', format: 'date'},
       area: {type: 'string', maxLength: 100},
@@ -68,7 +57,6 @@ export const listingTool = {
     additionalProperties: false,
     required: ['slug'],
     properties: {
-      edition: {type: 'string', enum: ['live', 'sample']},
       slug: {type: 'string', minLength: 1, maxLength: 96},
       radiusKm: {type: 'number', exclusiveMinimum: 0, maximum: 50},
     },
@@ -85,7 +73,6 @@ export const journeysTool = {
     additionalProperties: false,
     required: ['slug'],
     properties: {
-      edition: {type: 'string', enum: ['live', 'sample']},
       slug: {type: 'string', minLength: 1, maxLength: 96},
       categories: {type: 'array', items: {type: 'string', maxLength: 100}, maxItems: 20},
       maxMinutes: {type: 'number', exclusiveMinimum: 0, maximum: 60},
@@ -128,7 +115,7 @@ export function mcpResources() {
     {
       uri: 'msme://edition/info',
       name: 'MSME Launch Edition Metadata',
-      description: 'Active snapshot day, edition mode, published categories and neighbourhoods, and read-only governance invariants.',
+      description: 'Edition day, digest, sources and licences, what each verification status means, listed categories and neighbourhoods, and read-only governance invariants.',
       mimeType: 'application/json',
     },
     {
@@ -144,7 +131,7 @@ export function mcpPrompts() {
   return [
     {
       name: 'discover_openings',
-      description: 'Guided read-only workflow for discovering independent Singapore MSME openings by date, neighbourhood, category, or walking proximity.',
+      description: 'Guided read-only workflow for discovering independent Singapore MSME openings and nearby places by date, neighbourhood, category, or walking proximity.',
       arguments: [
         {name: 'area', description: 'Optional neighbourhood or URA planning area (e.g. Tiong Bahru, Joo Chiat)', required: false},
         {name: 'category', description: 'Optional business category (e.g. Food & drink, Retail, Services)', required: false},
@@ -170,8 +157,8 @@ function resolveSearchFilters(rows, {area = '', category = '', query = '', phras
 }
 
 export function bindRoutes(snapshot, createResolver, {revision, schemaDigest}, helpers = {}) {
-  const {walks = [], distanceMeters = null, openStreetMapPointLink = null, planningAreas = null, resolveEdition = null, network = null, indexRouting = null, withheld = null} = helpers;
-  const currentEdition = snapshot.sample ? 'sample' : 'live';
+  const {walks = [], distanceMeters = null, openStreetMapPointLink = null, planningAreas = null, network = null, privateNetwork = false, indexRouting = null, withheld = null, mapPlaces = null} = helpers;
+  const launches = snapshot.listings.filter(isLaunch);
   const routes = ['@today', '#directory', '#category', '#listing', '#journeys', '#planning-areas', '/launch', ...Object.values(PLACE_ROUTES)];
   const manifest = {
     id: 'msme-launch/directory', owner: 'msme-launch', major: 1, revision, schemaDigest, routes,
@@ -181,16 +168,18 @@ export function bindRoutes(snapshot, createResolver, {revision, schemaDigest}, h
   };
   const byId = new Map(snapshot.listings.map(r => [r.id, r]));
 
-  const journeys = createJourneys({network, indexRouting, listings: snapshot.listings, distanceMeters});
-  const places = createPlaces({listings: snapshot.listings, sample: Boolean(snapshot.sample), day: snapshot.day,
-    distanceMeters, planningAreas, openStreetMapPointLink, network, withheld});
+  const journeys = createJourneys({network, privateNetwork, indexRouting, listings: snapshot.listings, distanceMeters});
+  const places = createPlaces({listings: snapshot.listings, stallStatus: snapshot.stallStatus, sources: snapshot.sources, day: snapshot.day,
+    distanceMeters, planningAreas, openStreetMapPointLink, network, privateNetwork, withheld, mapPlaces});
+  // A place of another kind is not a launch. Name the tool that reads it instead of calling it missing.
+  const otherKind = async id => { const found = await places.find(id); return found ? {ok: false, reason: 'not-a-launch', kind: found.status.kind, use: 'get_poi'} : {ok: false, reason: 'listing-not-found'}; };
 
   const browseDirectory = (input = {}) => {
     const {since = '', sort = 'launch'} = input;
     if (!SORTS.has(sort)) return {ok: false, reason: 'invalid-sort'};
     if (since && (!validDay(since) || since > snapshot.day)) return {ok: false, reason: 'invalid-date'};
-    const resolved = resolveSearchFilters(snapshot.listings, input);
-    return filterListings(sortListings(snapshot.listings, sort), {...resolved, since});
+    const resolved = resolveSearchFilters(launches, input);
+    return filterListings(sortListings(launches, sort), {...resolved, since});
   };
 
   const handlers = {
@@ -199,23 +188,23 @@ export function bindRoutes(snapshot, createResolver, {revision, schemaDigest}, h
       if (!validDay(day)) return {ok: false, reason: 'invalid-date'};
       if (sort !== undefined) return {ok: false, reason: 'board-order-fixed'};
       if (since) return {ok: false, reason: 'board-date-fixed'};
-      const ordered = board(snapshot.listings, day);
+      const ordered = board(launches, day);
       const hasFilter = Boolean(input.area || input.category || input.query || input.phrase);
-      return hasFilter ? filterListings(ordered, resolveSearchFilters(snapshot.listings, input)) : ordered;
+      return hasFilter ? filterListings(ordered, resolveSearchFilters(launches, input)) : ordered;
     },
     '#directory': browseDirectory,
     '#category': browseDirectory,
-    '#listing': ({slug = '', radiusKm = 5} = {}) => {
+    '#listing': async ({slug = '', radiusKm = 5} = {}) => {
       if (typeof slug !== 'string' || !SLUG_RE.test(slug) || slug.length > 96) return {ok: false, reason: 'invalid-slug'};
       if (typeof radiusKm !== 'number' || !Number.isFinite(radiusKm) || radiusKm <= 0 || radiusKm > 50) {
         return {ok: false, reason: 'invalid-radius'};
       }
       const listing = byId.get(slug);
-      if (!listing) return {ok: false, reason: 'listing-not-found'};
+      if (!listing || !isLaunch(listing)) return otherKind(slug);
       const outboundWalks = walks.filter(w => w.fromId === listing.id);
       const walkMetersByTarget = new Map(outboundWalks.map(w => [w.toId, w.meters]));
       const alternatives = listing.coords && distanceMeters
-        ? nearbyAlternatives(snapshot.listings, listing, radiusKm, distanceMeters).map(({r, km}) => ({
+        ? nearbyAlternatives(launches, listing, radiusKm, distanceMeters).map(({r, km}) => ({
             listing: r,
             distanceKm: Number(km.toFixed(3)),
             walkMeters: walkMetersByTarget.get(r.id) ?? null,
@@ -231,9 +220,13 @@ export function bindRoutes(snapshot, createResolver, {revision, schemaDigest}, h
         walkAttribution: outboundWalks.length ? 'Walking paths © OpenStreetMap contributors, ODbL 1.0' : null,
       };
     },
-    '#journeys': ({slug = '', categories, maxMinutes, avoidStairs, basis} = {}) =>
-      typeof slug !== 'string' || !SLUG_RE.test(slug) || slug.length > 96 ? {ok: false, reason: 'invalid-slug'}
-        : journeys.list({slug, categories, maxMinutes, avoidStairs, basis}),
+    '#journeys': async ({slug = '', categories, maxMinutes, avoidStairs, basis} = {}) => {
+      if (typeof slug !== 'string' || !SLUG_RE.test(slug) || slug.length > 96) return {ok: false, reason: 'invalid-slug'};
+      if (byId.has(slug)) return journeys.list({slug, categories, maxMinutes, avoidStairs, basis});
+      const found = await places.find(slug);
+      return !found ? {ok: false, reason: 'listing-not-found'} : found.status.kind === 'stall-registration'
+        ? {ok: false, reason: 'use-the-centre', centreId: found.row.id} : {ok: false, reason: 'no-street-network'};
+    },
     '#planning-areas': (input = {}) => queryPlanningAreas(planningAreas ?? {}, input),
     '/launch': () => ({ok: false, reason: 'concierge-only'}),
     ...Object.fromEntries(Object.entries(PLACE_ROUTES).map(([name, route]) => [route, (input = {}) => places[name](input)])),
@@ -248,26 +241,17 @@ export function bindRoutes(snapshot, createResolver, {revision, schemaDigest}, h
     manifest,
     discover: () => resolver.discover(),
     invoke,
+    /** Category and area names people can type, with the Malaysian states kept apart. */
+    labels: async () => ({...places.labels(), states: await places.states()}),
     async callTool(name, args = {}) {
       if (!args || typeof args !== 'object' || Array.isArray(args)) return {ok: false, reason: 'invalid-arguments'};
       if (name === directoryTool.name || Object.hasOwn(editionRoutes, name)) {
-        const {edition: rawEdition, ...toolArgs} = args;
-        if (rawEdition !== undefined && !EDITIONS.has(rawEdition)) {
-          return {ok: false, reason: 'invalid-edition', allowed: ['live', 'sample']};
-        }
-        const targetEdition = rawEdition ?? currentEdition;
-        if (targetEdition !== currentEdition) {
-          if (typeof resolveEdition !== 'function') {
-            return {ok: false, edition: currentEdition, requestedEdition: targetEdition, reason: 'edition-not-bundled'};
-          }
-          const delegate = await resolveEdition(targetEdition);
-          return delegate.callTool(name, {...toolArgs, edition: targetEdition});
-        }
+        if (Object.hasOwn(args, 'edition')) return {ok: false, reason: 'edition-removed', message: EDITION_REMOVED};
         if (name === directoryTool.name) {
-          const {route = toolArgs.day ? '@today' : '#directory', ...rest} = toolArgs;
-          return decorateEditionEnvelope(await invoke(route, rest), snapshot);
+          const {route = args.day ? '@today' : '#directory', ...rest} = args;
+          return {...decorateEditionEnvelope(await invoke(route, rest), snapshot), ...(launches.length ? {} : {hint: NO_LAUNCHES_HINT})};
         }
-        return decorateEditionEnvelope(await invoke(editionRoutes[name], toolArgs), snapshot);
+        return decorateEditionEnvelope(await invoke(editionRoutes[name], args), snapshot);
       }
       if (name === planningAreasTool.name) return invoke('#planning-areas', args);
       return {ok: false, reason: 'unknown-tool'};
@@ -277,8 +261,11 @@ export function bindRoutes(snapshot, createResolver, {revision, schemaDigest}, h
         return decorateEditionEnvelope({
           name: 'msme-launch',
           version: SERVER_VERSION,
-          edition: currentEdition,
           day: snapshot.day,
+          sources: snapshot.sources.map(({records, withheld, ...source}) => source),
+          privateFiles: snapshot.privateFiles.map(({role, id, sourceDate}) => ({role, id, sourceDate, visibility: 'local'})),
+          kinds: KINDS,
+          verification: Object.fromEntries(Object.entries(VERIFICATION).map(([key, {note}]) => [key, note])),
           timezone: 'Asia/Singapore',
           categories: [...new Set(snapshot.listings.map(r => r.category))].sort(),
           areas: [...new Set(snapshot.listings.map(r => r.area))].sort(),
@@ -298,7 +285,7 @@ export function bindRoutes(snapshot, createResolver, {revision, schemaDigest}, h
         args?.area ? `neighbourhood "${args.area}"` : null,
       ].filter(Boolean).join(', ');
       return {
-        description: 'Discover approved Singapore MSME openings using read-only snapshot and planning-area tools.',
+        description: 'Discover approved Singapore MSME openings and nearby places using read-only snapshot and planning-area tools.',
         messages: [{
           role: 'user',
           content: {
@@ -309,7 +296,8 @@ export function bindRoutes(snapshot, createResolver, {revision, schemaDigest}, h
               '2. Call query_launch_directory (@today for alphabetical daily board launches, or #directory with area, category, since, phrase, and sort).',
               '3. Call get_launch_listing on matching slugs to inspect founder notes, opening offers, review links, nearby alternatives, and saved walking paths.',
               '4. Call list_listing_journeys for walking times from a listing. State the basis and coverage with every time, and name omitted places.',
-              '5. Report only approved snapshot fields with zero popularity rankings or fabricated counts, and include Singapore Open Data Licence attribution when citing planning areas.',
+              '5. Call search_pois for hawker centres and Malaysian map places. State each place\'s verification status, and never call one of them approved.',
+              '6. Report only snapshot fields with zero popularity rankings or fabricated counts, and keep the licence and attribution of every source.',
             ].join('\n'),
           },
         }],

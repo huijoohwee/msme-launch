@@ -1,3 +1,4 @@
+import {MAP_PLACE_ID} from '../src/map-places.mjs';
 import {validMalaysiaPoi, writeMalaysiaSelections} from './malaysia-saved.mjs';
 
 export function createRegionalListings({rows, validIds, shortlist, enabled, addCategory, render}) {
@@ -23,16 +24,20 @@ export function createRegionalListings({rows, validIds, shortlist, enabled, addC
     }
     render();
   }
+  /** A link to a Malaysian place names only its ID, so load that place before the link is read. It stays listed while selected or saved. */
+  async function loadLinked(hash) {
+    const id = enabled && new URLSearchParams(hash.split('?')[1]).get('listing');
+    if (!MAP_PLACE_ID.test(id || '') || validIds.has(id)) return;
+    const row = await import('./malaysia-poi.mjs').then(module => module.loadMalaysiaPlace(id)).catch(() => null);
+    if (row && !validIds.has(id)) { rows.push(row); validIds.add(id); addCategory(row.category); }
+  }
   function sourceRows(state) {
     return rows.filter(row => !validMalaysiaPoi(row) || ids.has(row.id) ||
       state.savedOnly || state.selected === row.id);
   }
-  return {onRows, onComparisonChange, persist, sourceRows};
-}
-
-export function appendMalaysiaCredit(content, attribution, el, credit) {
-  const note = el('div', undefined, 'agentic-panel-section-description'), a = attribution;
-  note.append(credit(a.credit, a.attributionUrl), ' · ', credit(a.source, a.sourceUrl),
-    ' · ', credit(a.licence, a.licenceUrl), ' · Malaysian locations are indicative. Zoom in to reveal more POIs.');
-  content.append(note);
+  /** The edition's own records in the order the reader chose, then Malaysian places as the map found them. */
+  function order(list, sort) {
+    return [...sort(list.filter(row => !validMalaysiaPoi(row))), ...list.filter(validMalaysiaPoi)];
+  }
+  return {loadLinked, onRows, onComparisonChange, persist, sourceRows, order};
 }

@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {prepareOwners} from '../scripts/owners.mjs';
-import {snapshotFor} from '../scripts/snapshot.mjs';
+import {fixtureEdition} from './fixtures/edition.mjs';
 import {bindDirectory} from '../scripts/gateway.mjs';
 import {createPlaceAgent} from '../src/place-agent.mjs';
 
 prepareOwners();
 const DIGEST = 'a1b2c3d4e5f6', OLD = '000000000000';
-const snapshot = await snapshotFor(true);
+const snapshot = await fixtureEdition();
 const api = await bindDirectory(snapshot);
 const LABELS = {categories: ['Food & drink', 'Retail', 'Services'], areas: ['Bukit Merah', 'Joo Chiat', 'Queenstown', 'Tiong Bahru'],
   places: snapshot.listings.map(({id, name}) => ({id, name}))};

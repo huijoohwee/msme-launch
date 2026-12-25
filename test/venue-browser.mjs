@@ -6,6 +6,8 @@ import {join} from 'node:path';
 import {serve} from '../scripts/serve.mjs';
 import {importVenues} from '../scripts/import-venues.mjs';
 import {ownerFile} from '../scripts/owners.mjs';
+import {venueEdition} from './fixtures/venues.mjs';
+import {showList} from './fixtures/page.mjs';
 
 export async function checkVenueReview(browser) {
   const dir=mkdtempSync(join(tmpdir(),'review-'));
@@ -20,7 +22,7 @@ export async function checkVenueReview(browser) {
     asOf:'2020-01-01',accessedOn:'2020-01-02',inputSha256:createHash('sha256').update(data).digest('hex')}));
   let host;
   try {
-    host=await serve({port:0,venues:[file,manifest]});
+    host=await serve({port:0,local:await venueEdition([file,manifest])});
     for (const width of [360,1280]) {
       const ctx=await browser.newContext({viewport:{width,height:850},hasTouch:width===360});
       try {
@@ -32,13 +34,14 @@ export async function checkVenueReview(browser) {
         assert.match(response.headers()['content-security-policy'],/connect-src 'self';/);
         await page.locator('#map-state').waitFor();
         assert.equal(new URL(page.url()).hash,'#map');
-        await page.goto(host.url+'/#board');
-        await page.waitForFunction(()=>location.hash==='#map');
-        await page.locator('#map-state').waitFor();
-        assert.equal(await page.locator('#nav-directory, #heading, footer').count(),0);
-        assert.equal(await page.locator('#nav-board').isVisible(),false);
         const venuesPanel=page.getByRole('dialog',{name:'Listings'});
         await venuesPanel.waitFor({state:'visible'});
+        assert.equal(await page.locator('#nav-directory, footer').count(),0);
+        // Local places have no launch date, so the board says it is empty and the list stays one click away.
+        await page.getByRole('link',{name:'Board',exact:true}).click();
+        await page.locator('#results').getByText('The first approved launch will appear here.').waitFor();
+        await page.locator('#all-listings').click();
+        await page.waitForFunction(()=>location.hash==='#map' && document.querySelectorAll('#results .row').length===2);
         assert.equal(await page.locator('.malaysia-explorer').count(),0);
         await page.goto(host.url+'/#directory?q=Studio');
         await page.waitForFunction(()=>location.hash==='#map?q=Studio');
@@ -51,12 +54,12 @@ export async function checkVenueReview(browser) {
         assert.equal(await page.locator('.app-bar nav').evaluate(node=>node.firstElementChild?.id),'site-home');
         assert.equal(await page.locator('#site-home.agentic-toolbar-item svg').count(),1);
         const centered=await page.locator('.app-bar nav').boundingBox(); assert.ok(Math.abs(centered.x+centered.width/2-width/2)<2,'Toolbar is centered');
-        assert.equal(await page.locator('#intro').isVisible(),false);
         assert.equal(await page.locator('#detail-drawer .feed').count(),1);
         assert.equal(await page.locator('#workspace .feed').count(),0);
         assert.equal(await page.locator('#workspace .area-panel, #workspace #shortlist').count(),0);
         assert.equal(await venuesPanel.locator('#area, #category, #search').count(),0);
-        assert.equal(await page.locator('#detail-drawer .transit-filter, #planning-areas').count(),0);
+        assert.equal(await page.locator('#detail-drawer .transit-filter').count(),0);
+        assert.equal(await page.locator('#detail-drawer-info #planning-areas, [data-panel-tab="info"] #planning-areas').count(),1);
         const areaButton=page.getByRole('button',{name:/^Area(?:\:|$)/});
         const categoryButton=page.getByRole('button',{name:/^Category(?:\:|$)/});
         await areaButton.click();
@@ -83,7 +86,9 @@ export async function checkVenueReview(browser) {
         await page.getByRole('menu',{name:'Area',exact:true}).getByRole('menuitemcheckbox',{name:'All areas',exact:true}).click();
         await page.keyboard.press('Escape');
         assert.equal(await page.locator('.malaysia-focus-marker').count(),0);
-        await venuesPanel.waitFor({state:'visible'});
+        // On a phone the list closes so the chosen region shows on the map.
+        assert.equal(await venuesPanel.isVisible(),width!==360);
+        await showList(page);
         const travelButton=page.getByRole('button',{name:'Travel time',exact:true});
         const searchButton=page.getByRole('button',{name:'Search venues',exact:true}), search=page.locator('#search');
         if (width===360) assert.ok((await page.locator('nav[data-venue-navigation]').boundingBox()).height<=110,'Toolbar fits within two touch rows');
@@ -173,7 +178,7 @@ export async function checkVenueReview(browser) {
         assert.deepEqual([spacing.contentLeft,spacing.contentRight],[spacing.inset,spacing.inset]);
         assert.equal(spacing.font,spacing.panelFont);
         assert.match(await page.locator('.venue-credit').innerText(),/Synthetic source.*Test only/);
-        assert.match(await page.locator('.venue-credit').innerText(),/Singapore\s*\/\s*Review\s*·\s*As of 2020-01-01/);
+        assert.match(await page.locator('.venue-credit').innerText(),/Singapore\s*\/\s*Local edition\s*·\s*Edition date 2020-01-01/);
         assert.equal(await page.locator('.venue-credit a[href="./NOTICE.txt"]').count(),1);
         assert.match(await page.locator('.venue-credit').innerText(),/Natural Earth.*URA Master Plan 2019.*Singapore Open Data Licence/s);
         assert.equal(await page.locator('.venue-credit a[href="https://data.gov.sg/open-data-licence"]').count(),1);
@@ -208,8 +213,8 @@ export async function checkVenueReview(browser) {
         await searchButton.click();
         const {assertAnnotationTargets}=await import(ownerFile('agentic-design-system','site/annotation-targets.js'));
         assert.equal((await search.evaluate(assertAnnotationTargets,{requiredTargets:['venues.search']})).ok,true);
-        const popupBox=await page.locator('#venue-search-popup').boundingBox(), inputBox=await search.boundingBox();
-        assert.ok(popupBox.height <= inputBox.height + 24,JSON.stringify({popupBox,inputBox}));
+        const popupBox=await page.locator('#venue-search-popup').boundingBox(), inputBox=await search.boundingBox(), hintBox=await page.locator('#search-hint').boundingBox();
+        assert.ok(popupBox.height <= inputBox.height + (hintBox?.height ?? 0) + 24,JSON.stringify({popupBox,inputBox,hintBox}));
         await areaButton.click();
         assert.equal(await search.getAttribute('data-selection-target'),null);
         await page.keyboard.press('Escape');
@@ -298,7 +303,6 @@ export async function checkVenueReview(browser) {
         assert.equal(await autoFit.getAttribute('aria-checked'),'false');
         assert.equal(await autoFit.evaluate(node=>{const style=getComputedStyle(node);return style.borderTopWidth==='0px' || style.borderTopColor==='rgba(0, 0, 0, 0)';}),true);
         await page.keyboard.press('Escape');
-        assert.equal(await page.locator('#online-map').isVisible(),false);
         await page.getByRole('button',{name:'Listings',exact:true}).click();
         await page.getByRole('tab',{name:'Info',exact:true}).click();
         await page.locator('#detail-drawer-info').getByText('Modern views load tiles',{exact:false}).waitFor({state:'visible'});
@@ -342,7 +346,7 @@ export async function checkUnitReview(browser, venues) {
   const expected=units.map(u=>[u.id,u.parentId,u.unit,u.name]).sort();
   const unit=units[0], venue=features.find(f=>f.id===unit.parentId);
   const link='a.unit-link[href="#listing/'+unit.id+'"]';
-  const host=await serve({port:0,venues});
+  const host=await serve({port:0,local:await venueEdition(venues)});
   try {
     for (const width of [360,1280]) {
       const ctx=await browser.newContext({viewport:{width,height:850},hasTouch:width===360});
@@ -352,7 +356,7 @@ export async function checkUnitReview(browser, venues) {
         page.on('request',request=>{
           if (request.url().startsWith('http') && !request.url().startsWith(host.url+'/')) errors.push(request.url());
         });
-        const response=await page.goto(host.url+'/#directory');
+        const response=await page.goto(host.url+'/#map');
         assert.match(response.headers()['content-security-policy'],/connect-src 'self';/);
         await page.locator('.row').first().waitFor();
         assert.equal(await page.locator('.row').count(),features.length);

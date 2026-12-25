@@ -7,7 +7,9 @@ import {chromium} from 'playwright-core';
 import {bindDirectory} from '../scripts/gateway.mjs';
 import {root} from '../scripts/owners.mjs';
 import {serve} from '../scripts/serve.mjs';
-import {snapshotFor} from '../scripts/snapshot.mjs';
+import {fixtureEdition} from './fixtures/edition.mjs';
+import {venueEdition} from './fixtures/venues.mjs';
+import {showMap} from './fixtures/page.mjs';
 
 // On a phone the drawn route, both places and its label stay in view above the card, and the chosen row stays in the card.
 async function checkRouteInView(page, ids, when) {
@@ -19,16 +21,32 @@ async function checkRouteInView(page, ids, when) {
       const pins = ids.map(id => document.querySelector(`#map .agentic-map-marker[data-id="${id}"], #map [data-place-id="${id}"] circle`)).map(box);
       const label = box(document.querySelector('.agentic-map-route-callout')), row = box(document.querySelector('#selection [aria-pressed="true"]:is(.agentic-map-routes *, .walk-actions *)'));
       const free = Math.min(card.top, innerHeight);
-      return {card, label, row, pins, innerHeight, ok: pins.every(pin => pin.x > map.left && pin.x < map.right && pin.y > map.top && pin.y < free) &&
+      // Only the route is drawn: the line from the pin to its card goes on the next frame.
+      const edge = document.querySelector('.agentic-map-selection-edge').getAttribute('visibility');
+      return {card, label, row, pins, edge, innerHeight, ok: edge === 'hidden' && pins.every(pin => pin.x > map.left && pin.x < map.right && pin.y > map.top && pin.y < free) &&
         label.bottom <= free && row.y > card.top && row.y < card.bottom && card.bottom <= Math.min(map.bottom, innerHeight)};
     }, ids);
-    if (last.ok) {
-      assert.equal(await page.locator('.agentic-map-selection-edge').getAttribute('visibility'), 'hidden', 'Only the route is drawn');
-      return;
-    }
+    if (last.ok) return;
     await page.waitForTimeout(50);
   }
   assert.fail('Route is covered ' + when + ': ' + JSON.stringify(last));
+}
+
+// Resize while the card is changing size, so its placement runs in the same frame, before the map hears about the new size.
+async function resizeBusyCard(page, size) {
+  await page.evaluate(() => {
+    const card = document.querySelector('#selection');
+    let frames = 0;
+    window.busyCard = true;
+    const tick = () => {
+      card.style.paddingBottom = window.busyCard && ++frames % 2 ? '1px' : '';
+      if (window.busyCard) requestAnimationFrame(tick);
+    };
+    tick();
+  });
+  await page.setViewportSize(size);
+  await page.waitForFunction(height => innerHeight === height, size.height);
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => { window.busyCard = false; requestAnimationFrame(done); }))));
 }
 
 // V5: the map list, drawn line and agent tool agree, offline, by keyboard, on a phone and without WebGL.
@@ -48,6 +66,7 @@ async function checkJourneys(browser, url, expected, {width, svg = false, colorS
     const card = page.locator('#selection');
     await card.waitFor({state: 'visible'});
     await page.waitForFunction(() => navigator.serviceWorker.controller);
+    await showMap(page);
     // The section has never been opened online in this context.
     await ctx.setOffline(true);
     const summary = card.locator('.journeys > summary');
@@ -76,10 +95,12 @@ async function checkJourneys(browser, url, expected, {width, svg = false, colorS
     assert.equal(await row.getAttribute('aria-pressed'), 'false');
     if (width < 500) {
       await checkRouteInView(page, ends, 'by a saved walk');
-      await page.setViewportSize({width, height: 640});
-      await checkRouteInView(page, ends, 'on a shorter screen');
-      await page.setViewportSize({width, height: 844});
-      await checkRouteInView(page, ends, 'after the screen grows');
+      for (let turn = 0; turn < 6; turn++) {
+        await resizeBusyCard(page, {width, height: 640});
+        await checkRouteInView(page, ends, 'on a shorter screen');
+        await resizeBusyCard(page, {width, height: 844});
+        await checkRouteInView(page, ends, 'after the screen grows');
+      }
     }
     await row.click();
     assert.equal(await saved.getAttribute('aria-pressed'), 'false');
@@ -117,7 +138,7 @@ async function venueReview(dir, listings) {
   await writeFile(file, data);
   await writeFile(manifest, JSON.stringify({profile: 'directory', source: 'Synthetic source', licence: 'Test only',
     asOf: '2020-01-01', accessedOn: '2020-01-02', inputSha256: createHash('sha256').update(data).digest('hex')}));
-  return serve({venues: [file, manifest, '--streets=' + join(root, 'data/sample-streets.json')], port: 0});
+  return serve({local: await venueEdition([file, manifest], {streets: join(root, 'data/sample-streets.json')}), port: 0});
 }
 
 async function checkVenues(browser, url, expected, width) {
@@ -131,7 +152,7 @@ async function checkVenues(browser, url, expected, width) {
     const card = page.locator('#selection');
     await card.waitFor({state: 'visible'});
     await page.waitForFunction(() => navigator.serviceWorker.controller);
-    await page.locator('#detail-drawer button[aria-label="Close"]').first().click();
+    await showMap(page);
     await ctx.setOffline(true);
     await card.locator('.journeys > summary').click();
     const row = card.locator('.agentic-map-routes button');
@@ -151,14 +172,14 @@ async function checkVenues(browser, url, expected, width) {
   } finally { await ctx.close(); }
 }
 
-const {server, url} = await serve({sample: true, port: 0});
+const {server, url} = await serve({edition: await fixtureEdition(), port: 0});
 const dir = await mkdtemp(join(tmpdir(), 'msme-venue-streets-'));
 let browser, venues;
 try {
-  const sample = (await snapshotFor(true)).listings.filter(row => ['common-loaf', 'paper-harbour'].includes(row.id));
+  const sample = (await fixtureEdition()).listings.filter(row => ['common-loaf', 'paper-harbour'].includes(row.id));
   assert.equal(sample.length, 2);
   venues = await venueReview(dir, sample);
-  const api = await bindDirectory(await snapshotFor(true));
+  const api = await bindDirectory(await fixtureEdition());
   const read = async args => { const reply = await api.callTool('list_listing_journeys', {slug: 'common-loaf', ...args}); return reply.native; };
   const expected = {quick: await read({}), level: await read({avoidStairs: true})};
   browser = await chromium.launch({headless: true, ...(process.env.CHROME_PATH ? {executablePath: process.env.CHROME_PATH} : {channel: 'chrome'}),

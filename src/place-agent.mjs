@@ -1,6 +1,8 @@
 // The place agent: one chat message in, one reply draft out. Fixed wording and place reads only, no model.
 // The message channel owns delivery, the reply window, limits, and staying silent after a handoff or stop.
+import {plainCategory} from './map-places.mjs';
 import {phraseFilters} from './phrase.mjs';
+import {verificationLabel} from './record-status.mjs';
 
 const TITLE = 24, DESCRIPTION = 72, FOOTER = 60, NAMED = 10;
 const BODY = Object.freeze({buttons: 1024, 'location-request': 1024, list: 4096, text: 4096});
@@ -19,6 +21,7 @@ const FILLERS = new Set(('a an and any are around at best can do find for from g
   'open opening place places please recommend show some that the there to want what whats what’s where which with you').split(' '));
 // Everyday words for the published categories. They apply only after an exact word search finds nothing.
 const WORDS = Object.freeze({
+  'hawker centre': 'breakfast coffee dinner drink drinks eat eating food hawker kopi lunch makan market meal stall stalls',
   'food & drink': 'bakery bread breakfast cafe cafes café coffee dinner drink drinks eat eating food kopi lunch makan meal restaurant restaurants tea',
   retail: 'books buy gift gifts market plants retail shop shopping shops store stores',
   services: 'alterations fix fixing repair repairs service services tailor tailoring',
@@ -34,7 +37,8 @@ const joined = names => names.length < 2 ? names.join('') : names.slice(0, -1).j
 /**
  * read(tool, args): returns the tool's own result, as MCP callers get it.
  * digest: 12 hex characters identifying the place edition. queue.add(item): the curator queue, keyed by item.id.
- * labels: {categories, areas, places: [{id, name}]} from the same edition; places is only used to match field notes.
+ * labels: {categories, areas, states, places: [{id, name}]} from the same edition. states are Malaysian states people can type.
+ * places is only used to match field notes.
  * notes: {draft(item) → id, save(id, senderKey) → item | null, remove(id, senderKey) → boolean}. A draft is not saved until its
  * sender confirms it. Without this port the agent does not offer field notes.
  */
@@ -42,10 +46,18 @@ export function createPlaceAgent({read, digest, day, sample = false, labels, map
   if (typeof read !== 'function' || !/^[0-9a-f]{12}$/.test(digest ?? '') || typeof queue?.add !== 'function' || typeof mapUrl !== 'function') {
     throw new TypeError('place-agent-configuration');
   }
-  const categories = [...labels.categories], areas = [...labels.areas];
-  const shortDay = new Date(day + 'T00:00:00Z').toLocaleDateString('en-SG', {timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric'});
+  const categories = [...labels.categories], areas = [...labels.areas], states = [...labels.states ?? []];
+  const dated = value => new Date(value + 'T00:00:00Z').toLocaleDateString('en-SG', {timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric'});
   const seen = at => new Date(at).toLocaleString('en-SG', {timeZone: 'Asia/Singapore', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit'});
-  const status = (sample ? 'Fictional sample' : 'Curator-approved, not field-checked') + ' · ' + shortDay;
+  /** Every reply says how far its places were checked and the date of their source. records: [{verification, date}] in the reply. */
+  function status(records = []) {
+    if (sample) return verificationLabel('fictional-sample') + ' · ' + dated(day);
+    const kinds = [...new Map(records.map(record => [record.verification, record])).values()];
+    if (!kinds.length) return 'Edition ' + dated(day);
+    return kinds.length > 1 ? 'Several sources, trading not checked · ' + dated(day) : verificationLabel(kinds[0].verification) + ' · ' + dated(kinds[0].date ?? day);
+  }
+  const statusOf = found => found.places.length ? found.places : found.basis.map(({verification, sourceDate}) => ({verification, date: sourceDate}));
+  const kindName = ({kind, category}) => kind === 'map-place' ? plainCategory(category) : category;
   const id = (action, value = '') => action + ':' + value + ':' + digest;
   const button = (title, action, value) => ({id: id(action, value), title});
   const choice = (action, name, index) => ({id: id(action, String(index)), title: clip(name, TITLE),
@@ -53,11 +65,11 @@ export function createPlaceAgent({read, digest, day, sample = false, labels, map
   const person = placeId => button('Ask a person', 'person', placeId);
   const NEAR_ME = button('Share location', 'near'), BROWSE = button('Browse an area', 'areas');
 
-  const buttons = (text, choices, extra) => ({kind: 'buttons', text, buttons: choices, footer: clip(status, FOOTER), ...extra});
-  const list = (text, label, rows) => ({kind: 'list', text, button: label, rows, footer: clip(status, FOOTER)});
-  const plain = (text, extra) => ({kind: 'text', text: text + '\n\n' + status, ...extra});
+  const buttons = (text, choices, records) => ({kind: 'buttons', text, buttons: choices, footer: clip(status(records), FOOTER)});
+  const list = (text, label, rows, records) => ({kind: 'list', text, button: label, rows, footer: clip(status(records), FOOTER)});
+  const plain = (text, extra, records) => ({kind: 'text', text: text + '\n\n' + status(records), ...extra});
   const placeRow = place => ({id: id('open', place.id), title: clip(place.name, TITLE),
-    description: clip([place.distance && distance(place.distance.meters), place.category, place.area].filter(Boolean).join(' · '), DESCRIPTION)});
+    description: clip([place.distance && distance(place.distance.meters), place.stalls ? place.stalls[0].name + ' ' + place.stalls[0].unit : kindName(place), place.area].filter(Boolean).join(' · '), DESCRIPTION)});
 
   function welcome(lead = '') {
     if (!categories.length) return buttons(lead + 'The directory has no approved places yet.', [person()]);
@@ -74,7 +86,7 @@ export function createPlaceAgent({read, digest, day, sample = false, labels, map
         choice('category', name, index))) : welcome(lead);
   // The chat keeps no conversation, so a kind named before the pin cannot filter the answer. Say what the list will hold instead.
   const askLocation = named => ({kind: 'location-request',
-    text: 'Share your location and I’ll list the nearest places' + (named ? ' of every kind, each marked with its category' : '') + '. It is used once for this answer and then deleted.\n\n' + status});
+    text: 'Share your location and I’ll list the nearest places' + (named ? ' of every kind, each marked with its category' : '') + '. It is used once for this answer and then deleted.\n\n' + status()});
   const failed = () => buttons('I can’t answer that right now.', [BROWSE, person()]);
 
   /** Places in name order, with the search that produced them in words. */
@@ -83,9 +95,9 @@ export function createPlaceAgent({read, digest, day, sample = false, labels, map
     if (!found?.ok) return failed();
     if (!found.places.length) return null;
     const {category, area, query} = found.filters;
-    const what = [category || 'Places', area && 'in ' + area, query && 'matching “' + clip(query, 80) + '”'].filter(Boolean).join(' ');
+    const what = [category ? plainCategory(category) : 'Places', area && 'in ' + area, query && 'matching “' + clip(query, 80) + '”'].filter(Boolean).join(' ');
     const cut = found.truncated ? ' Showing the first ' + found.places.length + '.' : '';
-    return list(lead + what + ', listed by name.' + cut, 'See places', found.places.map(placeRow));
+    return list(lead + what + ', listed by name.' + cut, 'See places', found.places.map(placeRow), statusOf(found));
   }
 
   async function near({latitude, longitude}) {
@@ -99,7 +111,7 @@ export function createPlaceAgent({read, digest, day, sample = false, labels, map
     const top = found.places.slice(0, 3).map(place => place.name + ' ' + distance(place.distance.meters)).join('\n');
     const unlocated = found.unlocated ? '\n\n' + found.unlocated + (found.unlocated === 1 ? ' place has' : ' places have') + ' no location and ' +
       (found.unlocated === 1 ? 'is' : 'are') + ' not included.' : '';
-    return list(here + 'Nearest ' + (sample ? 'sample ' : '') + 'places in a straight line:\n' + top + unlocated, 'See places', found.places.map(placeRow));
+    return list(here + 'Nearest ' + (sample ? 'sample ' : '') + 'places in a straight line:\n' + top + unlocated, 'See places', found.places.map(placeRow), statusOf(found));
   }
 
   async function details(placeId, lead = '') {
@@ -107,13 +119,14 @@ export function createPlaceAgent({read, digest, day, sample = false, labels, map
     if (!found?.ok) return null;
     const field = name => found.fields[name]?.value;
     // The source comes before the longer founder text, so a length cut never removes it.
-    const facts = [field('name') + '\n' + field('category') + ' · ' + field('area'),
+    const records = [{verification: found.verification, date: found.fields.name.date}], at = field('centreId') ?? placeId;
+    const facts = [field('name') + '\n' + [kindName({kind: found.kind, category: field('category')}), field('unit'), field('area')].filter(Boolean).join(' · '),
       'Source: ' + found.fields.name.source + ', recorded ' + found.fields.name.date + '. ' + found.note,
       !field('location') && 'No location is recorded, so it has no walking times.', field('summary'),
       field('openingOffer') && 'Offer: ' + field('openingOffer')];
     return buttons(lead + facts.filter(Boolean).join('\n\n'), field('location')
-      ? [button('Walk from here', 'walk', placeId), button('Show on map', 'map', placeId), person(placeId)]
-      : [button('Open listing', 'map', placeId), person(placeId)]);
+      ? [...(found.kind === 'map-place' ? [] : [button('Walk from here', 'walk', at)]), button('Show on map', 'map', at), person(placeId)]
+      : [button('Open listing', 'map', placeId), person(placeId)], records);
   }
 
   async function walks(placeId) {
@@ -121,8 +134,11 @@ export function createPlaceAgent({read, digest, day, sample = false, labels, map
     if (!from?.ok) return null;
     const found = await read('list_listing_journeys', {slug: placeId});
     const choices = [button(from.fields.location ? 'Show on map' : 'Open listing', 'map', placeId), person(placeId)];
-    if (!found?.ok) return found?.reason === 'listing-has-no-location'
-      ? buttons(from.fields.name.value + ' has no recorded location, so there are no walking times.', choices) : failed();
+    const reason = {'listing-has-no-location': ' has no recorded location', 'no-street-network': ' is in an area without a street map'}[found?.reason] ??
+      (found?.coverage === 'listing-off-network' ? ' is more than 100 m from any mapped street' : null);
+    const origin = {verification: from.verification, date: from.fields.name.date};
+    if (reason) return buttons(from.fields.name.value + reason + ', so there are no walking times.', choices, [origin]);
+    if (!found?.ok) return failed();
     const names = new Map();
     const named = async ids => joined(await Promise.all(ids.slice(0, NAMED).map(async other => {
       if (!names.has(other)) names.set(other, (await read('get_poi', {id: other}))?.fields?.name?.value ?? other);
@@ -139,9 +155,11 @@ export function createPlaceAgent({read, digest, day, sample = false, labels, map
       skipped.length && 'Not timed: ' + skipped.join('; ') + '.',
       (streets ? 'Street data ' + found.network.sourceDate + '. ' : '') + '80 m a minute, without waiting. Entrances and access are not checked.',
     ].filter(Boolean).join('\n\n');
-    if (!found.journeys.length) return buttons(text, choices);
+    if (!found.journeys.length) return buttons(text, choices, [origin]);
+    const reached = (await Promise.all(found.journeys.slice(0, NAMED).map(item => read('get_poi', {id: item.id})))).filter(item => item?.ok);
     return list(text, 'See places', found.journeys.slice(0, NAMED).map(item => ({id: id('open', item.id), title: clip(item.name, TITLE),
-      description: clip(distance(item.meters) + ' · about ' + minutes(item.seconds) + ' · ' + item.category, DESCRIPTION)})));
+      description: clip(distance(item.meters) + ' · about ' + minutes(item.seconds) + ' · ' + item.category, DESCRIPTION)})),
+      [origin, ...reached.map(item => ({verification: item.verification, date: item.fields.name.date}))]);
   }
 
   async function handoff(turn, placeId = null) {
@@ -193,7 +211,8 @@ export function createPlaceAgent({read, digest, day, sample = false, labels, map
       const found = await read('get_poi', {id: value});
       if (!found?.ok) return gone();
       const located = Boolean(found.fields.location);
-      return plain(found.fields.name.value + (located ? ' on the map:\n' : ', no location recorded:\n') + mapUrl({id: value, area: found.fields.area.value, located}));
+      return plain(found.fields.name.value + (located ? ' on the map:\n' : ', no location recorded:\n') + mapUrl({id: value, kind: found.kind, area: found.fields.area.value, located}),
+        {}, [{verification: found.verification, date: found.fields.name.date}]);
     }
     const index = /^\d+$/.test(value) ? Number(value) : -1;
     if (action === 'area' && areas[index]) return await places({area: areas[index]}, lead) ?? areaList(lead);
@@ -201,21 +220,26 @@ export function createPlaceAgent({read, digest, day, sample = false, labels, map
     return welcome(lead + 'I don’t recognise that choice. ');
   }
 
+  const wantsStop = turn => turn.kind === 'text' && STOP.test(clean(turn.text));
+  const stopped = () => plain('Stopped. You won’t get more automatic answers. ' + RESTART, {control: 'stop'});
+
   async function understand(turn, lead) {
     const text = clean(turn.text);
-    if (STOP.test(text)) return plain('Stopped. You won’t get more automatic answers. ' + RESTART, {control: 'stop'});
+    if (wantsStop(turn)) return stopped();
     const written = notes && NOTE.exec(turn.text.trim());
     if (written) return note(turn, written[1]);
     if (PERSON.test(text)) return handoff(turn);
     if (!text || START.test(text)) return welcome(lead);
     const nearby = NEAR.test(text); NEAR.lastIndex = 0;
-    const parsed = phraseFilters(text.replace(NEAR, ' '), {categories, areas});
+    const parsed = phraseFilters(text.replace(NEAR, ' '), {categories, areas: [...areas, ...states]});
     const words = parsed.query.split(' ').filter(word => word && !FILLERS.has(word));
     if (nearby && !parsed.area) return askLocation(Boolean(parsed.category || words.length));
     if (OPEN_NOW.test(text)) lead += HOURS + ' ';
     const base = {...(parsed.category ? {category: parsed.category} : {}), ...(parsed.area ? {area: parsed.area} : {})};
     if (!words.length) return Object.keys(base).length ? await places(base, lead) ?? clarify(lead + 'Nothing is listed for that yet. ') : clarify(lead);
-    const exact = await places({...base, phrase: words.join(' ')}, lead);
+    // Map categories are singular, so “restaurants in Johor” has to find “restaurant”.
+    const spoken = words.map(word => states.includes(parsed.area) && word.length > 3 && word.endsWith('s') ? word.slice(0, -1) : word).join(' ');
+    const exact = await places({...base, phrase: spoken}, lead);
     if (exact) return exact;
     const category = parsed.category || categories.find(name => (WORDS[fold(name)] ?? '').split(' ').some(word => words.includes(word)));
     if (category && !parsed.category) {
@@ -226,6 +250,8 @@ export function createPlaceAgent({read, digest, day, sample = false, labels, map
   }
 
   return Object.freeze({
+    /** A message sent while a person has the chat. “Stop” still ends it; anything else is for the curator, so the answer is null. */
+    held: turn => wantsStop(turn) ? stopped() : null,
     async handle(turn) {
       const lead = turn.first ? NOTICE + '\n\n' : '';
       const draft = await (turn.kind === 'text' ? understand(turn, lead)

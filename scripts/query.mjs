@@ -1,39 +1,37 @@
-import {prepareOwners} from './owners.mjs';
-import {snapshotFor} from './snapshot.mjs';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {localEdition} from './edition.mjs';
 import {bindDirectory} from './gateway.mjs';
-import {decorateEditionEnvelope, normalizeEdition} from '../src/routes.mjs';
+import {prepareOwners} from './owners.mjs';
+import {decorateEditionEnvelope} from '../src/routes.mjs';
+import {refuseRemoved} from '../src/removed-switches.mjs';
 
-function parseCli(argv, env = process.env) {
+function parseCli(argv) {
+  refuseRemoved(argv);
   const flags = {};
   const positionals = [];
-  let edition = normalizeEdition(env.MSME_EDITION, 'live');
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg === '--sample') { edition = 'sample'; continue; }
-    if (arg === '--live') { edition = 'live'; continue; }
     if (arg.startsWith('--')) {
       const eq = arg.indexOf('=');
       const key = eq > 0 ? arg.slice(2, eq) : arg.slice(2);
       const val = eq > 0 ? arg.slice(eq + 1) : argv[++i];
-      if (key === 'edition') edition = normalizeEdition(val, '');
-      else flags[key] = val;
+      flags[key] = val;
       continue;
     }
     positionals.push(arg);
   }
-  return {edition, flags, positionals};
+  return {flags, positionals};
 }
 
-prepareOwners();
-const {edition, flags, positionals} = parseCli(process.argv.slice(2));
-const snapshot = await snapshotFor(edition === 'sample');
-const api = await bindDirectory(snapshot);
-const [route, value] = positionals;
-
-let result;
-if (!route && Object.keys(flags).length === 0) {
-  result = api.discover();
-} else {
+/** `compose` returns the edition to read. The command always uses the local one. Tests pass their fixture. */
+export async function runQuery(argv, {compose = localEdition} = {}) {
+  const {flags, positionals} = parseCli(argv);
+  prepareOwners();
+  const snapshot = await compose();
+  const api = await bindDirectory(snapshot);
+  const [route, value] = positionals;
+  if (!route && Object.keys(flags).length === 0) return api.discover();
   const chosenRoute = route || (flags.slug ? '#listing' : flags.region || flags.point ? '#planning-areas' : flags.day ? '@today' : '#directory');
   const input = {};
   if (chosenRoute === '@today' && (flags.day ?? value)) input.day = flags.day ?? value;
@@ -69,8 +67,13 @@ if (!route && Object.keys(flags).length === 0) {
     if (flags[key] !== undefined && input[key] === undefined) input[key] = flags[key];
   }
   const raw = await api.invoke(chosenRoute, input);
-  result = chosenRoute === '#planning-areas' ? raw : decorateEditionEnvelope(raw, snapshot);
+  return chosenRoute === '#planning-areas' ? raw : decorateEditionEnvelope(raw, snapshot);
 }
 
-console.log(JSON.stringify(result, null, 2));
-if (result.ok === false || result.native?.ok === false) process.exitCode = 1;
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+  try {
+    const result = await runQuery(process.argv.slice(2));
+    console.log(JSON.stringify(result, null, 2));
+    if (result.ok === false || result.native?.ok === false) process.exitCode = 1;
+  } catch (error) { console.error(error.message); process.exitCode = 1; }
+}

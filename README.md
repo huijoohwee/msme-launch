@@ -1,12 +1,14 @@
 # MSME Launch
 
-Discover independent Singapore openings on a dated board, in a searchable directory or on a local map. Board order is alphabetical, with submission time and slug breaking ties. The public edition contains approved, consented listings. Six fictional examples are available in the sample edition. The live records start empty.
+Discover independent Singapore openings on a dated board and on one local map with a searchable list beside it. Board order is alphabetical, with submission time and slug breaking ties. There is one edition. On your computer it holds approved launches, 123 reviewed Singapore hawker centres with their stall registrations, and Malaysian map places. The public site shows only approved, consented launches, and there are none yet.
 
 | Use | Status |
 |---|---|
-| Public launch board, directory and map | Approved Singapore listings, with a separate fictional sample edition. |
-| Private venue, stall and transit review | Review local Singapore records, follow individual stalls to their centres and estimate reach from a station. |
-| Singapore–Malaysia POI agent | Proposed read-only tools for finding and comparing places, checking evidence and identifying gaps. See the [product specification](prd-tad-adr-mvp-gtm-msme-launch.md). |
+| Public launch board, list and map | Approved Singapore launches with recorded consent. Nothing else is published. |
+| Local map, chat and agent tools | Everything above plus reviewed Singapore hawker centres, stall registrations and unverified Malaysian map places. Stays on your computer. |
+| Curator’s import | Checks a venue, stall or transit file and prepares it for Agentic Data. |
+| Private deal review | Test the price of a small business, record evidence and see which conditions are still open. Runs on one computer. See [Review a deal](#review-a-deal-privately). |
+| Singapore–Malaysia POI agent | Read-only tools find and compare places and show coverage gaps. Checking evidence for a purchase is still proposed. See the [product specification](prd-tad-adr-mvp-gtm-msme-launch.md). |
 
 The [source ledger](docs/data-sources.md) records reviewed inputs, source licences and candidate datasets for both countries.
 
@@ -19,40 +21,38 @@ npm ci
 npm run dev
 ```
 
-Open the printed loopback URL. Dev prints the configured local venue review link on port 4179. Open the printed `/#map` link to use the directory and map. The configuration is shared by this checkout and its worktrees under the primary checkout’s ignored `.cache/msme-dev.json`. Each run builds the current checkout and prints its Git revision. Managed reviews reject a different checkout, revision or sample edition.
+Open the printed loopback URL on port 4179, then the printed `/#map` link. Dev serves the one local edition from the commits pinned in `data/shared-data.json` and `owners.json`. It needs the private Agentic Data repository beside this one ([setup](#shared-places)) and stops with the reason when that is missing. Each run builds the current checkout and prints its Git revision, edition day and digest. Settings are shared by this checkout and its worktrees under the primary checkout’s ignored `.cache/msme-dev.json`.
 
-Configure once with reviewed local inputs, then run `npm run dev` without arguments.
+Add a private street network once, then run `npm run dev` without arguments. The map, chat and agent tools all read the same saved setting.
 
 ```sh
-npm run dev -- --configure /private/centres.geojson --stalls=/private/acra.json --rail=/private/exits.geojson
-npm run dev -- --sample
+npm run dev -- --configure --streets=/private/streets.json
 ```
 
-Use `--gtfs=/private/feed/manifest.json` in place of `--rail` for a service-day feed. The sample is explicit and never replaces the configured transit review. After canonical sync, END verifies the configured transit edition through `npm run dev` and requires its port to be free for the check. `npm run preview` serves the public edition on port 4188.
+This is the only local setting. `npm run dev -- --configure --shared` clears it. A custom venue file is refused, because chat and the agent tools could not match that map. [Import it](#other-venue-sources-and-handoff) into Agentic Data instead. After canonical sync, END verifies the configured edition through `npm run dev` and requires its port to be free for the check. `npm run preview` serves the public output on port 4188.
 
-`npm run build` generates the real static site under `dist/live`. `npm run build -- --sample` writes separately to `dist/sample`. The date boundary is midnight in Asia/Singapore. Rebuild each day and following an approved source change. Offline devices retain the last successfully installed edition and its date. The map loads on first use. A cold offline map falls back to the list. Credits are included in each build.
+`npm run build` generates the public static site under `dist/live`. It keeps approved launches and drops every other record before bundling, so it needs no access to Agentic Data. The fictional businesses load only in automated tests and the scripted chat demo. The date boundary is midnight in Asia/Singapore. Rebuild each day and following an approved source change. Offline devices retain the last successfully installed edition and its date. The map loads on first use. A cold offline map falls back to the list. Credits are included in each build.
 
 ## Review venues locally
 
 See [Data sources and licences](docs/data-sources.md) for snapshot dates, attribution and coverage.
 
-The review directory accepts any venue category within the supported Singapore planning areas. Use an independently licensed, field-reviewed GeoJSON file kept outside Git. The default profile matches one exact [NEA Hawker Centres download](https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view) under the [Singapore Open Data Licence](https://data.gov.sg/open-data-licence). See [the reviewed digest and dates](data/venues/nea.json). A newer download fails the digest check until the curator checks its licence, schema, status values and dates and updates that manifest.
+The site has one layout for every output: a toolbar, a map and a panel with the **Listings**, **Shortlist** and **Info** tabs. **Board** shows one day’s launches in the same panel. On a phone the map fills the screen and the panel opens over it. Older `#directory` links open the list on the map with the same filters.
 
-```sh
-npm run preview:venues -- /private/centres.geojson
-```
+The local edition reads its places from [Agentic Data](#shared-places). The curator’s import checks a new file before it goes there. It accepts any venue category within the supported Singapore planning areas. Use an independently licensed, field-reviewed GeoJSON file kept outside Git. The default profile matches one exact [NEA Hawker Centres download](https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view) under the [Singapore Open Data Licence](https://data.gov.sg/open-data-licence). See [the reviewed digest and dates](data/venues/nea.json). A newer download fails the digest check until the curator checks its licence, schema, status values and dates and updates that manifest.
 
-Open the printed loopback address on port 4189. Directory and Map share the selection, area, category and search filters. The category buttons show dataset totals and the heading shows the filtered total. Open the map once before going offline. This edition uses its own cache under `.cache/venue-review` and retains local browser data. Use a private device. It never writes to the live or sample data, board, deployment directories or agent tools.
+The import never writes to the launch records, board, deployment directories or agent tools.
 
 ### Link individual stall registrations to centres
 
-Supply both reviewed files to search stalls by registered name or unit number. Open a match to see its registered address, follow the centre link to browse other registrations, or locate the centre on the map. The December 2026 review linked 580 registrations to 113 of 123 centres. All 123 centres remain browseable. Each linked stall has a `#listing/stall-<postal>-<level>-<unit>` address within the edition. The address identifies the site. A future edition may show a different name there. Only centres have coordinates.
+In the local edition, search stalls by registered name or unit number. Open a match to see its registered address, follow the centre link to browse other registrations, or locate the centre on the map. The December 2026 review linked 580 registrations to 113 of 123 centres. All 123 centres remain browseable. Each linked stall has a `#listing/stall-<postal>-<level>-<unit>` address within the edition. The address identifies the site. A future edition may show a different name there. Only centres have coordinates.
 
 ```sh
-npm run preview:venues -- /private/centres.geojson --stalls=/private/acra.json
 npm run --silent import:venues -- /private/centres.geojson --stalls=/private/acra.json > /private/linked.geojson
 npm run check:browser -- /private/centres.geojson --stalls=/private/acra.json
 ```
+
+The import links the two files. The browser check then follows every link in a temporary local edition.
 
 The [stall manifest](data/venues/acra.json) binds the row count, source date, access date and exact digest to a local JSON array under 500,000 bytes. Source the records independently from [ACRA Information on Corporate Entities](https://data.gov.sg/collections/2/view) under the [Singapore Open Data Licence](https://data.gov.sg/open-data-licence). Check all 27 files. Select primary SSIC `56140` and statuses `Live`, `Live Company`, `Registered` or `LIVE` at retained centre postcodes. Keep only `entity_name`, `entity_status_description`, `level_no`, `unit_no`, `block`, `street_name`, `postal_code` and `primary_ssic_code` as strings. Preserve leading zeros. Review dates, licence, field selection, count and digest before updating the manifest. The browser and build make no requests for registry data.
 
@@ -72,22 +72,20 @@ The optional `agentic-database` operator command `npm run import:directory -- /p
 
 ### Reach a venue by transit
 
-Configure the private review with either a Singapore rail model or one local service day.
-After configuration, `npm run dev` reopens it from the current checkout.
-The optional build reads six exact content pins from the owner checkouts in [the importer](scripts/transit.mjs).
+The local edition carries a reviewed Singapore rail model. The curator’s import links venues to that model or to one service day.
+The local edition and the import read six exact content pins from the owner checkouts in [the importer](scripts/transit.mjs).
 Set `MSME_TRANSIT_OWNERS` to the directory containing the matching Geo, Gateway, Sheets and Design System
-checkouts if they are outside the usual sibling paths. A missing or changed module fails the transit build.
+checkouts if they are outside the usual sibling paths. A missing or changed module stops them.
 No feed, transit service or private path is required to build the public board.
 
 ```sh
-npm run dev -- --configure /private/centres.geojson --stalls=/private/acra.json --rail=/private/exits.geojson
 npm run --silent import:venues -- /private/centres.geojson --stalls=/private/acra.json --rail=/private/exits.geojson > /private/linked-transit.geojson
 npm run --silent import:venues -- /private/centres.geojson --rail=/private/exits.geojson --stops > /private/stops.geojson
-npm run dev -- --configure /private/venues.geojson /private/manifest.json --gtfs=/private/feed/manifest.json
+npm run --silent import:venues -- /private/venues.geojson /private/manifest.json --gtfs=/private/feed/manifest.json > /private/linked-day.geojson
 npm run check:transit
 ```
 
-In Directory or Map, open **Travel time**, select **Show only reachable venues**, then search by station name or code, select a stop or move the origin on the map. Change the time limit from 15 to 90 minutes. For example, open `#map?from=EW1&minutes=30`.
+From the list or the map, open **Travel time**, select **Show only reachable venues**, then search by station name or code, select a stop or move the origin on the map. Change the time limit from 15 to 90 minutes. For example, open `#map?from=EW1&minutes=30`.
 The existing search and filters narrow the reachable venues and linked registrations. A stall uses its venue’s position. Back restores the filters. A link from a venue starts at its nearest stop and excludes the initial walk. Older `#transit` links open the same map.
 The map and list work offline once the local service worker finishes installing.
 
@@ -110,14 +108,33 @@ The map and list work offline once the local service worker finishes installing.
 - **Replay.** With the linked rail review open, run `node test/transit-browser.mjs http://127.0.0.1:4179` using
   the actual loopback port. The default `check:transit` uses a fictional local service day and private test venues.
 
+## Review a deal privately
+
+```sh
+npm run deal-review -- --sample
+npm run deal-review -- --dossier=/absolute/private/deal.json
+```
+
+The first opens a fictional kiosk and saves nothing. The second keeps your deal in one file, which must be outside this repository. Open the printed address. Nothing is sent anywhere.
+
+- **Inputs.** Enter the price, sales channels, fixed costs, later rent increases, the term left and quotes for the alternatives. **Try without saving** shows the figures before and after. Saving adds a revision.
+- **Footfall.** A channel’s sales can be entered directly, or estimated from people a day and the share who buy. The page shows the footfall or conversion that break-even needs. An estimate never releases the supported ceiling.
+- **Evidence.** Record who said or issued something, when, and whether you confirmed it with them. A record can replace an earlier one, which stays visible. An observation can hold a count of people and how many bought.
+- **Decision.** Go, hold or no-go follows your own conditions. The supported ceiling is withheld until sales, premises and account rights are settled. It is not a valuation, or legal, financial or investment advice.
+- **Brief.** The preview shows the whole file you download. Notes are left out unless you chose to share them.
+
+To let an MCP host read the same deal, use `npm run --silent deal-review -- --mcp --dossier=/absolute/private/deal.json`. It offers `model_business_economics`, `review_business_evidence`, `compare_acquisition_options` and `assess_business_deal`, all read-only. The host's provider may receive what these reads return, including the deal's name and figures. Private notes are withheld. Money is in cents and rates are in basis points.
+
+The file is readable only by your user account and is not encrypted. It keeps the last twenty revisions, so earlier inputs remain in it until then. `npm run check:deal-review` checks the form in a browser.
+
 ## Publish a concierge listing
 
 1. A founder can open **Prepare a launch brief**, choose a free launch or an Opening Pack, and download the details for their curator. The brief is prepared on the device. The operator receives it through an agreed private channel.
 2. Retain permission privately and place an opaque `consentRef` in the launch row. Choose a permanent slug, start with `status: "pending"`, and supply the opening and scheduled dates, UTC submission timestamp and longitude/latitude or `null`. The operator reviews eligibility and source material before setting `approved`. Older inputs may contain a vote value. Add missing permission references before publication.
 3. Run `npm run curate` to inspect the Base Kanban queue, area × category table, calendar and withheld fields. An example schedule is `npm run curate -- 2026-12`. A rejected record stays private. Use the ledger to record the reason and obtain the founder's feedback text.
-4. Optional `founderNote` and `openingOffer` each accept `{text, consentRef}`. The review destination accepts `review: {url, consentRef}`. Each entry in `social` takes the same URL shape. Set `withdrawn: true` on a field or listing to suppress it at the next build. See [sample records](data/sample.json).
+4. Optional `founderNote` and `openingOffer` each accept `{text, consentRef}`. The review destination accepts `review: {url, consentRef}`. Each entry in `social` takes the same URL shape. Set `withdrawn: true` on a field or listing to suppress it at the next build. See the fictional [sample records](test/fixtures/sample.json) used in tests.
 5. Set `MSME_APPROVED_SOCIAL_HOSTS` to the operator-approved comma-separated exact hostnames when building or querying the live edition. Its default is empty. Review links require a valid HTTPS destination and permission. Only a visitor clicking a link opens the destination. The QR image is generated locally during the build. The sample uses reserved example domains.
-6. Rebuild after each change and at Singapore midnight. Open `#board/YYYY-MM-DD` for a dated archive, `#listing/SLUG` for a permanent listing and `#map` for the synchronized directory map. A saved edition updates when the device reconnects and installs a complete snapshot.
+6. Rebuild after each change and at Singapore midnight. Open `#board/YYYY-MM-DD` for a dated archive, `#listing/SLUG` for a permanent listing and `#map` for the map and its list. A saved edition updates when the device reconnects and installs a complete snapshot.
 
 ## Private concierge ledger
 
@@ -138,18 +155,18 @@ Inspect a pack with `npm run concierge -- status PACK`. Use `feedback SLUG` to p
 
 ## Agent and owner interfaces
 
-### Current MCP server, WebMCP, and CLI (`v0.2.0`)
+### Current MCP server, WebMCP, and CLI (`v0.3.0`)
 
-These tools read the public launch and fictional sample editions. Private review imports stay in the local review directory. The `places` profile offers `search_pois`, `get_poi`, `compare_pois`, `inspect_coverage` and `list_listing_journeys`. The [place chat rehearsal](#rehearse-the-place-chat) uses the same reads. See the [POI agent contract](prd-tad-adr-mvp-gtm-msme-launch.md#agent-and-mcp-contract-v1--proposed).
+These tools read the one local edition, the same records as the map on port 4179. Every answer names the edition day, its digest and the Agentic Data commit. The public site offers the same tools over approved launches only. The `places` profile offers `search_pois`, `get_poi`, `compare_pois`, `inspect_coverage` and `list_listing_journeys`. The [place chat rehearsal](#rehearse-the-place-chat) uses the same reads. See the [POI agent contract](prd-tad-adr-mvp-gtm-msme-launch.md#agent-and-mcp-contract-v1).
 
 `msme-launch` exposes the same read-only snapshot projection and bundled Singapore planning-area index across four local interfaces, negotiating MCP `2026-07-28` (`_meta` / `server/discover` and `initialize`), `2025-11-25`, and `2024-11-05` locally without a paid service or API key.
 
-- **MCP `stdio` (default):** `node scripts/mcp.mjs [--live|--sample|--edition=live|sample] [--profile all|directory|spatial|places]` (or `npm run mcp`), honouring `MSME_EDITION=live|sample` when CLI edition flags are omitted.
-- **Loopback stateless Streamable HTTP:** `node scripts/mcp.mjs --http --host 127.0.0.1 --port 4180 [--live|--sample|--edition=live|sample] [--profile all|directory|spatial|places]`. Serves `POST /mcp` (JSON-RPC 2.0 requests and `1..16` batches, `202` on notifications, `<= 256 KiB` wire cap returning `413` above limit), `OPTIONS /mcp` (`204`), `405` (`Allow: POST, OPTIONS`) on `GET` and `DELETE /mcp`, and `GET /healthz` (`200` JSON metadata), guarded by loopback `Origin`/`Host` DNS-rebinding checks (`403`) and strict security headers (`Cache-Control: no-store`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`). Hosted Cloudflare Pages remains pure static files with zero server endpoints.
+- **MCP `stdio` (default):** `node scripts/mcp.mjs [--profile all|directory|spatial|places]` (or `npm run mcp`).
+- **Loopback stateless Streamable HTTP:** `node scripts/mcp.mjs --http --host 127.0.0.1 --port 4180 [--profile all|directory|spatial|places]`. Serves `POST /mcp` (JSON-RPC 2.0 requests and `1..16` batches, `202` on notifications, `<= 256 KiB` wire cap returning `413` above limit), `OPTIONS /mcp` (`204`), `405` (`Allow: POST, OPTIONS`) on `GET` and `DELETE /mcp`, and `GET /healthz` (`200` JSON metadata), guarded by loopback `Origin`/`Host` DNS-rebinding checks (`403`) and strict security headers (`Cache-Control: no-store`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`). Hosted Cloudflare Pages remains pure static files with zero server endpoints.
 - **Browser WebMCP (`web/tools.mjs`):** Lazy-loaded only when `document.modelContext` or `navigator.modelContext` exposes `registerTool`, adding zero initial-load bytes to `dist/`.
-- **CLI (`scripts/query.mjs`):** `npm run query` discovers routes; pass `@today`, `#directory`, `#category`, `#listing`, `#journeys`, `#planning-areas`, `#places`, `#place`, `#compare`, `#coverage`, or `/launch` with `--live`, `--sample`, `--edition=live|sample`, `--area`, `--category`, `--since`, `--query`, `--phrase`, `--sort`, `--slug`, `--radius`, `--minutes`, `--stairs=avoid`, `--basis`, `--region`, `--id`, `--ids=one,two`, `--limit`, or `--point=lng,lat`.
+- **CLI (`scripts/query.mjs`):** `npm run query` discovers routes; pass `@today`, `#directory`, `#category`, `#listing`, `#journeys`, `#planning-areas`, `#places`, `#place`, `#compare`, `#coverage`, or `/launch` with `--area`, `--category`, `--since`, `--query`, `--phrase`, `--sort`, `--slug`, `--radius`, `--minutes`, `--stairs=avoid`, `--basis`, `--region`, `--id`, `--ids=one,two`, `--limit`, or `--point=lng,lat`.
 
-By default (`MSME_EDITION=live`), `scripts/mcp.mjs` serves the live snapshot (`data/launches.json`, kept `[]` until approved founder launches publish) and stamps `edition: "live", emptyLiveEdition: true` plus an actionable `hint` when empty. Callers can pass `edition: "sample"` on any `query_launch_directory` or `get_launch_listing` call (or start with `MSME_EDITION=sample` / `--sample`) to lazily query the fictional Singapore sample edition (`data/sample.json` and `data/sample-walks.json`, stamped `edition: "sample", fictionalSample: true`) without modifying live data.
+There is no edition to choose. `--live`, `--sample`, `--edition`, `MSME_EDITION` and the `edition` input were removed in 0.3.0 and are refused with the reason. `--venues` and `preview:venues` are gone too, and `--stalls`, `--rail` and `--gtfs` work only in `npm run import:venues`. Remove them from any saved host configuration. While `data/launches.json` is empty, launch answers are empty too and point to `search_pois`.
 
 #### Read-only tools
 
@@ -157,23 +174,23 @@ Every tool declares `annotations: {readOnlyHint: true, destructiveHint: false, i
 
 | Tool | Profiles | Inputs and invariants |
 |---|---|---|
-| `query_launch_directory` | `all`, `directory` | Optional `edition` (`live` or `sample`), `route` (`@today`, `#directory`, `#category`, `/launch`), `day`, `area`, `category`, `since`, `query`, `phrase`, and `sort` (`launch`, `opened`, `name`). `@today` preserves strict alphabetical board order (`name`, `submitted`, `slug`) and rejects `sort`; `#directory` resolves exact published category/area phrases deterministically (`src/phrase.mjs`) with zero model calls and zero public counts or ranks. `/launch` returns `{ok: false, reason: "concierge-only"}`. |
-| `get_launch_listing` | `all`, `directory` | Required `slug` and optional `edition` (`live` or `sample`) and `radiusKm` (`0 < radiusKm <= 50`, default `5`). Returns approved public fields, consented `founderNote`/`openingOffer`/`reviewUrl`/`socialUrls`, `openStreetMapUrl`, up to five nearest same-category `alternatives` (`agentic-geo` `sphericalDistanceMeters`), and validated OSRM pedestrian `walks` with ODbL attribution. |
-| `list_listing_journeys` | `all`, `directory`, `places` | Required `slug` and optional `edition`, `categories`, `maxMinutes` (`0 < maxMinutes <= 60`, default `15`), `avoidStairs` and `basis` (`street-network` default, or `straight-line`). Returns walking seconds and metres with the basis, coverage, omitted places, network ID, source date and attribution. An edition without a street network returns labelled straight-line estimates. |
+| `query_launch_directory` | `all`, `directory` | Launches only. Optional `route` (`@today`, `#directory`, `#category`, `/launch`), `day`, `area`, `category`, `since`, `query`, `phrase`, and `sort` (`launch`, `opened`, `name`). `@today` preserves strict alphabetical board order (`name`, `submitted`, `slug`) and rejects `sort`; `#directory` resolves exact published category/area phrases deterministically (`src/phrase.mjs`) with zero model calls and zero public counts or ranks. `/launch` returns `{ok: false, reason: "concierge-only"}`. |
+| `get_launch_listing` | `all`, `directory` | Launches only. Required `slug` and optional `radiusKm` (`0 < radiusKm <= 50`, default `5`). Another kind of place returns `not-a-launch` and names `get_poi`. Returns approved public fields, consented `founderNote`/`openingOffer`/`reviewUrl`/`socialUrls`, `openStreetMapUrl`, up to five nearest same-category `alternatives` (`agentic-geo` `sphericalDistanceMeters`), and validated OSRM pedestrian `walks` with ODbL attribution. |
+| `list_listing_journeys` | `all`, `directory`, `places` | Required `slug` and optional `categories`, `maxMinutes` (`0 < maxMinutes <= 60`, default `15`), `avoidStairs` and `basis` (`street-network` default, or `straight-line`). Returns walking seconds and metres with the basis, coverage, omitted places, network ID, source date and attribution. An edition without a street network returns labelled straight-line estimates. A private street file is marked private. Malaysian map places have no street network. |
 | `list_planning_areas` | `all`, `spatial` | Optional `region`, `query`, `area`, `point` (`[lng, lat]` WGS84), and `nearestLimit` (`1..10`, default `3`). Queries the 55 URA Master Plan 2019 planning areas with active polygon containment and nearest-area lookup via `agentic-geo` `./boundaries` (`createSgPlanningAreaIndex`, e.g. `[103.832, 1.284] -> Bukit Merah`), preserving Singapore Open Data Licence attribution and the indicative-boundary caveat. |
 
-The four place reads below live in `src/places.mjs`. Every place carries its source, date and verification status.
+The four place reads below live in `src/places.mjs`. Every place carries its kind, source, date, licence and verification status, and every answer names the regions it read.
 
 | Tool | Profiles | Inputs and result |
 |---|---|---|
-| `search_pois` | `all`, `places` | Optional `category`, `area`, `phrase`, `point` (`[lng, lat]`) and `limit` (`1..10`). With a point, lists the nearest places by straight line and names the planning area. `area` accepts a published label or a planning area. States how many matching places have no location. |
-| `get_poi` | `all`, `places` | Required `id`. Returns each approved field with its source and date, and names the missing ones. |
+| `search_pois` | `all`, `places` | Optional `category`, `area`, `phrase`, `point` (`[lng, lat]`) and `limit` (`1..10`). With a point, lists the nearest places by straight line and names the planning area. `area` accepts a published label or a planning area. States how many matching places have no location. `area` also accepts a Malaysian state. Malaysian map places are read by state or by a point there, so an answer without either says they were not searched. A centre matched by a stall name lists that stall. |
+| `get_poi` | `all`, `places` | Required `id` of a launch, centre, stall registration or Malaysian map place. Returns each field with its source and date, and names the missing ones. |
 | `compare_pois` | `all`, `places` | Required `ids`, two to four. Returns the same fields side by side with no score or ranking. |
-| `inspect_coverage` | `all`, `places` | Optional `area`. Returns categories, admitted and unlocated counts, record dates and known gaps. `withheld` is a count on a local host and `null` in the browser or for one area. |
+| `inspect_coverage` | `all`, `places` | Optional `area` or Malaysian state. Returns each kind of record with its source, licence and counts, then categories, record dates and known gaps. `withheld` is a count on a local host and `null` in the browser or for one area. |
 
 #### Rehearse the place chat
 
-Run `npm run place-chat` and open the printed address. The page shows a WhatsApp-style chat beside its turns, outgoing requests and curator queue. Every place is fictional. Replies are recorded on this computer and nothing is sent to WhatsApp or any other service. `npm run place-chat -- --script` plays the demo in the terminal and checks each answer against the place reads.
+Run `npm run place-chat` and open the printed address. The page shows a WhatsApp-style chat beside its turns, outgoing requests and curator queue. It reads the one local edition, and its map links open port 4179, so keep `npm run dev` running. Replies are recorded on this computer and nothing is sent to WhatsApp or any other service. `npm run place-chat -- --script` plays the demo on fictional places in the terminal and checks each answer against the place reads.
 
 The [Agentic Gateway](https://github.com/huijoohwee/agentic-gateway) message channel verifies each signed message, answers it once and enforces the reply window, opt-out, handoff and monthly allowance. `src/place-agent.mjs` supplies the wording and facts, without a model. Records last until the command stops.
 
@@ -183,7 +200,7 @@ Connecting a real number needs separate approval.
 
 #### Resources, prompt, skill, and manifests
 
-- **Resources:** `msme://edition/info` (edition mode, Singapore date, published categories/areas, routes, and `publicCounts: false` governance invariants) and `msme://planning-areas` (all 55 URA planning areas, 5 regions, and licence metadata).
+- **Resources:** `msme://edition/info` (edition day, digest, sources and licences, what each verification status means, categories/areas, routes, and `publicCounts: false` governance invariants) and `msme://planning-areas` (all 55 URA planning areas, 5 regions, and licence metadata).
 - **Prompt:** `discover_openings` (optional `area`, `category`, `day`) guiding read-only discovery with attribution and non-ranking guardrails.
 - **Portable skill & host manifests (outside `dist/`):** [SKILL.md](skills/msme-launch/SKILL.md), [server.json](server.json) (`stdio` + loopback `streamable-http`), [.mcp.json](.mcp.json), [plugins/msme-launch/plugin.json](plugins/msme-launch/plugin.json) ([mcp_config.json](plugins/msme-launch/mcp_config.json)), [.claude-plugin/plugin.json](.claude-plugin/plugin.json), and [.cursor-plugin/plugin.json](.cursor-plugin/plugin.json).
 
@@ -191,7 +208,7 @@ Connecting a real number needs separate approval.
 
 Select a business on the map and open **Nearby on foot**. It lists walking times along mapped streets, draws the chosen route and shows streets within 5, 10 or 15 minutes. The routing module and street network load only when that section opens, then work offline. Times are planning estimates.
 
-The sample edition uses [fictional streets](data/sample-streets.json). The live edition has no street network. After reviewing the source and rights of an OpenStreetMap JSON extract, a curator compiles one locality under 500,000 bytes:
+The tests use [fictional streets](data/sample-streets.json). No reviewed street network is published. After reviewing the source and rights of an OpenStreetMap JSON extract, a curator compiles one locality under 500,000 bytes:
 
 ```sh
 node scripts/streets.mjs extract.osm.json data/streets.json network-id YYYY-MM-DD
@@ -199,34 +216,35 @@ node scripts/streets.mjs extract.osm.json data/streets.json network-id YYYY-MM-D
 
 The command makes no request and prints exclusion counts for review.
 
-Private venue review shows street journeys when it is given a compiled network. Keep that file outside Git. Without it, the review keeps straight-line estimates:
+The local edition shows street journeys when it is given a compiled network. Keep that file outside Git. The Info panel and agent answers mark it as private to this computer. Without it, times are straight-line estimates:
 
 ```sh
-npm run dev -- --shared --streets=/private/streets.json
+npm run dev -- --streets=/private/streets.json
 ```
 
 Add `--configure` to make it the local default.
 
-Street journeys, reachable streets, saved walks and Travel reach draw on the offline, 2D Modern and 3D Modern maps. The modern maps load tiles from an outside host. `npm run dev` allows this in the venue review; the stricter `npm run preview:venues` blocks that host and returns to the offline map.
+Street journeys, reachable streets, saved walks and Travel reach draw on the offline, 2D Modern and 3D Modern maps. The modern maps load tiles from an outside host. `npm run dev` and the public site allow this when a reader selects one.
 
 ### Shared owner boundaries
 
 - `npm run offer:assess -- path/to/private-draft.json` runs `agentic-commerce-os`'s read-only offer setup assessment on a local draft. Payment, checkout activation and featuring require separate evidence. Live external public-API connectors belong in `agentic-gateway`, never in the static `msme-launch` bundle.
-- The map uses the exact FOSS MapLibre version from Graph's pinned manifest, Geo longitude bounds and local Natural Earth geometry distributed by world-atlas. Graph's source licence registry classifies its application code as private. The board, directory, map and listing screens use the native dashboard layout, header, icons and toolbar from the pinned design system. Graph’s Agent Mission dashboard uses the same layout through its React adapter. Map data, labels and styles ship locally. The map also includes simplified URA planning-area boundaries (55 areas, plan year 2019). These are indicative boundaries. [Dataset](https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view) · [Singapore Open Data Licence](https://data.gov.sg/open-data-licence).
+- The map uses the exact FOSS MapLibre version from Graph's pinned manifest, Geo longitude bounds and local Natural Earth geometry distributed by world-atlas. Graph's source licence registry classifies its application code as private. The board, list, map and details share one toolbar, map panel and floating panel from the pinned design system. Map data, labels and styles ship locally. The map also includes simplified URA planning-area boundaries (55 areas, plan year 2019). These are indicative boundaries. [Dataset](https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view) · [Singapore Open Data Licence](https://data.gov.sg/open-data-licence).
 
 ## Verification and release
 
 ```sh
 npm run check
 npm run check:browser
+npm run check:edition
 ```
 
-`npm run check` runs domain, concierge, phrase, daily-rebuild, MCP route-parity, skill/manifest budget, Streamable HTTP, static build, and live MCP `stdio` SDK checks. The browser check needs locally installed Chrome or a Chromium executable selected with `CHROME_PATH`; it exercises fresh `360 px` and `1280 px` contexts, enforced CSP, service-worker offline updates, SVG WebGL fallback, and all four WebMCP tools. `npm run check:journeys` covers street journeys on phone, desktop, dark and SVG fallback views. The build enforces a 200,000-byte gzip initial-load ceiling and a 500,000-byte maximum for each map or application asset.
+`npm run check:edition` asks twelve questions of the map, list, chat, MCP and command line and expects the same places, order and digest. It needs Agentic Data. A computer without it, such as the hosted runner, prints “not checked”, which is not a pass. `npm run check` first runs the [variant guard](scripts/check-variants.mjs). It fails when a removed switch returns, fictional places load outside the tests and the scripted chat demo, a place dataset or a second dataset reader appears here, the page asks which edition it shows, or a pin is missing from its owner’s main branch. An owner whose main branch is not on the computer is printed as not checked. The command then runs domain, concierge, phrase, daily-rebuild, MCP route-parity, skill/manifest budget, Streamable HTTP, static build, and live MCP `stdio` SDK checks. The browser check needs locally installed Chrome or a Chromium executable selected with `CHROME_PATH`; it exercises fresh `360 px` and `1280 px` contexts, enforced CSP, service-worker offline updates, SVG WebGL fallback, and all four WebMCP tools. `npm run check:journeys` covers street journeys on phone, desktop, dark and SVG fallback views. The build enforces a 200,000-byte gzip initial-load ceiling and a 500,000-byte maximum for each map or application asset.
 
 [Daily rebuild and publish](docs/daily-rebuild.md) keeps the board day current. · [Implementation evidence and release gates](docs/handoff.md) · [Product brief](prd-tad-adr-mvp-gtm-msme-launch.md)
 
-### Shared reviewed venue edition
+### Shared places
 
-The private [Agentic Data](https://github.com/huijoohwee/agentic-data) repository owns the reviewed Singapore directory and its attribution. Clone it beside this checkout, or set `MSME_DATA_ROOT` to its local path. The exact commit and manifest digest are pinned in `data/shared-data.json`.
+The private [Agentic Data](https://github.com/huijoohwee/agentic-data) repository owns the reviewed Singapore directory, the Malaysian map places and their attribution. Clone it beside this checkout, or set `MSME_DATA_ROOT` to its local path. The exact commit and manifest digests are pinned in `data/shared-data.json`.
 
-Run `npm run dev -- --shared` to open the shared review. To make it the local default, run `npm run dev -- --configure --shared`. The build reads the pinned local Git objects and makes no GitHub requests. Custom source reviews remain available through the existing configure command. The public board continues to use its separately curated launch records.
+`npm run dev` opens these places. The build reads the pinned local Git objects and makes no GitHub requests. The public board continues to use its separately curated launch records.
