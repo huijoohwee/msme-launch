@@ -385,4 +385,4 @@ async function connection() {
 }
 window.addEventListener('online', connection); window.addEventListener('offline', connection); void connection();
 const toolHost = document.modelContext ?? navigator.modelContext;
-if (snapshot.digest && toolHost?.registerTool) import('./tools.mjs').then(m => m.register(toolHost, toolEdition)).catch(error => console.error('WebMCP registration unavailable', error));
+if (toolHost?.registerTool) import('./tools.mjs').then(m => m.register(toolHost, toolEdition)).catch(error => console.error('WebMCP registration unavailable', error));

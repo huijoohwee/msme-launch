@@ -6,20 +6,13 @@ import {localEdition} from './edition.mjs';
 import {bindDirectory} from './gateway.mjs';
 import {MODERN_PROTOCOL_VERSION, createMsmeMcpDispatcher} from '../src/mcp-protocol.mjs';
 import {editionName} from '../src/edition-name.mjs';
-import {EDITION_REMOVED} from '../src/routes.mjs';
+import {refuseRemoved} from '../src/removed-switches.mjs';
 import {startMcpHttpServer} from './mcp-http.mjs';
 
 export {MODERN_PROTOCOL_VERSION};
 
-/** The switches that chose an edition are refused with the reason, so an old configuration never reads as a different set of places. */
-export function refuseEditionSwitch(argv, env = process.env) {
-  if (env.MSME_EDITION) throw new Error('MSME_EDITION is set to “' + env.MSME_EDITION + '”. Remove it. ' + EDITION_REMOVED);
-  const found = argv.find(arg => /^--(?:sample|live|edition)(?:=|$)/.test(arg));
-  if (found) throw new Error(found + ' was removed. ' + EDITION_REMOVED);
-}
-
 export function parseMcpArgs(argv = process.argv.slice(2), env = process.env) {
-  refuseEditionSwitch(argv, env);
+  refuseRemoved(argv, env);
   let http = false;
   let host = env.MSME_MCP_HOST || '127.0.0.1';
   let port = Number(env.PORT ?? 4180);

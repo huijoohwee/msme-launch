@@ -1,3 +1,4 @@
+import {EDITION_REMOVED} from './removed-switches.mjs';
 import {board, filterListings, nearbyAlternatives, sortListings, validDay} from './launches.mjs';
 import {createJourneys} from './journeys.mjs';
 import {phraseFilters} from './phrase.mjs';
@@ -17,7 +18,6 @@ export const READ_ONLY_ANNOTATIONS = Object.freeze({
 const SORTS = new Set(['launch', 'opened', 'name']);
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const NO_LAUNCHES_HINT = 'No launch is approved yet. Use search_pois for the other places in this edition.';
-export const EDITION_REMOVED = 'There is one edition, so it cannot be chosen. The “live” and “sample” editions were removed in 0.3.0, and fictional businesses load only in automated tests.';
 const isLaunch = row => row.status.kind === 'launch';
 
 /** Every answer names the edition it came from by date, digest and source revision. */

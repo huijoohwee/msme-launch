@@ -1,7 +1,7 @@
 {
   "name": "msme-launch",
   "version": "0.3.0",
-  "description": "Read-only Singapore MSME launch board, directory, walking alternatives, URA 2019 planning-area lookup, and concierge governance skill.",
+  "description": "Read-only launch board, hawker centres, Malaysian map places, walking journeys and planning areas, with a concierge governance skill.",
   "repository": "https://github.com/huijoohwee/msme-launch",
   "skills": [
     "skills/msme-launch"

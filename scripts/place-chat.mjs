@@ -2,6 +2,7 @@
 //   npm run place-chat              open the chat beside its turns, outgoing requests and curator queue
 //   npm run place-chat -- --script  play the demo on fictional places and check it against the place reads
 //   npm run place-chat -- --store=/absolute/private/folder   keep the records there, so a restart carries on
+import {stopIfRemoved} from '../src/removed-switches.mjs';
 import {createHmac, randomBytes} from 'node:crypto';
 import {chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync} from 'node:fs';
 import {createServer} from 'node:http';
@@ -287,6 +288,7 @@ export async function servePlaceChat(chat, {port = 4190} = {}) {
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+  stopIfRemoved();
   const flag = name => process.argv.find(arg => arg.startsWith('--' + name + '='))?.slice(name.length + 3);
   prepareOwners();
   const channel = await loadChannel();

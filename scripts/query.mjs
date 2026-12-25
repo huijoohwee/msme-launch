@@ -2,12 +2,12 @@ import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {localEdition} from './edition.mjs';
 import {bindDirectory} from './gateway.mjs';
-import {refuseEditionSwitch} from './mcp.mjs';
 import {prepareOwners} from './owners.mjs';
 import {decorateEditionEnvelope} from '../src/routes.mjs';
+import {refuseRemoved} from '../src/removed-switches.mjs';
 
 function parseCli(argv) {
-  refuseEditionSwitch(argv);
+  refuseRemoved(argv);
   const flags = {};
   const positionals = [];
   for (let i = 0; i < argv.length; i += 1) {

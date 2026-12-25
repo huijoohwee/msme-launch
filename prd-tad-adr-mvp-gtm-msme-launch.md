@@ -1,20 +1,20 @@
 ---
 title: "MSME Launch — Acquisition diligence for online and offline MSMEs"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.36.0"
-revision: "0.36.0"
+version: "0.37.0"
+revision: "0.37.0"
 date: "2026-12-25"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "MSME Launch product owner"
 continuity_id: "PRD-TAD-ADR-MSME-LAUNCH-001"
-prior_revision: "0.35.0"
-prd_revision: "0.36.0"
-tad_revision: "0.36.0"
-adr_revision: "0.36.0"
-mvp_revision: "0.36.0"
-gtm_revision: "0.36.0"
-grounding_revision: "0.36.0"
+prior_revision: "0.36.0"
+prd_revision: "0.37.0"
+tad_revision: "0.37.0"
+adr_revision: "0.37.0"
+mvp_revision: "0.37.0"
+gtm_revision: "0.37.0"
+grounding_revision: "0.37.0"
 local_rung: "spec-complete"
 delivered_rung: "spec-complete"
 lifecycle_status: "proposed"
@@ -22,7 +22,7 @@ demand_status: "unvalidated"
 runtime_readiness_policy: "fail-closed"
 lane: "authoring"
 universal_scope: false
-worktree_id: "agent/device-0232231d4a19/one-edition-compose"
+worktree_id: "agent/device-0232231d4a19/one-edition-guard"
 agent_id: "claude"
 guideline_revision: "3.6.0"
 load_policy: "on-demand"
@@ -137,7 +137,7 @@ For commercial listings, obtain independently licensed source records or permiss
 
 Before version 0.3.0, two local addresses could show different businesses, depending on which command started them. `live` held approved launches and was empty. `sample` held six fictional businesses. The venue review held 123 reviewed Singapore hawker centres and unverified Malaysian map places. Chat, MCP and the command line read only `live` or `sample`, so an agent asked about real places was pointed to fictional ones.
 
-One edition replaces the three. E1 to E6 are built. E7 is not, so nothing yet stops a second edition or layout from coming back. Each record says what it is, where it came from, how far it was checked and whether it may be published.
+One edition replaces the three. E1 to E7 are built, and the checks refuse a second edition or layout. Each record says what it is, where it came from, how far it was checked and whether it may be published.
 
 | Need | Requirement | Completion check |
 |---|---|---|
@@ -225,19 +225,19 @@ flowchart LR
 | Agentic Commerce OS | Opening offer rules | None. Its `agentic-msme-mcp` answers from published statistics and stays separate. | In use at `97e30aa` |
 | Agentic Gateway | Source connectors, resolver and chat channel | None | In use at `19dd685` |
 | Agentic OS | Lanes, checks and the managed preview on port 4179 | Done. Agentic Data is registered for the shared release check (`41ebd64`). Keep the revision and instance headers it verifies. | Pinned in `owners.json` |
-| MSME Launch | Launch records, consent, wording, composition and the publication filter | Composer, status, filter, one dataset reader and one layout are done. The guard remains. | No file in `web/` branches on the edition |
+| MSME Launch | Launch records, consent, wording, composition and the publication filter | Composer, status, filter, one dataset reader, one layout and the guard are done. | No file in `web/` branches on the edition |
 
 | Command | After the change |
 |---|---|
-| `npm run dev` | Serves the one local edition on port 4179 from committed pins. `--configure` still accepts a custom venue file until step 4. Chat and agent tools refuse to run beside one, because they could not match that map. |
+| `npm run dev` | Serves the one local edition on port 4179 from committed pins. `--configure` saves a private street file and nothing else. A custom venue file is refused, because chat and the agent tools could not match that map. |
 | `npm run build`, `npm run preview` | Build and serve the public output. |
 | `npm run place-chat` | Reads the local edition and links to port 4179. It no longer starts a second site on a random port. |
 | `npm run mcp`, `npm run query` | Read the local edition. `--live`, `--sample`, `--edition`, `MSME_EDITION` and the `edition` input are refused with the reason. This is a breaking change to the tools, so raise the version to 0.3.0. |
 | `npm run import:venues` | Stays as the curator’s import. Its output goes to Agentic Data. |
 | `dev -- --sample`, `build -- --sample` | Removed. Each is refused with the reason. |
-| `preview:venues` | Removed in step 4. |
+| `preview:venues`, `--venues` | Removed. A curator’s file goes through `import:venues` into Agentic Data. |
 
-**Guard.** `npm run check` fails when a removed switch returns, a fixture is loaded outside tests and the scripted demo, a place file other than an import manifest appears in `data/`, `web/` branches on an edition, or a pin is missing from its owner’s pushed main branch. A hosted run cannot see Agentic Data. It reports that pin as not checked, and the operator’s run must pass before landing. The fictional kiosk in the private deal review is exempt because it is not a place record.
+**Guard.** `npm run check` fails when a removed switch returns, a fixture is loaded outside tests and the scripted demo, a place file other than an import manifest appears in `data/`, `web/` branches on an edition, or a pin is missing from its owner’s pushed main branch. A hosted run cannot see Agentic Data. It reports that pin as not checked, and the operator’s run must pass before landing. The fictional kiosk in the private deal review is exempt because it is not a place record. So is one test helper that the parked street lane also changes, until that lane closes. The rules are in `scripts/check-variants.mjs`. They read text, so they catch a variant that returns in a known form and do not replace review.
 
 ### Directory and routing owners
 
@@ -411,7 +411,7 @@ flowchart LR
 | 1 · Secure the data (done 25 December 2026) | Give Agentic Data a hosted check and a passing workflow profile. Land the datasets and reader without the viewer. Move the pin to the landed commit. | Every pin is on a pushed main branch. Port 4179 shows the same records and digests as before. | Restore the previous pin. |
 | 2 · Compose one edition (built 25 December 2026) | Add the composer, record status and filter. Move chat, MCP, browser tools and the command line onto it. Move fictional files into the tests. | V7 parity, refusal and public scan cases pass. | Revert the change. |
 | 3 · Use one layout (built 25 December 2026) | Move the board, dates, launch brief and planning areas into the review layout. Delete the edition branches. | V7 layout, offline and upgrade cases pass. | Revert the change. |
-| 4 · Refuse variants | Add the guard. Remove the old commands. Update the README, source ledger, agent skill and manifests. | Each guard case fails when its rule is broken on purpose. | Revert the change. |
+| 4 · Refuse variants (built 25 December 2026) | Add the guard. Remove the old commands. Update the README, source ledger, agent skill and manifests. | Each guard case fails when its rule is broken on purpose. | Revert the change. |
 | 5 · Clean up | Remove leftovers from the list below, each after the owner approves it. | One local site and one public site remain. | Rebuild from Git. A deleted site needs a new deployment. |
 
 | Remove, after approval | Keep |
@@ -566,7 +566,9 @@ In the kiosk fixture the open items are **1. Sales and margin evidence**, **2. S
 
 Use the existing registered lane. Keep files under 600 lines, chunks under 500,000 bytes and initial load within 200,000 gzip bytes. Load private review and MCP views on demand. Record runtime verification, release, deployment and demand separately. Require exact candidate, passing checks, publication authority, enforced CSP and confirmed $0 provider cap before deployment. Unknown quota or spend blocks provider effects. Roll back the private feature independently of the existing directory.
 
-Revision 0.36.0 supersedes 0.35.0. It records step 3 of R-ED as built. The public and local outputs use one toolbar, map and panel, and no file in `web/` asks which edition it is in. The board, its dates and the planning areas sit in the panel. The launch brief keeps its own page. These things change for a reader. An address without a page opens the map, with the board one click away. The directory page is now the list beside the map, and its links keep their filters. The two sentence-style search boxes became one search that reads the same phrases and shows an example. Category counts appear in every output. On a phone the panel opens over the map in place of the sheet, and a link to one place shows the map first. V7’s layout, offline, keyboard and upgrade cases pass at 360 px and 1280 px on the fictional fixture, from the previous public edition with a saved shortlist. Steps 4 and 5 have not started. No published page has changed.
+Revision 0.37.0 supersedes 0.36.0. It records step 4 of R-ED as built. `npm run check` refuses a removed switch, a fictional record outside the tests, a place dataset, a second reader or composer, a second layout and a pin that is not on its owner’s main branch. Each rule is broken on purpose in `test/variants.test.mjs`. The commands that opened a custom venue file are gone, so a curator can no longer preview one on the map before it joins Agentic Data. The import still checks it. The records and their digest are unchanged. The source ledger still needs its update, because the parked street lane reserves that file. Step 5 has not started. No published page has changed.
+
+Revision 0.36.0 superseded 0.35.0. It records step 3 of R-ED as built. The public and local outputs use one toolbar, map and panel, and no file in `web/` asks which edition it is in. The board, its dates and the planning areas sit in the panel. The launch brief keeps its own page. These things change for a reader. An address without a page opens the map, with the board one click away. The directory page is now the list beside the map, and its links keep their filters. The two sentence-style search boxes became one search that reads the same phrases and shows an example. Category counts appear in every output. On a phone the panel opens over the map in place of the sheet, and a link to one place shows the map first. V7’s layout, offline, keyboard and upgrade cases pass at 360 px and 1280 px on the fictional fixture, from the previous public edition with a saved shortlist. Steps 4 and 5 have not started. No published page has changed.
 
 Revision 0.35.0 superseded 0.34.0. It records step 2 of R-ED as built. The map, list, chat, MCP, browser tools and command line read one composed edition and name its date and digest. Every record states its kind, source, date, licence and verification. The public output passes one filter. The switches that chose an edition are refused, and the tools move to version 0.3.0. On the operator’s computer, twelve questions returned the same places, order and digest on every surface at 360 px and 1280 px. The hosted checks cannot read Agentic Data, so they cover the fixture, the refusals and the public scan only. One fictional street file stays in `data/`, because a parked change reserves it. Steps 3 to 5 have not started. No published page has changed.
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {spawnSync} from 'node:child_process';
+import {execFile} from 'node:child_process';
 import {existsSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {prepareOwners, root} from '../scripts/owners.mjs';
@@ -206,10 +206,12 @@ test('no switch, variable or argument chooses an edition, and each refusal says 
     await assert.rejects(runQuery([flag, 'live'], {compose: fixtureEdition}), reason, flag);
   }
   assert.throws(() => parseMcpArgs([], {MSME_EDITION: 'live'}), /Remove it/);
-  for (const [script, ...args] of [['mcp.mjs', '--sample'], ['query.mjs', '--sample'], ['build.mjs', '--sample'], ['serve.mjs', '--sample'], ['dev.mjs', '--sample']]) {
-    const run = spawnSync(process.execPath, ['scripts/' + script, ...args], {cwd: root, encoding: 'utf8', timeout: 20_000, input: ''});
-    assert.notEqual(run.status, 0, script); assert.match(run.stderr, /^--sample was removed\. [^\n]*automated tests/, script);
-  }
+  const run = (script, flag) => new Promise(done => execFile(process.execPath, ['scripts/' + script, flag], {cwd: root, timeout: 20_000}, (error, _, stderr) => done({code: error?.code ?? 0, stderr})).stdin.end());
+  await Promise.all(['mcp.mjs', 'query.mjs', 'build.mjs', 'serve.mjs', 'dev.mjs', 'place-chat.mjs'].map(async script => {
+    const [sample, venues] = await Promise.all([run(script, '--sample'), run(script, '--venues')]);
+    assert.notEqual(sample.code, 0, script); assert.match(sample.stderr, /^--sample was removed\. [^\n]*automated tests/m, script);
+    assert.notEqual(venues.code, 0, script); assert.match(venues.stderr, /^--venues was removed[^\n]*Agentic Data/m, script);
+  }));
   const {api: empty, snapshot} = await createMcpRuntime({compose: emptyEdition});
   const found = await empty.callTool('query_launch_directory', {});
   assert.deepEqual([snapshot.sample, found.native, found.edition], [false, [], {day: snapshot.day, digest: snapshot.digest}]);

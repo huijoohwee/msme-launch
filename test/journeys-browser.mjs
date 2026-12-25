@@ -8,6 +8,7 @@ import {bindDirectory} from '../scripts/gateway.mjs';
 import {root} from '../scripts/owners.mjs';
 import {serve} from '../scripts/serve.mjs';
 import {fixtureEdition} from './fixtures/edition.mjs';
+import {venueEdition} from './fixtures/venues.mjs';
 import {showMap} from './fixtures/page.mjs';
 
 // On a phone the drawn route, both places and its label stay in view above the card, and the chosen row stays in the card.
@@ -137,7 +138,7 @@ async function venueReview(dir, listings) {
   await writeFile(file, data);
   await writeFile(manifest, JSON.stringify({profile: 'directory', source: 'Synthetic source', licence: 'Test only',
     asOf: '2020-01-01', accessedOn: '2020-01-02', inputSha256: createHash('sha256').update(data).digest('hex')}));
-  return serve({venues: [file, manifest, '--streets=' + join(root, 'data/sample-streets.json')], port: 0});
+  return serve({local: await venueEdition([file, manifest], {streets: join(root, 'data/sample-streets.json')}), port: 0});
 }
 
 async function checkVenues(browser, url, expected, width) {

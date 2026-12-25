@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import {bindDirectory} from '../scripts/gateway.mjs';
-import {privateInputs} from '../scripts/edition.mjs';
 import {serve} from '../scripts/serve.mjs';
 import {MAP_PLACE, QUESTIONS, openLocal} from './edition-local.mjs';
 
@@ -55,9 +54,9 @@ async function checkWidth(browser, url, edition, expected, width) {
 
 const edition = await openLocal();
 if (edition) {
-  const {streets} = privateInputs(), api = await bindDirectory(edition);
+  const api = await bindDirectory(edition);
   const expected = await Promise.all(QUESTIONS.map(([tool, args]) => api.callTool(tool, args)));
-  const {server, url} = await serve({venues: ['--shared', ...(streets ? ['--streets=' + streets] : [])], port: 0});
+  const {server, url} = await serve({local: edition, port: 0});
   const browser = await chromium.launch({headless: true, args: ['--enable-unsafe-swiftshader'],
     ...(process.env.CHROME_PATH ? {executablePath: process.env.CHROME_PATH} : {channel: 'chrome'})});
   try {
