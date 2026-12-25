@@ -11,7 +11,7 @@ import {blankDeal, dealDispatcher, openDossier, sampleDeal, serveDeal} from '../
 import {root} from '../scripts/owners.mjs';
 
 const change = (deal, changes, evidence = []) => changeDeal(deal, {revision: deal.revision, evidence, changes: Object.entries(changes).map(([input, value]) => ({input, value}))});
-const proof = (id, condition, issuer, more = {}) => ({id, condition, kind: 'document', issuer, finding: 'supports', confirmed: true, disputed: false, date: '2026-12-20', window: null, count: null, relationship: '', reference: '', note: '', access: 'share', replaces: [], ...more});
+const proof = (id, condition, issuer, more = {}) => ({id, condition, kind: 'document', issuer, finding: 'supports', confirmed: true, disputed: false, date: '2026-12-20', window: null, count: null, buyers: null, relationship: '', reference: '', note: '', access: 'share', replaces: [], ...more});
 const visit = (id, condition, more = {}) => proof(id, condition, 'independent', {kind: 'observation', confirmed: false, window: {from: '2026-12-20T12:00', to: '2026-12-20T12:30'}, ...more});
 const settled = {months: 3, receivedCents: 1_575_000, countedTwiceCents: 0, channels: [{channel: 'kiosk', cents: 1_575_000}]};
 const PROOFS = [proof('bank', 'cash', 'bank'), proof('lease', 'site', 'landlord'), proof('invoice', 'title', 'supplier'), proof('permit', 'licence', 'authority'), visit('acceptance', 'handover')];
@@ -65,6 +65,68 @@ test('V1: a second channel shares fixed costs once and shows the mix behind brea
   const covered = model.breakEven.channels.reduce((sum, row, index) => sum + row.unitsPerDay * 30 * model.mix[index].contributionCents, 0);
   assert.ok(covered >= 260_000 && covered < 280_000);
   assert.deepEqual(model.mixShift, {from: 'kiosk', to: 'web', units: 135, effectCents: -1350});
+});
+
+const walkIn = {perDay: {low: 800, base: 1000, high: 1250}, conversionBp: {low: 250, base: 350, high: 400}};
+const estimated = (deal, traffic = walkIn, more = {}) => change(deal, {'channels.kiosk.unitsPerDay': null, 'channels.kiosk.traffic': traffic, ...more});
+
+test('footfall and conversion give the fixture’s sales, and say what break-even needs', () => {
+  // 800 × 2.5%, 1,000 × 3.5% and 1,250 × 4% are the published 20, 35 and 50 servings.
+  const plain = modelEconomics(sampleDeal()), model = modelEconomics(estimated(sampleDeal())), [row] = model.traffic;
+  assert.deepEqual(model.scenarios, plain.scenarios);
+  assert.deepEqual([model.breakEven, model.forTarget, model.ifInputsHold], [plain.breakEven, plain.forTarget, plain.ifInputsHold]);
+  assert.deepEqual(row.unitsPerDay, {low: 20, base: 35, high: 50});
+  // 28 a day is 800 people at 3.5% or 2.8% of 1,000. 37 a day is 1,058 people (37 ÷ 0.035 = 1,057.1) or 3.7%.
+  assert.deepEqual([row.breakEven, row.forTarget], [{peoplePerDay: 800, conversionBp: 280}, {peoplePerDay: 1058, conversionBp: 370}]);
+  assert.deepEqual([model.exposures[0].input, model.exposures[0].change, model.exposures[0].resultCents], ['channels.kiosk.traffic.perDay', 'footfall or conversion 20% lower', 400]);
+  assert.deepEqual([plain.traffic, plain.basis.some(line => /footfall/.test(line)), model.basis.some(line => /never settles/.test(line))], [[], false, true]);
+});
+
+test('footfall is limited by capacity and downtime, and impossible targets are not given a number', () => {
+  const tight = modelEconomics(estimated(sampleDeal(), walkIn, {'channels.kiosk.capacityPerDay': 30})), [row] = tight.traffic;
+  assert.deepEqual([row.unitsPerDay, row.limitedBy], [{low: 20, base: 30, high: 30}, ['base', 'high']]);
+  // A fifth fewer buyers leaves 28 of the 30 it can serve: 2 × 30 × S$3.10 lost.
+  assert.equal(tight.exposures.find(item => item.input.endsWith('perDay')).effectCents, -18_600);
+  assert.deepEqual([row.breakEven.peoplePerDay, row.forTarget], [800, {peoplePerDay: null, conversionBp: null}]);
+  assert.equal(modelEconomics(estimated(sampleDeal(), walkIn, {'channels.kiosk.capacityPerDay': 20})).exposures.some(item => item.input.endsWith('perDay')), false);
+  assert.equal(base(estimated(sampleDeal(), walkIn, {'channels.kiosk.downtimeBp': 1000})).resultCents, 32_950);
+  const quiet = {perDay: {low: 0, base: 20, high: 40}, conversionBp: {low: 0, base: 0, high: 5000}}, [few] = modelEconomics(estimated(sampleDeal(), quiet)).traffic;
+  assert.deepEqual(few.breakEven, {peoplePerDay: null, conversionBp: null}, 'nobody buys, and 20 people cannot make 28 purchases');
+});
+
+test('an estimate cannot support a price, and settled sales show the conversion they imply', () => {
+  const claim = change(estimated(sampleDeal()), {termMonths: 24}, [proof('lease', 'site', 'landlord'), visit('count', 'cash', {count: 1000, buyers: 35})]);
+  assert.deepEqual([state(claim, 'cash').status, assess(claim).ceiling.cents], ['open', null]);
+  assert.equal(modelEconomics(claim).traffic[0].settledConversionBp, null);
+  // S$5,250 a month at S$5 over 30 days is 35 of 1,000 people.
+  assert.equal(modelEconomics(estimated(ready())).traffic[0].settledConversionBp, 350);
+  assert.equal(assess(estimated(ready())).decision, 'go');
+  const hopeful = estimated(ready(), {...walkIn, conversionBp: {low: 250, base: 450, high: 500}});
+  assert.deepEqual([state(hopeful, 'cash').reason, modelEconomics(hopeful).traffic[0].settledConversionBp], ['base-above-settled', 350]);
+  assert.equal(modelEconomics(change(estimated(ready()), {'settled.countedTwiceCents': 100})).traffic[0].settledConversionBp, null);
+});
+
+test('an observed conversion keeps its own window, and private counts stay private', () => {
+  const deal = change(estimated(sampleDeal()), {}, [visit('noon', 'cash', {count: 40, buyers: 3}), visit('evening', 'cash', {count: 25, buyers: 0, access: 'private'}), visit('empty', 'cash', {count: 0, buyers: 0})]);
+  const rates = options => Object.fromEntries(reviewEvidence(deal, options).evidence.map(row => [row.id, row.conversionBp]));
+  assert.deepEqual(rates({everything: true}), {'seller-sales-claim': null, noon: 750, evening: 0, empty: null});
+  assert.deepEqual(rates({}), {'seller-sales-claim': null, noon: 750, evening: null, empty: null});
+  assert.deepEqual(reviewEvidence(deal).evidence.find(row => row.id === 'evening').withheld, ['buyers', 'count', 'window']);
+  const words = brief(deal, '2026-12-25');
+  assert.match(words, /estimated from 1,000 people a day and 3\.5% buying, giving 35 sales a day\. This is an estimate/);
+  assert.match(words, /`noon`.*counted 40, of whom 3 bought from 2026-12-20 12:00 to 2026-12-20 12:30/); assert.doesNotMatch(words, /counted 25/);
+  assert.deepEqual(modelEconomics(deal), modelEconomics(estimated(sampleDeal())), 'a count never changes an input by itself');
+});
+
+test('a channel uses one way of estimating sales, and files saved before footfall still open', () => {
+  const both = {'channels.kiosk.traffic': walkIn}, neither = {'channels.kiosk.unitsPerDay': null};
+  for (const changes of [both, neither, {...both, ...neither, 'channels.kiosk.traffic.perDay.base': 1300}, {...both, ...neither, 'channels.kiosk.traffic.conversionBp.high': 10_001}]) assert.throws(() => change(sampleDeal(), changes), {code: 'invalid-deal'});
+  for (const more of [{buyers: 2}, {count: 1, buyers: 2}]) assert.throws(() => change(sampleDeal(), {}, [visit('odd', 'cash', more)]), {code: 'invalid-deal'});
+  assert.equal(walkIn.perDay.base, 1000, 'a change never alters the values it was given');
+  const old = structuredClone(ready()); delete old.channels[0].traffic; for (const row of old.evidence) delete row.buyers;
+  assert.deepEqual(readDeal(old), ready());
+  const draft = readTool(estimated(ready()), 'model_business_economics', {changes: [{input: 'channels.kiosk.traffic.conversionBp.base', value: 300}]});
+  assert.deepEqual([draft.economics.traffic[0].unitsPerDay.base, draft.repriced.after.resultCents], [30, 19_000]);
 });
 
 test('V2: the example is on hold, withholds its price and names the three open items in order', () => {

@@ -1,20 +1,20 @@
 ---
 title: "MSME Launch — Acquisition diligence for online and offline MSMEs"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.31.0"
-revision: "0.31.0"
+version: "0.32.0"
+revision: "0.32.0"
 date: "2026-12-25"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "MSME Launch product owner"
 continuity_id: "PRD-TAD-ADR-MSME-LAUNCH-001"
 prior_revision: "0.30.0"
-prd_revision: "0.31.0"
-tad_revision: "0.31.0"
-adr_revision: "0.31.0"
-mvp_revision: "0.31.0"
-gtm_revision: "0.31.0"
-grounding_revision: "0.31.0"
+prd_revision: "0.32.0"
+tad_revision: "0.32.0"
+adr_revision: "0.32.0"
+mvp_revision: "0.32.0"
+gtm_revision: "0.32.0"
+grounding_revision: "0.32.0"
 local_rung: "spec-complete"
 delivered_rung: "spec-complete"
 lifecycle_status: "proposed"
@@ -248,7 +248,11 @@ The dossier is one JSON file outside the repository, readable only by its owner 
 
 **Decision rule.** Any failed condition gives no-go, any open one gives hold, and go needs all of them. The supported ceiling is withheld until sales, premises and account rights are settled. The settled sales period must match recorded sales within 1% after removing sales counted twice, and the base case may not exceed it.
 
-**Not built in R1.** Estimating sales from footfall and conversion, recording a visit on a phone away from this computer, attachments, and reading seller files. A count is recorded as evidence and never changes an input by itself.
+**Footfall and conversion.** A channel states its sales directly or as people a day and the share who buy, each at low, base and high. Sales a day are people × conversion, up to the most the business can serve or stock. Open days and downtime then apply once. The page gives the footfall that break-even and the repayment target need at the base conversion, and the conversion they need at the base footfall. It gives no number when capacity or the count of people makes the target impossible. For the fixture, 1,000 people a day at 3.5% is the base 35 servings. Break-even needs 800 people at 3.5%, or 2.8% of 1,000.
+
+An estimate never settles the sales evidence or releases the ceiling. Once sales are settled without double counting, the page shows the conversion they imply at the base footfall. An observation can record people counted and how many bought in its window. That count is evidence for its window and never changes an input by itself. Files saved before these fields still open.
+
+**Not built in R1.** Recording a visit on a phone away from this computer, attachments, and reading seller files.
 
 ### Agent and MCP contract v1
 
@@ -457,6 +461,8 @@ In the kiosk fixture the open items are **1. Sales and margin evidence**, **2. S
 | C16 · Learning | Deferred | Product owner · record actuals and continue, narrow or stop after an independently reviewed case. |
 
 Use the existing registered lane. Keep files under 600 lines, chunks under 500,000 bytes and initial load within 200,000 gzip bytes. Load private review and MCP views on demand. Record runtime verification, release, deployment and demand separately. Require exact candidate, passing checks, publication authority, enforced CSP and confirmed $0 provider cap before deployment. Unknown quota or spend blocks provider effects. Roll back the private feature independently of the existing directory.
+
+Revision 0.32.0 supersedes 0.31.0. It adds sales estimated from footfall and conversion to the private deal review, and counts of buyers to observations. The checks use the fictional kiosk. No real footfall has been counted.
 
 Revision 0.31.0 supersedes 0.30.0. It records cycle R1 as built: the deal calculator, the decision gates, the buyer's form, the four deal reads and decision A12. V1, V2 and the fixture cases of V4 pass offline at 360 px and 1280 px. No real deal, seller record or buyer has been involved, so V3, V4 on a real visit and R2 remain open, along with the items under “Not built in R1”.
 
