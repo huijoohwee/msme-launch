@@ -232,6 +232,8 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     drawWalk();
     syncEdgeMarker();
     if (walk && fitRoute) {
+      // The card can ask for this before the resize observer has told the map its new size.
+      resizeMap(null);
       const pad = walkPadding(container);
       map.fitBounds(geographicBounds(walk.coordinates), {padding: pad, maxZoom: 16, duration: 0});
     }
