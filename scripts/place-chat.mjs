@@ -90,10 +90,14 @@ export async function createRehearsal({channel, snapshot, mapBase = '', now = Da
       outgoing.push({turnId, method, body: typeof body === 'string' ? JSON.parse(body) : body});
       return {messages: [{id: 'wamid.rehearsal-out-' + run + '-' + ++sent}]};
     },
+    // While a person has the chat the channel skips the agent, so “stop” is recognised here. The channel records it and confirms once.
     onHeld: async ({turn, reason}) => {
+      const stop = reason === 'paused' ? agent.held(turn) : null;
+      if (stop) return stop;
       held.push({turnId: turn.turnId, reason});
       if (!queue.has(turn.turnId)) queue.set(turn.turnId, {id: turn.turnId, kind: 'follow-up', reason, senderKey: turn.senderKey, at: turn.at,
         replyBy: turn.at + PERSON_MS, placeId: null, text: heldText(turn)});
+      return null;
     }});
 
   const content = message => message.kind === 'text' ? {type: 'text', text: {body: message.text}}
@@ -217,7 +221,8 @@ async function view(chat, log, status) {
   const conversation = await chat.conversation(), snapshot = chat.store.snapshot(), now = chat.time();
   // Each new message from the person reopens the window, so the channel's own time wins over the time the question arrived.
   const closes = item => conversation?.windowClosesAt ?? item.replyBy;
-  const left = item => { const minutes = Math.floor((closes(item) - now) / 60_000); return minutes <= 0 ? 'Window closed' : Math.floor(minutes / 60) + ' h ' + minutes % 60 + ' min'; };
+  const left = item => { if (conversation?.state === 'stopped') return 'Chat stopped';
+    const minutes = Math.floor((closes(item) - now) / 60_000); return minutes <= 0 ? 'Window closed' : Math.floor(minutes / 60) + ' h ' + minutes % 60 + ' min'; };
   const name = id => chat.edition.listings.find(row => row.id === id)?.name;
   return {status, chat: log, canRepeat: log.length > 0, canResume: conversation?.state === 'paused',
     queue: [...chat.queue.values()].map(item => ({id: item.id, text: item.kind === 'field-note' ? 'Field note, unverified: ' + item.text : item.text, place: name(item.placeId),

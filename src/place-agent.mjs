@@ -201,9 +201,12 @@ export function createPlaceAgent({read, digest, day, sample = false, labels, map
     return welcome(lead + 'I don’t recognise that choice. ');
   }
 
+  const wantsStop = turn => turn.kind === 'text' && STOP.test(clean(turn.text));
+  const stopped = () => plain('Stopped. You won’t get more automatic answers. ' + RESTART, {control: 'stop'});
+
   async function understand(turn, lead) {
     const text = clean(turn.text);
-    if (STOP.test(text)) return plain('Stopped. You won’t get more automatic answers. ' + RESTART, {control: 'stop'});
+    if (wantsStop(turn)) return stopped();
     const written = notes && NOTE.exec(turn.text.trim());
     if (written) return note(turn, written[1]);
     if (PERSON.test(text)) return handoff(turn);
@@ -226,6 +229,8 @@ export function createPlaceAgent({read, digest, day, sample = false, labels, map
   }
 
   return Object.freeze({
+    /** A message sent while a person has the chat. “Stop” still ends it; anything else is for the curator, so the answer is null. */
+    held: turn => wantsStop(turn) ? stopped() : null,
     async handle(turn) {
       const lead = turn.first ? NOTICE + '\n\n' : '';
       const draft = await (turn.kind === 'text' ? understand(turn, lead)

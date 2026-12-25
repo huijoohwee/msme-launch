@@ -95,6 +95,32 @@ check('stop confirms once, then stays silent and queues nothing', async () => {
   assert.deepEqual(queued(chat), []);
 });
 
+check('stop during a handoff confirms once, ends the chat and leaves nothing for the curator to send', async () => {
+  const chat = await start();
+  await chat.send(text('ask a person')); const asked = await chat.send(text('Is it open on Sunday?')), before = queued(chat).length;
+  const stop = await chat.send(text('Please stop.'));
+  assert.deepEqual([stop.replies.length, stop.state], [1, 'sent']); assert.match(shown(stop.replies[0]).text, /^Stopped/);
+  assert.equal(queued(chat).length, before, 'the stop itself is not a question');
+  assert.equal((await chat.repeat()).replies.length, 0);
+  const sent = chat.outgoing.length;
+  assert.equal((await chat.answer(asked.turnId, 'Yes')).reason, 'stopped');
+  assert.equal((await chat.resume()).resumed, false);
+  assert.deepEqual([(await chat.send(text('kopi'))).reason, queued(chat).length, chat.outgoing.length], ['stopped', before, sent]);
+  assert.equal((await chat.send(text('start'))).replies.length, 1); assert.equal((await chat.send(text('kopi'))).replies.length, 1);
+});
+
+check('stop during a handoff counts even when its confirmation cannot be sent', async () => {
+  const chat = await start({monthlyCap: 1});
+  await chat.send(text('ask a person')); const stop = await chat.send(text('stop'));
+  assert.deepEqual([stop.replies.length, stop.reason, (await chat.conversation()).state], [0, 'cap_reached', 'stopped']);
+});
+
+check('words that only mention stopping still reach the curator', async () => {
+  const chat = await start(); await chat.send(text('ask a person'));
+  assert.equal((await chat.send(text('Is the bus stop nearby?'))).reason, 'paused');
+  assert.equal(queued(chat).at(-1).text, 'Is the bus stop nearby?');
+});
+
 check('a closed window or a used-up allowance sends nothing and keeps the question', async () => {
   const late = await start(), missed = await late.late(text('kopi'));
   assert.deepEqual([missed.replies.length, missed.reason], [0, 'window_closed']);

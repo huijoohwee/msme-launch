@@ -1,20 +1,20 @@
 ---
 title: "MSME Launch — Acquisition diligence for online and offline MSMEs"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.29.0"
-revision: "0.29.0"
+version: "0.30.0"
+revision: "0.30.0"
 date: "2026-12-25"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "MSME Launch product owner"
 continuity_id: "PRD-TAD-ADR-MSME-LAUNCH-001"
-prior_revision: "0.28.0"
-prd_revision: "0.29.0"
-tad_revision: "0.29.0"
-adr_revision: "0.29.0"
-mvp_revision: "0.29.0"
-gtm_revision: "0.29.0"
-grounding_revision: "0.29.0"
+prior_revision: "0.29.0"
+prd_revision: "0.30.0"
+tad_revision: "0.30.0"
+adr_revision: "0.30.0"
+mvp_revision: "0.30.0"
+gtm_revision: "0.30.0"
+grounding_revision: "0.30.0"
 local_rung: "spec-complete"
 delivered_rung: "spec-complete"
 lifecycle_status: "proposed"
@@ -22,7 +22,7 @@ demand_status: "unvalidated"
 runtime_readiness_policy: "fail-closed"
 lane: "authoring"
 universal_scope: false
-worktree_id: "agent/device-0232231d4a19/durable-chat-store"
+worktree_id: "agent/device-0232231d4a19/stop-during-handoff"
 agent_id: "claude"
 guideline_revision: "3.6.0"
 load_policy: "on-demand"
@@ -155,7 +155,7 @@ Someone standing outside a shop, or planning a site visit, often asks in WhatsAp
 | W2 · Share a pin | Name the planning area and list up to ten nearest places by straight line, labelled as such. | Order matches the measured distances. A pin outside coverage says so. The pin is deleted once answered. |
 | W3 · Open a place | Show category, area, offer, source, date and verification status, with a link to the same place on the map. | Each fact matches the listing view. A withdrawn place is no longer offered. |
 | W4 · Walk from here | List nearby places by walking time along streets, from the chosen place. | IDs, seconds and metres match the map and MCP. Omitted places are named with the reason. |
-| W5 · Reach a person | “Ask a person” pauses automatic replies and queues the question for the curator. “Stop” ends the conversation. | One confirmation is sent. No further automatic reply follows until the curator returns the conversation or the person writes to restart. With `--store`, both hold after a restart. |
+| W5 · Reach a person | “Ask a person” pauses automatic replies and queues the question for the curator. “Stop” ends the conversation, also while a person is handling it. | One confirmation is sent. No further automatic reply follows until the curator returns the conversation or the person writes to restart. After “Stop”, neither the curator nor the program can write again until the person sends “start”. With `--store`, both hold after a restart. |
 | W6 · Leave a field note (Should) | Turn a dated observation into a draft, show it back, and save it for curator review only after the person confirms. Allow undo. | Nothing is saved without confirmation. The note enters review as an unverified lead under P4. |
 
 The first reply says that messages pass through WhatsApp and asks people not to send documents, identity details or seller files. Exclude reminders, promotions, group chats, payments, bookings and general questions.
@@ -440,7 +440,9 @@ In the kiosk fixture the open items are **1. Sales and margin evidence**, **2. S
 
 Use the existing registered lane. Keep files under 600 lines, chunks under 500,000 bytes and initial load within 200,000 gzip bytes. Load private review and MCP views on demand. Record runtime verification, release, deployment and demand separately. Require exact candidate, passing checks, publication authority, enforced CSP and confirmed $0 provider cap before deployment. Unknown quota or spend blocks provider effects. Roll back the private feature independently of the existing directory.
 
-Revision 0.29.0 supersedes 0.28.0. It adds the durable store for receipts and the curator queue, decision A11 and the restart cases in V6, all built and checked offline on one computer. It was not tested through a real power cut. Still open: a test number, invited testers, a real place edition, a store for a Worker, and “Stop” during a handoff, which reaches the curator as an ordinary message.
+Revision 0.30.0 supersedes 0.29.0. “Stop” now ends a chat that a person is handling. Before, it reached the curator as an ordinary message and the chat could be returned to automatic answers. Built and checked offline. Still open: a test number, invited testers, a real place edition and a store for a Worker.
+
+Revision 0.29.0 superseded 0.28.0. It adds the durable store for receipts and the curator queue, decision A11 and the restart cases in V6, all built and checked offline on one computer. It was not tested through a real power cut. Still open at that revision: a test number, invited testers, a real place edition, a store for a Worker, and “Stop” during a handoff, which reaches the curator as an ordinary message.
 
 Revision 0.28.0 superseded 0.27.0. It records the place agent (W1–W6), the four place reads and the rehearsal as built. V6 passes offline on the fictional sample at 360 px and 1280 px. The other parts of the acquisition review are unchanged. No WhatsApp account, number, credential or message was used. Still open at that revision: a durable store for receipts and the queue, a test number, invited testers and a real place edition.
 

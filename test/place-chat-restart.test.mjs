@@ -40,6 +40,16 @@ test('a stop, the reply count and the time already skipped survive a restart', a
   await again.close();
 });
 
+test('a stop during a handoff survives a restart', async t => {
+  const folder = place(t), chat = await start(folder);
+  await chat.send(text('ask a person')); const {turnId} = await chat.send(text('Open?')); await chat.send(text('stop')); await chat.close();
+  const again = await start(folder), {server, url} = await servePlaceChat(again, {port: 0});
+  t.after(async () => { server.close(); server.closeAllConnections(); await again.close(); });
+  const state = await (await fetch(url + '/state')).json();
+  assert.deepEqual([state.canResume, state.queue.map(item => [item.left, item.canAnswer])], [false, [['Chat stopped', false], ['Chat stopped', false]]]);
+  assert.equal((await again.answer(turnId, 'Yes')).reason, 'stopped'); assert.equal(again.outgoing.length, 0);
+});
+
 test('the privacy notice is not repeated after a restart, and an unsaved note is gone while a saved one stays', async t => {
   const folder = place(t), chat = await start(folder);
   const tap = (result, title) => { const {id} = shown(result.replies[0]).choices.find(item => item.title === title); return {kind: 'choice', id, title}; };
