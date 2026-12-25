@@ -6,6 +6,7 @@ Discover independent Singapore openings on a dated board, in a searchable direct
 |---|---|
 | Public launch board, directory and map | Approved Singapore listings, with a separate fictional sample edition. |
 | Private venue, stall and transit review | Review local Singapore records, follow individual stalls to their centres and estimate reach from a station. |
+| Private deal review | Test the price of a small business, record evidence and see which conditions are still open. Runs on one computer. See [Review a deal](#review-a-deal-privately). |
 | Singapore–Malaysia POI agent | Proposed read-only tools for finding and comparing places, checking evidence and identifying gaps. See the [product specification](prd-tad-adr-mvp-gtm-msme-launch.md). |
 
 The [source ledger](docs/data-sources.md) records reviewed inputs, source licences and candidate datasets for both countries.
@@ -110,6 +111,24 @@ The map and list work offline once the local service worker finishes installing.
 - **Replay.** With the linked rail review open, run `node test/transit-browser.mjs http://127.0.0.1:4179` using
   the actual loopback port. The default `check:transit` uses a fictional local service day and private test venues.
 
+## Review a deal privately
+
+```sh
+npm run deal-review -- --sample
+npm run deal-review -- --dossier=/absolute/private/deal.json
+```
+
+The first opens a fictional kiosk and saves nothing. The second keeps your deal in one file, which must be outside this repository. Open the printed address. Nothing is sent anywhere.
+
+- **Inputs.** Enter the price, sales channels, fixed costs, later rent increases, the term left and quotes for the alternatives. **Try without saving** shows the figures before and after. Saving adds a revision.
+- **Evidence.** Record who said or issued something, when, and whether you confirmed it with them. A record can replace an earlier one, which stays visible.
+- **Decision.** Go, hold or no-go follows your own conditions. The supported ceiling is withheld until sales, premises and account rights are settled. It is not a valuation, or legal, financial or investment advice.
+- **Brief.** The preview shows the whole file you download. Notes are left out unless you chose to share them.
+
+To let an MCP host read the same deal, use `npm run --silent deal-review -- --mcp --dossier=/absolute/private/deal.json`. It offers `model_business_economics`, `review_business_evidence`, `compare_acquisition_options` and `assess_business_deal`, all read-only. The host's provider may receive what these reads return, including the deal's name and figures. Private notes are withheld. Money is in cents and rates are in basis points.
+
+The file is readable only by your user account and is not encrypted. It keeps the last twenty revisions, so earlier inputs remain in it until then. `npm run check:deal-review` checks the form in a browser.
+
 ## Publish a concierge listing
 
 1. A founder can open **Prepare a launch brief**, choose a free launch or an Opening Pack, and download the details for their curator. The brief is prepared on the device. The operator receives it through an agreed private channel.
@@ -140,7 +159,7 @@ Inspect a pack with `npm run concierge -- status PACK`. Use `feedback SLUG` to p
 
 ### Current MCP server, WebMCP, and CLI (`v0.2.0`)
 
-These tools read the public launch and fictional sample editions. Private review imports stay in the local review directory. The `places` profile offers `search_pois`, `get_poi`, `compare_pois`, `inspect_coverage` and `list_listing_journeys`. The [place chat rehearsal](#rehearse-the-place-chat) uses the same reads. See the [POI agent contract](prd-tad-adr-mvp-gtm-msme-launch.md#agent-and-mcp-contract-v1--proposed).
+These tools read the public launch and fictional sample editions. Private review imports stay in the local review directory. The `places` profile offers `search_pois`, `get_poi`, `compare_pois`, `inspect_coverage` and `list_listing_journeys`. The [place chat rehearsal](#rehearse-the-place-chat) uses the same reads. See the [POI agent contract](prd-tad-adr-mvp-gtm-msme-launch.md#agent-and-mcp-contract-v1).
 
 `msme-launch` exposes the same read-only snapshot projection and bundled Singapore planning-area index across four local interfaces, negotiating MCP `2026-07-28` (`_meta` / `server/discover` and `initialize`), `2025-11-25`, and `2024-11-05` locally without a paid service or API key.
 

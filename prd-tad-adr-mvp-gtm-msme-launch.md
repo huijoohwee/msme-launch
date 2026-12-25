@@ -1,20 +1,20 @@
 ---
 title: "MSME Launch — Acquisition diligence for online and offline MSMEs"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.30.0"
-revision: "0.30.0"
+version: "0.31.0"
+revision: "0.31.0"
 date: "2026-12-25"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "MSME Launch product owner"
 continuity_id: "PRD-TAD-ADR-MSME-LAUNCH-001"
-prior_revision: "0.29.0"
-prd_revision: "0.30.0"
-tad_revision: "0.30.0"
-adr_revision: "0.30.0"
-mvp_revision: "0.30.0"
-gtm_revision: "0.30.0"
-grounding_revision: "0.30.0"
+prior_revision: "0.30.0"
+prd_revision: "0.31.0"
+tad_revision: "0.31.0"
+adr_revision: "0.31.0"
+mvp_revision: "0.31.0"
+gtm_revision: "0.31.0"
+grounding_revision: "0.31.0"
 local_rung: "spec-complete"
 delivered_rung: "spec-complete"
 lifecycle_status: "proposed"
@@ -22,7 +22,7 @@ demand_status: "unvalidated"
 runtime_readiness_policy: "fail-closed"
 lane: "authoring"
 universal_scope: false
-worktree_id: "agent/device-0232231d4a19/stop-during-handoff"
+worktree_id: "agent/device-0232231d4a19/deal-review"
 agent_id: "claude"
 guideline_revision: "3.6.0"
 load_policy: "on-demand"
@@ -233,15 +233,32 @@ flowchart LR
 
 A charged-message stop also survives a restart. An operator reopens sending with `reopenSending()` after checking the charge. An unsaved field note stays in memory. Backups and disk snapshots keep what they copied, so exclude the folder from them or apply the same retention.
 
-### Agent and MCP contract v1 · proposed
+### Private deal review · R1 built
 
-The first four reads below remain proposed. `list_listing_journeys` and the four place reads are built.
+`npm run deal-review` opens the buyer's form on the same computer. It covers the arithmetic and hard gates of P1 to P6 and is separate from the public directory and its MCP profiles.
+
+| Part | Behavior |
+|---|---|
+| `src/deal-model.mjs` | Recomputes low, base and high results, break-even, payback, the ceiling if the inputs hold and the largest exposures. Handles several channels, returns, downtime, capacity, rent steps and a fixed term. |
+| `src/deal-evidence.mjs` | Holds the conditions and who can settle each one. A document counts only when confirmed with its issuer. A verbal assurance, a visit or a disputed record leaves a lease or licence open. Conflicting records stay side by side. |
+| `src/deal-review.mjs` | Checks every field of the dossier, applies a change as a new revision, reprices before and after, and serves the four reads and the brief. |
+| `scripts/deal-review.mjs` and its page | The form, the dossier file and an MCP server on standard input and output. All use the same functions. |
+
+The dossier is one JSON file outside the repository, readable only by its owner and not encrypted. It keeps the last twenty revisions. A form left open on an older revision is refused. An assistant can read the deal and try draft inputs. Only the buyer can save, in the form. Private notes, references, visit times, counts and relationships are withheld from the MCP reads and the brief, which name the withheld fields or say that details are private.
+
+**Decision rule.** Any failed condition gives no-go, any open one gives hold, and go needs all of them. The supported ceiling is withheld until sales, premises and account rights are settled. The settled sales period must match recorded sales within 1% after removing sales counted twice, and the base case may not exceed it.
+
+**Not built in R1.** Estimating sales from footfall and conversion, recording a visit on a phone away from this computer, attachments, and reading seller files. A count is recorded as evidence and never changes an input by itself.
+
+### Agent and MCP contract v1
+
+All nine reads are built. The first four read the private dossier through `npm run deal-review -- --mcp`. They never appear in the public server.
 
 | Read | Input and result |
 |---|---|
-| model_business_economics | Validate currency, channels, units, time periods, scenario assumptions and fee bases. Return reproducible P&Ls, margin, sensitivities, break-even and cash payback with source references. |
+| model_business_economics | Takes optional draft changes. Validate currency, channels, units, time periods, scenario assumptions and fee bases. Return reproducible P&Ls, margin, sensitivities, break-even and cash payback with source references. |
 | review_business_evidence | Bind private deal ID and evidence revision. Return the next field or document checks, relevant observations, source roles, access restrictions and open conflicts for site, digital rights, licences, demand, title and handover. Show verification status separately from evidence type. |
-| compare_acquisition_options | Compare purchase to replacement, standalone setup and the buyer’s required payback on like-for-like scope. Return assumptions, dated quotes, omitted items and basis for each ceiling. |
+| compare_acquisition_options | Compare purchase to replacement, standalone setup and the buyer’s required payback on like-for-like scope. Return dated quotes, omitted items and the monthly cash the asking price needs. |
 | assess_business_deal | Pin the evidence revision and calculator version. Evaluate the buyer’s stated conditions and return their status, top three unresolved items, scenario-derived ceiling or unresolved inputs, and evidence references. |
 | list_listing_journeys | Take one listing ID, place categories, walking limits and a stairs preference. Return place IDs, seconds, metres, access distance, basis, network ID, source date and attribution. Report uncovered areas and omitted places. |
 | search_pois | Take a category, area or point and a limit of ten. Return place IDs, distance with its basis, source, date, verification status, and counts of withheld or unlocated places. |
@@ -283,12 +300,13 @@ flowchart LR
 | A9 · Make chat another reader of the same places | People get the answer in the app they already use, and the map, list, MCP and chat stay consistent. A separate bot with its own data would drift. Revisit if testers finish place questions faster on the web view. |
 | A10 · Answer with rules before models | Place facts need exact IDs, dates and distances. Fixed replies cost nothing, work offline in rehearsal and keep the service to one task, which the provider's assistant rules favour. Revisit if more than one in five test messages needs the clarifying question. |
 | A11 · Keep chat records in one local SQLite file owned by the host | The Gateway contract changes a turn, its conversation and the monthly count together, and a crash between them could lose a stop or miscount a send. Agentic Database changes one record per call, so it cannot do this yet. Node's SQLite module adds no dependency or cost, though Node 22 still marks it experimental. Revisit before running on more than one computer or on a Worker, or when Agentic Database is published with a batch write. |
+| A12 · Keep each deal in one private file | A buyer can see, move and delete one file. Checked fields and a new revision per change make each result repeatable without a database. Two programs cannot overwrite each other, because a save checks the revision under a lock. Revisit when several people must edit one deal, or when attachments are needed. |
 
 ## MVP
 
 | Cycle | Deliverable and limit | Exit evidence |
 |---|---|---|
-| R1 · Model and hard gates | Two local build days, up to six authored modules, existing FOSS stack and no paid calls. | V1 reproduces the fixture. V2 verifies every deal-breaker and missing input. |
+| R1 · Model and hard gates | Two local build days, up to six authored modules, existing FOSS stack and no paid calls. | V1 reproduces the fixture. V2 verifies every deal-breaker and missing input. Built on 25 December 2026. Both pass on the fictional kiosk and test cases. |
 | R2 · Field check and reviewed case | Within one seven-day observation window after access and evidence are available, a buyer or authorised reviewer completes one site visit or operator walkthrough on a real deal. Missing seller data pauses evidence-dependent valuation. | V3 and V4 show one auditable decision with three risks, a supported ceiling or pricing blockers, and a completed check tied to the result. |
 | R3 · Repeat | Evaluate a contrasting online or hybrid deal after R2 passes. Test a buyer working with an agent or broker where available. | Verify that digital gates catch prohibited transfer, premises-free cases can reach a condition status, and hybrid sales are counted once. Verify the buyer can share a brief without exposing restricted broker material. |
 | R-MY · Malaysian pilot | After source review, select one bounded locality and a small category sample. Reuse the shared edition and existing map/list path. Cap import size and record excluded or ambiguous matches. | Verify map, offline list and MCP agree on IDs, attribution and unverified status. Check sampled locations and document coverage gaps. Hold public commercial listings until rights and independent evidence are reviewed. |
@@ -411,7 +429,7 @@ Compare (a) independently evidenced resale and replacement value of transferable
 
 **Go**, **hold** and **no-go** are labels for the buyer’s own rules. Go means the stated conditions for title, operating permissions, transfer rights, handover and price have supporting evidence. Hold means material information or required confirmation is open. No-go flags a failed hard condition, such as a proposed price above the buyer’s documented cap. These labels describe the result of applying the buyer’s criteria. The buyer and their qualified advisers make the transaction decision. Unverified cash flow or material operating rights leave the going-concern ceiling unresolved. A separate asset-only bid needs title, condition and net resale evidence.
 
-In the kiosk fixture the open items are **1. Sales and margin evidence**, **2. Site tenure and assignment**, and **3. Machine title, condition and licensing evidence**. No case-specific purchase ceiling can be calculated from these inputs. Show the applicable fields the buyer can take to their adviser, such as written landlord consent, a dated trading trial, documented POS reconciliation and handover acceptance. Any proposed contingent payment terms are buyer-supplied inputs. When dated evidence arrives, rerun the calculation and show which conditions it affects.
+In the kiosk fixture the open items are **1. Sales and margin evidence**, **2. Site tenure and assignment**, and **3. Machine title and condition**, followed by licensing. No case-specific purchase ceiling can be calculated from these inputs. Show the applicable fields the buyer can take to their adviser, such as written landlord consent, a dated trading trial, documented POS reconciliation and handover acceptance. Any proposed contingent payment terms are buyer-supplied inputs. When dated evidence arrives, rerun the calculation and show which conditions it affects.
 
 **MSME Launch economics.** The self-service pilot is free and runs on existing devices with a $0 provider cap. For the proposed paid review, contribution per delivered brief equals agreed price less reviewer time at its loaded rate and direct fulfilment costs, including the included repricing. Track actual review hours, any agreed fieldwork and travel expenses, turnaround, refunds and cash collection before claiming margin. The kiosk fixture does not describe product economics. Base and downside product costs, margin, runway, demand and collected revenue remain unverified.
 
@@ -440,7 +458,9 @@ In the kiosk fixture the open items are **1. Sales and margin evidence**, **2. S
 
 Use the existing registered lane. Keep files under 600 lines, chunks under 500,000 bytes and initial load within 200,000 gzip bytes. Load private review and MCP views on demand. Record runtime verification, release, deployment and demand separately. Require exact candidate, passing checks, publication authority, enforced CSP and confirmed $0 provider cap before deployment. Unknown quota or spend blocks provider effects. Roll back the private feature independently of the existing directory.
 
-Revision 0.30.0 supersedes 0.29.0. “Stop” now ends a chat that a person is handling. Before, it reached the curator as an ordinary message and the chat could be returned to automatic answers. Built and checked offline. Still open: a test number, invited testers, a real place edition and a store for a Worker.
+Revision 0.31.0 supersedes 0.30.0. It records cycle R1 as built: the deal calculator, the decision gates, the buyer's form, the four deal reads and decision A12. V1, V2 and the fixture cases of V4 pass offline at 360 px and 1280 px. No real deal, seller record or buyer has been involved, so V3, V4 on a real visit and R2 remain open, along with the items under “Not built in R1”.
+
+Revision 0.30.0 superseded 0.29.0. “Stop” now ends a chat that a person is handling. Before, it reached the curator as an ordinary message and the chat could be returned to automatic answers. Built and checked offline. Still open: a test number, invited testers, a real place edition and a store for a Worker.
 
 Revision 0.29.0 superseded 0.28.0. It adds the durable store for receipts and the curator queue, decision A11 and the restart cases in V6, all built and checked offline on one computer. It was not tested through a real power cut. Still open at that revision: a test number, invited testers, a real place edition, a store for a Worker, and “Stop” during a handoff, which reaches the curator as an ordinary message.
 

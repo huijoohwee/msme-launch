@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en-SG">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deal review</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light dark;--page:light-dark(#f3f4f2,#141614);--panel:light-dark(#fff,#1d201e);--ink:light-dark(#1b1f1c,#e9ece9);--soft:light-dark(#5a625c,#a3aba5);
+--line:light-dark(#dcdfda,#333834);--act:light-dark(#17663a,#8bd3a5);--warn:light-dark(#8a4b00,#f0b866);--stop:light-dark(#a3231b,#ff9d94)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+header,main{max-width:1240px;margin:auto;padding:16px 20px}header{padding-bottom:0}
+h1{font-size:22px;margin:0;overflow-wrap:anywhere}h2{font-size:17px;margin:0 0 10px}h3{font-size:15px;margin:16px 0 6px}
+p{margin:4px 0}.soft{color:var(--soft);font-size:14px}.go{color:var(--act)}.hold,.open{color:var(--warn)}.no-go,.failed{color:var(--stop)}.passed{color:var(--act)}
+main{display:grid;gap:16px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+.col{display:grid;gap:16px;min-width:0}section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.verdict{font-size:30px;font-weight:650;line-height:1.2}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0 0}dt{color:var(--soft);font-size:14px}dd{margin:0;font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+ol{padding-left:22px;margin:8px 0}li{margin:8px 0}
+.wide{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:8px 10px 8px 0;border-top:1px solid var(--line);vertical-align:top}th{color:var(--soft);font-weight:500}thead th{border-top:0}.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+button{font:inherit;color:var(--act);background:transparent;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:6px 14px;cursor:pointer}
+button.main{background:var(--act);color:var(--panel);border-color:var(--act)}button:hover{border-color:var(--act)}button:disabled{opacity:.5;cursor:default}
+:is(button,input,select,textarea,summary,a):focus-visible{outline:2px solid var(--act);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+fieldset{border:0;border-top:1px solid var(--line);margin:14px 0 0;padding:12px 0 0;min-width:0}legend{font-weight:600;padding:0 8px 0 0;font-size:15px}
+.fields{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));align-items:end}
+label{display:grid;gap:4px;font-size:14px;color:var(--soft)}label.tick{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--ink)}.tick input{width:20px;min-height:20px}
+input,select,textarea{width:100%;min-width:0;font:inherit;padding:8px 10px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--page);color:var(--ink)}.full{grid-column:1/-1}
+details{border-top:1px solid var(--line)}summary{cursor:pointer;min-height:44px;padding:10px 0}summary b{font-weight:600}.record{border-left:3px solid var(--line);padding:2px 0 2px 12px;margin:10px 0;overflow-wrap:anywhere}.record.old{opacity:.65}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,monospace;background:var(--page);border-radius:8px;padding:12px;max-height:420px;overflow:auto;margin:10px 0 0}
+/* Messages stay in view, because the buttons that cause them are far down the page. */
+#status:not(:empty){position:fixed;z-index:1;left:50%;translate:-50%;bottom:14px;width:max-content;max-width:calc(100vw - 28px);background:var(--ink);color:var(--panel);border-radius:8px;padding:10px 16px;margin:0}#status.bad{border-left:6px solid light-dark(#ff9d94,#a3231b)}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}header,main{padding-left:14px;padding-right:14px}}
+@media(max-width:480px){section{padding:14px 12px}table{font-size:14px}th,td{padding-right:6px}:is(th,td):last-child{padding-right:0}.num{white-space:normal}dl{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}}
+</style>
+</head>
+<body>
+<header><h1 id="name">Deal review</h1><p class="soft" id="about"></p><p id="status" role="status"></p></header>
+<main>
+  <div class="col">
+    <section aria-labelledby="h-decision"><h2 id="h-decision">Where this deal stands</h2><div id="decision"></div></section>
+    <section aria-labelledby="h-last" id="last" hidden><h2 id="h-last" tabindex="-1"></h2><div id="last-body"></div></section>
+    <section aria-labelledby="h-conditions"><h2 id="h-conditions">Conditions and evidence</h2><div id="conditions"></div></section>
+    <section aria-labelledby="h-record"><h2 id="h-record">Add a record</h2><form id="record"></form></section>
+  </div>
+  <div class="col">
+    <section aria-labelledby="h-numbers"><h2 id="h-numbers">What the numbers say</h2><div id="numbers"></div></section>
+    <section aria-labelledby="h-inputs"><h2 id="h-inputs">Your inputs</h2><form id="inputs"></form></section>
+    <section aria-labelledby="h-options"><h2 id="h-options">Buying against the alternatives</h2><div id="options"></div></section>
+    <section aria-labelledby="h-brief"><h2 id="h-brief">Decision brief</h2><p class="soft">This is everything the file contains. Private notes and references are left out.</p>
+      <details><summary>Preview the brief</summary><pre id="brief" tabindex="0"></pre></details><div class="row"><button type="button" id="download">Download brief</button></div></section>
+  </div>
+</main>
+<script type="module">
+const $ = id => document.getElementById(id);
+const make = (tag, props = {}, ...children) => { const node = Object.assign(document.createElement(tag), props); node.append(...children.filter(child => child !== null && child !== undefined)); return node; };
+const VERDICT = {go: 'Go', hold: 'Hold', 'no-go': 'No-go'}, WORD = {passed: 'Settled', open: 'Open', failed: 'Failed', 'not applicable': 'Not applicable'}, FINDING = {supports: 'Supports', contradicts: 'Contradicts', unclear: 'Unclear'};
+let state, busy = false;
+const money = value => value === null ? 'Withheld' : (value < 0 ? '−' : '') + {SGD: 'S$', MYR: 'RM'}[state.deal.currency] + (Math.abs(value) / 100).toLocaleString('en-SG', {minimumFractionDigits: value % 100 ? 2 : 0, maximumFractionDigits: 2});
+const payback = ({month, steadyMonths, reason}) => month !== null ? (steadyMonths ?? month) + ' months' : {'no-price': 'Enter a price', 'no-payback': 'No payback', 'term-ends-first': 'Not before the term ends', 'over-ten-years': 'Over ten years'}[reason];
+const channelName = id => state.deal.channels.find(row => row.id === id)?.name ?? id;
+const perDay = target => target.channels ? target.channels.map(row => row.unitsPerDay + ' a day' + (target.channels.length > 1 ? ' · ' + channelName(row.channel) : '')).join(', ') + (target.reason ? ' (above capacity)' : '') : 'Not possible at this margin';
+const fact = (name, value) => make('div', {}, make('dt', {textContent: name}), make('dd', {textContent: value}));
+const fill = (node, ...children) => node.replaceChildren(...children.filter(child => child !== null));
+const table = (heads, rows, numeric = []) => make('div', {className: 'wide'}, make('table', {}, make('thead', {}, make('tr', {}, ...heads.map((head, i) => make('th', {scope: 'col', textContent: head, className: numeric.includes(i) ? 'num' : ''})))),
+  make('tbody', {}, ...rows.map(cells => make('tr', {}, ...cells.map((cell, i) => make(i ? 'td' : 'th', {...(i ? {} : {scope: 'row'}), className: numeric.includes(i) ? 'num' : ''}, cell)))))));
+let clear;
+function say(message, bad = false) { clearTimeout(clear); $('status').textContent = message; $('status').className = bad ? 'bad' : ''; if (!bad) clear = setTimeout(() => { $('status').textContent = ''; }, 8000); }
+
+async function post(path, body) {
+  if (busy) return null; busy = true;
+  try {
+    const response = await fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}), data = await response.json();
+    if (!response.ok) throw Error(data.code === 'stale-revision' ? data.error + ' Reload the page to see it, then make your change again.' : data.error);
+    return data;
+  } catch (error) { say('Not saved. ' + error.message, true); return null; } finally { busy = false; }
+}
+
+// ---- Input form. It mirrors the dossier, so what is shown is what is saved.
+const field = (name, value, props = {}) => make('label', {className: props.full ? 'full' : ''}, name, make('input', {type: 'number', min: '0', step: 'any', inputMode: 'decimal', required: true, ...props.input, value: value ?? ''})); // The type comes first: a number field drops text.
+const words = (name, value, props = {}) => field(name, value, {...props, input: {type: 'text', inputMode: 'text', maxLength: 80, ...props.input}});
+const choice = (name, options, value) => make('label', {}, name, make('select', {}, ...Object.entries(options).map(([id, text]) => make('option', {value: id, textContent: text, selected: id === value}))));
+const tick = (name, checked) => { const box = make('input', {type: 'checkbox', checked}); return make('label', {className: 'tick'}, box, name); };
+const control = label => label.querySelector('input,select,textarea');
+const amount = label => { const {value} = control(label); return value === '' ? null : Math.round(Number(value) * 100); };
+const count = label => { const {value} = control(label); return value === '' ? null : Number(value); };
+const typed = label => control(label).value.trim();
+const dollars = value => value === null ? '' : value / 100;
+const freeId = (stem, taken) => { let n = 1; while (taken.includes(stem + '-' + n)) n += 1; return stem + '-' + n; };
+const optional = {input: {required: false}};
+const group = (name, ...children) => make('fieldset', {}, make('legend', {textContent: name}), make('div', {className: 'fields'}, ...children));
+let collect;
+
+function inputForm(deal) {
+  const general = {name: words('Name of this deal', deal.name, {full: true}), structure: choice('You are buying', {assets: 'The assets', shares: 'The company'}, deal.structure), currency: choice('Currency', {SGD: 'Singapore dollars', MYR: 'Malaysian ringgit'}, deal.currency),
+    askingCents: field('Asking price', dollars(deal.askingCents)), capCents: field('Your cap', dollars(deal.capCents), optional), targetMonths: field('Repay within, months', deal.targetMonths, {input: {min: '1', step: '1'}}),
+    termMonths: field('Secured term left, months', deal.termMonths, {input: {required: false, step: '1'}}), usesPremises: tick('Uses premises, storage or pickup', deal.usesPremises)};
+  const channels = [], fixed = [], quotes = [], holder = make('div'), costs = make('div'), offers = make('div');
+  const removable = (rows, row, minimum) => make('button', {type: 'button', textContent: 'Remove', onclick: () => { if (rows.length <= minimum) return say('Keep at least one.', true); rows.splice(rows.indexOf(row), 1); row.node.remove(); }});
+  function addChannel(channel) {
+    const row = {source: channel, name: words('Channel', channel.name), kind: choice('Where it sells', {premises: 'At premises', online: 'Online'}, channel.kind), price: field('Price per sale', dollars(channel.priceCents)), unit: field('Cost per sale', dollars(channel.unitCostCents)),
+      acquisition: field('Marketing per sale', dollars(channel.acquisitionCents)), fee: field('Fees, %', channel.feeBp / 100, {input: {max: '100'}}), returns: field('Returned, %', channel.returnsBp / 100, {input: {max: '100'}}), days: field('Open days a month', channel.openDays, {input: {max: '31'}}),
+      down: field('Downtime, %', channel.downtimeBp / 100, {input: {max: '100'}}), cap: field('Most it can do a day', channel.capacityPerDay, optional), low: field('Sales a day, low', channel.unitsPerDay.low), base: field('Sales a day, base', channel.unitsPerDay.base), high: field('Sales a day, high', channel.unitsPerDay.high)};
+    const {source, ...labels} = row; channels.push(row); row.node = group('Sales channel', ...Object.values(labels), removable(channels, row, 1)); holder.append(row.node);
+  }
+  function addCost(cost) { const [step] = cost.steps, row = {source: cost, name: words('Cost', cost.name), monthly: field('A month', dollars(cost.monthlyCents)), later: field('Later, a month', step ? dollars(step.monthlyCents) : '', optional), from: field('Starting in month', step?.month, {input: {required: false, min: '2', max: '120', step: '1'}})};
+    const pair = () => { for (const [one, other] of [[row.later, row.from], [row.from, row.later]]) control(one).required = control(other).value !== ''; }; for (const label of [row.later, row.from]) control(label).oninput = pair; fixed.push(row); row.node = make('div', {className: 'fields', style: 'margin-top:8px', role: 'group', ariaLabel: cost.name || 'New cost'}, row.name, row.monthly, row.later, row.from, removable(fixed, row, 0)); costs.append(row.node); }
+  function addQuote(quote) {
+    const row = {source: quote, kind: choice('Alternative', {resale: 'Resale value of the assets', replacement: 'Same equipment, installed', standalone: 'Your own setup'}, quote.kind), amount: field('Quote', dollars(quote.cents)), date: field('Quote date', quote.date, {input: {type: 'date'}}),
+      includes: words('What it includes, separated by commas', quote.includes.join(', '), {full: true, input: {maxLength: 900}}), reference: words('Where the quote is kept', quote.reference, {full: true, input: {required: false, maxLength: 200}})};
+    const {source, ...labels} = row; quotes.push(row); row.node = group('Quote', ...Object.values(labels), removable(quotes, row, 0)); offers.append(row.node);
+  }
+  deal.channels.forEach(addChannel); deal.fixed.forEach(addCost); deal.options.forEach(addQuote);
+  const other = {setupCents: field('Setup', dollars(deal.other.setupCents)), workingCapitalCents: field('Stock, deposit and float', dollars(deal.other.workingCapitalCents)), exitCents: field('Cost to leave', dollars(deal.other.exitCents)),
+    capexCents: field('Repairs a month', dollars(deal.other.capexCents)), taxCents: field('Tax a month', dollars(deal.other.taxCents)), debtCents: field('Loan a month', dollars(deal.other.debtCents))};
+  const settled = {on: tick('I have settled sales for a full period', Boolean(deal.settled)), months: field('Months covered', deal.settled?.months ?? 1), received: field('Money received', dollars(deal.settled?.receivedCents ?? 0)), twice: field('Sales counted twice', dollars(deal.settled?.countedTwiceCents ?? 0))};
+  const claimed = deal.channels.map(channel => [channel.id, field('Recorded sales · ' + channel.name, dollars(deal.settled?.channels.find(row => row.channel === channel.id)?.cents ?? 0))]);
+  const period = make('div', {className: 'fields', hidden: !deal.settled}, settled.months, settled.received, settled.twice, ...claimed.map(([, label]) => label));
+  const gate = () => { period.hidden = !control(settled.on).checked; for (const input of period.querySelectorAll('input')) input.disabled = period.hidden; };
+  control(settled.on).onchange = gate; gate();
+  collect = () => {
+    const ids = channels.map(row => row.source.id);
+    return {name: typed(general.name), structure: typed(general.structure), currency: typed(general.currency), askingCents: amount(general.askingCents), capCents: amount(general.capCents), targetMonths: count(general.targetMonths), termMonths: count(general.termMonths), usesPremises: control(general.usesPremises).checked,
+      channels: channels.map(row => ({...row.source, name: typed(row.name), kind: typed(row.kind), priceCents: amount(row.price), unitCostCents: amount(row.unit), acquisitionCents: amount(row.acquisition), feeBp: amount(row.fee), returnsBp: amount(row.returns), openDays: count(row.days), downtimeBp: amount(row.down),
+        capacityPerDay: count(row.cap), unitsPerDay: {low: count(row.low), base: count(row.base), high: count(row.high)}})),
+      fixed: fixed.map(row => ({...row.source, name: typed(row.name), monthlyCents: amount(row.monthly), steps: count(row.from) === null ? [] : [{month: count(row.from), monthlyCents: amount(row.later)}, ...row.source.steps.slice(1)]})), other: Object.fromEntries(Object.entries(other).map(([key, label]) => [key, amount(label)])),
+      settled: control(settled.on).checked ? {months: count(settled.months), receivedCents: amount(settled.received), countedTwiceCents: amount(settled.twice), channels: claimed.filter(([id]) => ids.includes(id)).map(([channel, label]) => ({channel, cents: amount(label)}))} : null,
+      options: quotes.map(row => ({...row.source, kind: typed(row.kind), cents: amount(row.amount), date: typed(row.date), reference: typed(row.reference), includes: [...new Set(typed(row.includes).split(',').map(item => item.trim()).filter(Boolean))]}))};
+  };
+  const units = {low: 0, base: 0, high: 0}, now = new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Singapore'});
+  const add = (text, run) => make('button', {type: 'button', textContent: text, onclick: run});
+  $('inputs').replaceChildren(make('div', {className: 'fields'}, ...Object.values(general)), holder,
+    make('div', {className: 'row'}, add('Add a sales channel', () => addChannel({id: freeId('channel', channels.map(row => row.source.id)), name: '', kind: 'online', priceCents: 0, unitCostCents: 0, acquisitionCents: 0, feeBp: 0, returnsBp: 0, openDays: 30, downtimeBp: 0, capacityPerDay: null, unitsPerDay: units}))),
+    make('fieldset', {}, make('legend', {textContent: 'Fixed costs a month'}), costs, make('div', {className: 'row'}, add('Add a fixed cost', () => addCost({id: freeId('cost', fixed.map(row => row.source.id)), name: '', monthlyCents: 0, steps: []})))),
+    group('Other money', ...Object.values(other)), make('fieldset', {}, make('legend', {textContent: 'Money actually received'}), settled.on, period),
+    make('fieldset', {}, make('legend', {textContent: 'Quotes for the alternatives'}), offers, make('div', {className: 'row'}, add('Add a quote', () => addQuote({id: freeId('quote', quotes.map(row => row.source.id)), kind: 'replacement', cents: 0, date: now, reference: '', includes: []})))),
+    make('div', {className: 'row'}, make('button', {className: 'main', textContent: 'Save as a new revision'}), make('button', {type: 'button', id: 'try', textContent: 'Try without saving', onclick: attempt})), make('div', {id: 'draft', role: 'status'}));
+}
+function changes() {
+  const next = collect();
+  return Object.entries(next).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(state.deal[key])).map(([input, value]) => ({input, value}));
+}
+async function attempt() {
+  if (!$('inputs').reportValidity()) return;
+  const list = changes(); if (!list.length) return say('Nothing has changed yet.');
+  const data = await post('/try', {revision: state.deal.revision, changes: list});
+  if (data) { $('draft').replaceChildren(make('h3', {textContent: 'Draft, not saved'}), difference(data.repriced)); say('Draft worked out. Nothing is saved.'); }
+}
+$('inputs').onsubmit = async event => {
+  event.preventDefault();
+  const list = changes(); if (!list.length) return say('Nothing has changed yet.');
+  const data = await post('/save', {revision: state.deal.revision, changes: list});
+  if (data) { render(data, 'inputs'); say('Saved as revision ' + data.deal.revision + '.'); $('h-last').focus(); }
+};
+function difference({before, after, moved}) {
+  const steps = value => value.channels ? value.channels.map(row => row.unitsPerDay).join(' + ') + ' a day' : 'Not possible';
+  return make('div', {}, table(['', 'Before', 'After'], [['Base result a month', money(before.resultCents), money(after.resultCents)], ['Break-even', steps(before.breakEven), steps(after.breakEven)], ['Payback', payback(before.payback), payback(after.payback)],
+    ['Ceiling if inputs hold', money(before.ifInputsHoldCents), money(after.ifInputsHoldCents)], ['Supported ceiling', money(before.supportedCeilingCents), money(after.supportedCeilingCents)], ['Decision', VERDICT[before.decision], VERDICT[after.decision]]], [1, 2]),
+    make('p', {className: 'soft', textContent: moved.length ? 'Conditions moved: ' + moved.map(row => row.name + ', ' + WORD[row.from].toLowerCase() + ' to ' + WORD[row.to].toLowerCase()).join('; ') + '.' : 'No condition moved.'}));
+}
+
+// ---- Evidence form.
+let writing = false;
+$('record').oninput = () => { writing = true; };
+function recordForm(condition = 'cash') {
+  writing = false;
+  const {labels, deal} = state, {price, ...conditions} = labels.conditions, applies = Object.fromEntries(Object.entries(conditions).filter(([id]) => state.assessment.conditions.some(row => row.id === id)));
+  const form = {condition: choice('Condition', applies, condition), kind: choice('What kind', labels.kinds, 'statement'), issuer: choice('Who it comes from', labels.issuers, 'seller'), finding: choice('What it says', {supports: 'Supports the claim', contradicts: 'Contradicts it', unclear: 'Unclear'}, 'supports'),
+    date: field('Date', new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Singapore'}), {input: {type: 'date'}}), from: field('Observed from', '', {input: {type: 'datetime-local'}}), to: field('Observed to', '', {input: {type: 'datetime-local'}}), count: field('Count, if any', '', optional),
+    confirmed: tick('Confirmed directly with whoever issued it', false), disputed: tick('Its authenticity is in doubt', false), relationship: words('Their link to the deal, including any payment', '', {full: true, input: {required: false, maxLength: 200}}),
+    note: make('label', {className: 'full'}, 'What was seen or said', make('textarea', {rows: 3, maxLength: 1000})), reference: words('Where the record is kept', '', {full: true, input: {required: false, maxLength: 200}}), replaces: make('div', {className: 'full'}), share: tick('Include these details in the brief and for assistants', false)};
+  const update = () => {
+    const seen = typed(form.kind) === 'observation', paper = typed(form.kind) === 'document';
+    for (const label of [form.from, form.to, form.count]) { label.hidden = !seen; control(label).disabled = !seen; }
+    form.confirmed.hidden = !paper; if (!paper) control(form.confirmed).checked = false;
+    const others = deal.evidence.filter(row => row.condition === typed(form.condition) && !state.evidence.find(item => item.id === row.id).replacedBy);
+    form.replaces.replaceChildren(...(others.length ? [make('span', {className: 'soft', textContent: 'This settles or corrects:'}), ...others.map(row => { const label = tick(row.id + ' · ' + labels.issuers[row.issuer], false); label.dataset.id = row.id; return label; })] : []));
+  };
+  control(form.condition).onchange = update; control(form.kind).onchange = update; update();
+  $('record').replaceChildren(make('div', {className: 'fields'}, ...Object.values(form)), make('div', {className: 'row'}, make('button', {className: 'main', textContent: 'Add record'})));
+  $('record').onsubmit = async event => {
+    event.preventDefault();
+    const seen = typed(form.kind) === 'observation', {deal} = state, id = freeId(typed(form.condition), deal.evidence.map(row => row.id));
+    const data = await post('/save', {revision: deal.revision, evidence: [{id, condition: typed(form.condition), kind: typed(form.kind), issuer: typed(form.issuer), finding: typed(form.finding), confirmed: control(form.confirmed).checked, disputed: control(form.disputed).checked, date: typed(form.date),
+      window: seen ? {from: typed(form.from), to: typed(form.to)} : null, count: seen ? count(form.count) : null, relationship: typed(form.relationship), reference: typed(form.reference), note: typed(form.note), access: control(form.share).checked ? 'share' : 'private',
+      replaces: [...form.replaces.querySelectorAll('label')].filter(label => control(label).checked).map(label => label.dataset.id)}]});
+    if (data) { const at = typed(form.condition); render(data, 'record'); say('Added ' + id + '. Saved as revision ' + data.deal.revision + '.'); const shown = document.querySelector('#conditions [data-id="' + at + '"]'); shown.open = true; shown.querySelector('summary').focus(); }
+  };
+}
+function record(row) {
+  const when = row.window ? row.window.from.replace('T', ' ') + ' to ' + row.window.to.replace('T', ' ') : row.date;
+  return make('div', {className: 'record' + (row.replacedBy ? ' old' : '')}, make('p', {}, make('b', {textContent: FINDING[row.finding]}), ' · ' + state.labels.kinds[row.kind] + ' · ' + row.issuedBy + ' · ' + when + (row.count === null ? '' : ' · count ' + row.count)),
+    row.note ? make('p', {textContent: row.note}) : null, make('p', {className: 'soft', textContent: [row.limits, row.relationship && 'Link to the deal: ' + row.relationship + '.', row.disputed && 'Authenticity in doubt.', row.replacedBy && 'Replaced by ' + row.replacedBy + '.', row.reference && 'Kept at ' + row.reference + '.', row.access === 'private' ? 'Details kept private.' : 'Details can be shared.', row.id].filter(Boolean).join(' ')}));
+}
+
+/** Saving one form leaves unsaved words in the other alone. */
+function render(next, from = null) {
+  const open = new Set([...document.querySelectorAll('#conditions details[open]')].map(node => node.dataset.id));
+  state = next; const {deal, economics: model, assessment: review} = state, item = id => review.conditions.find(row => row.id === id);
+  $('name').textContent = deal.name; document.title = deal.name + ' · Deal review';
+  $('about').textContent = (deal.sample ? 'Fictional example. ' : '') + 'Revision ' + deal.revision + '. ' + (state.saved ? 'Saved on this computer.' : 'Not saved to a file. It is lost when the program stops.') + ' Nothing is sent anywhere.';
+  fill($('decision'), make('p', {className: 'verdict ' + review.decision, textContent: VERDICT[review.decision]}), make('p', {className: 'soft', textContent: 'By your own conditions. You decide whether to proceed.'}),
+    make('dl', {}, fact('Asking price', money(deal.askingCents)), fact('Supported ceiling', money(review.ceiling.cents)), fact('Your cap', deal.capCents === null ? 'Not set' : money(deal.capCents))),
+    review.ceiling.cents === null ? make('p', {className: 'soft', textContent: 'The ceiling is withheld until these are settled: ' + review.ceiling.withheldBy.map(id => item(id).name).join(', ') + '.'}) : null,
+    ...(review.unresolved.length ? [make('h3', {textContent: 'Resolve first'}), make('ol', {}, ...review.unresolved.map(id => make('li', {}, make('b', {textContent: item(id).name + '. '}), item(id).why + ' ' + item(id).next)))] : []));
+  $('last').hidden = !state.last; if (state.last) { $('h-last').textContent = 'What revision ' + state.last.to + ' changed'; $('last-body').replaceChildren(difference(state.last)); }
+  $('conditions').replaceChildren(...review.conditions.map(row => { const rows = state.evidence.filter(entry => entry.condition === row.id);
+    const node = make('details', {open: open.has(row.id)}, make('summary', {}, make('b', {textContent: row.name}), ' · ', make('span', {className: row.status, textContent: WORD[row.status]}), rows.length ? ' · ' + rows.length + (rows.length === 1 ? ' record' : ' records') : ''),
+      row.why ? make('p', {textContent: row.why}) : null, row.next ? make('p', {className: 'soft', textContent: 'Next: ' + row.next}) : null, ...rows.map(record),
+      row.id === 'price' ? null : make('div', {className: 'row', style: 'margin-bottom:12px'}, make('button', {type: 'button', textContent: 'Add a record', onclick: () => { recordForm(row.id); $('h-record').scrollIntoView(); control($('record')).focus({preventScroll: true}); }})));
+    node.dataset.id = row.id; return node; }), ...review.notApplicable.map(row => make('p', {className: 'soft', textContent: row.name + ' does not apply. ' + row.why})));
+  const {low, base, high} = model.scenarios, all = [low, base, high], top = model.exposures[0], settled = review.reconciliation;
+  fill($('numbers'), table(['A month', 'Low', 'Base', 'High'], [['Sales', ...all.map(row => money(row.salesCents))], ['Costs per sale', ...all.map(row => money(row.variableCents))], ['Fixed costs', ...all.map(row => money(row.fixedCents))], ['Result', ...all.map(row => money(row.resultCents))],
+      ...(all.some(row => row.cashCents !== row.resultCents) ? [['Cash after repairs, tax and loan', ...all.map(row => money(row.cashCents))]] : []), ['Payback', ...all.map(row => payback(row.payback))]], [1, 2, 3]),
+    make('dl', {}, fact('Break-even', perDay(model.breakEven)), fact('Repay in ' + model.targetMonths + ' months', perDay(model.forTarget)), fact('Ceiling if inputs hold', money(model.ifInputsHold.base.cents))),
+    top ? make('p', {textContent: 'Biggest exposure: ' + top.change + (deal.channels.length > 1 && top.input.startsWith('channels.') ? ' in ' + channelName(top.input.split('.')[1]) : '') + ' takes the base result to ' + money(top.resultCents) + '.'}) : null,
+    model.mixShift ? make('p', {textContent: 'Break-even assumes the base sales mix. Moving a tenth of sales from ' + channelName(model.mixShift.from) + ' to ' + channelName(model.mixShift.to) + ' changes the month by ' + money(model.mixShift.effectCents) + '.'}) : null,
+    settled.status === 'missing' ? null : make('p', {textContent: 'Received ' + money(settled.receivedCents) + ' over ' + settled.months + ' months against ' + money(settled.claimedCents) + ' of recorded sales. ' + (settled.reason ? item('cash').why : 'They match within 1%.')}),
+    make('details', {}, make('summary', {textContent: 'How this is worked out'}), ...model.basis.map(line => make('p', {className: 'soft', textContent: line}))));
+  const {options, missing} = state.options;
+  $('options').replaceChildren(make('p', {}, 'Asking price ' + money(deal.askingCents) + '. Repaying it in ' + deal.targetMonths + ' months takes ' + money(state.options.needsMonthlyCents) + ' of cash a month.'),
+    ...(options.length ? [table(['Alternative', 'Quote', 'Against asking', 'Leaves out'], options.map(row => [row.name + ' · ' + row.date, money(row.cents), money(row.differenceCents), row.leavesOut.join(', ') || 'Nothing listed']), [1, 2])] : []),
+    ...(missing.length ? [make('p', {className: 'soft', textContent: 'No quote yet for: ' + missing.map(row => row.name.toLowerCase()).join('; ') + '.'})] : []));
+  $('brief').textContent = state.brief; if (from !== 'record') inputForm(deal); if (from !== 'inputs' || !writing) recordForm();
+}
+$('download').onclick = () => {
+  const url = URL.createObjectURL(new Blob([state.brief], {type: 'text/markdown'})), link = make('a', {href: url, download: state.deal.id + '-r' + state.deal.revision + '-brief.md'});
+  link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); say('Brief downloaded. You choose who receives it.');
+};
+const first = await fetch('/state'), loaded = await first.json();
+if (first.ok) render(loaded); else say(loaded.error, true);
+</script>
+</body>
+</html>
