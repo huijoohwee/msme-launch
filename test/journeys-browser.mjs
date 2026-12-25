@@ -31,6 +31,23 @@ async function checkRouteInView(page, ids, when) {
   assert.fail('Route is covered ' + when + ': ' + JSON.stringify(last));
 }
 
+// Resize while the card is changing size, so its placement runs in the same frame, before the map hears about the new size.
+async function resizeBusyCard(page, size) {
+  await page.evaluate(() => {
+    const card = document.querySelector('#selection');
+    let frames = 0;
+    window.busyCard = true;
+    const tick = () => {
+      card.style.paddingBottom = window.busyCard && ++frames % 2 ? '1px' : '';
+      if (window.busyCard) requestAnimationFrame(tick);
+    };
+    tick();
+  });
+  await page.setViewportSize(size);
+  await page.waitForFunction(height => innerHeight === height, size.height);
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => { window.busyCard = false; requestAnimationFrame(done); }))));
+}
+
 // V5: the map list, drawn line and agent tool agree, offline, by keyboard, on a phone and without WebGL.
 async function checkJourneys(browser, url, expected, {width, svg = false, colorScheme = 'light'}) {
   const ctx = await browser.newContext({viewport: {width, height: width < 500 ? 844 : 900}, hasTouch: width < 500,
@@ -76,10 +93,12 @@ async function checkJourneys(browser, url, expected, {width, svg = false, colorS
     assert.equal(await row.getAttribute('aria-pressed'), 'false');
     if (width < 500) {
       await checkRouteInView(page, ends, 'by a saved walk');
-      await page.setViewportSize({width, height: 640});
-      await checkRouteInView(page, ends, 'on a shorter screen');
-      await page.setViewportSize({width, height: 844});
-      await checkRouteInView(page, ends, 'after the screen grows');
+      for (let turn = 0; turn < 6; turn++) {
+        await resizeBusyCard(page, {width, height: 640});
+        await checkRouteInView(page, ends, 'on a shorter screen');
+        await resizeBusyCard(page, {width, height: 844});
+        await checkRouteInView(page, ends, 'after the screen grows');
+      }
     }
     await row.click();
     assert.equal(await saved.getAttribute('aria-pressed'), 'false');
