@@ -81,11 +81,20 @@ export async function reviewVenues(bytes, manifest, {geo, catalog, areas}, stall
   return {featureCollection, provenance, excluded:{construction}};
 }
 
-export function reviewSnapshot({featureCollection, provenance}) {
+export function venueSnapshot({featureCollection}) {
   const {attribution, features} = featureCollection;
   const listings = features.map(({id, properties, geometry}) => ({
     id, ...properties, coords:geometry.coordinates,
   }));
   listings.sort((a,b) => a.name.localeCompare(b.name, 'en-SG') || a.id.localeCompare(b.id));
-  return {version:2, day:attribution.asOf, sample:false, review:{attribution, withheld:provenance.withheldCount, stalls:provenance.stalls?.linked}, listings};
+  return {version:2, day:attribution.asOf, listings};
+}
+
+/** Who to credit for a venue file, in the order the Info tab and the notice file print them. */
+export function venueCredits({featureCollection, provenance}) {
+  const {units, ...venues} = featureCollection.attribution;
+  const credit = ({source, sourceUrl, licence, licenceUrl}, detail, note) => ({
+    parts:[{text:source, url:sourceUrl}, {text:detail}, {text:licence, url:licenceUrl}], ...(note ? {note} : {})});
+  return [credit(venues, 'Accessed ' + venues.accessedOn), ...(units ? [credit(units, units.asOf,
+    'Directory total of ' + provenance.stalls.linked + ' matched registrations. Current occupancy is unverified.')] : [])];
 }

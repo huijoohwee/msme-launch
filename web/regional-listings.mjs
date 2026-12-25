@@ -35,17 +35,9 @@ export function createRegionalListings({rows, validIds, shortlist, enabled, addC
     return rows.filter(row => !validMalaysiaPoi(row) || ids.has(row.id) ||
       state.savedOnly || state.selected === row.id);
   }
-  return {loadLinked, onRows, onComparisonChange, persist, sourceRows};
-}
-
-/** Files only this computer has. The panel names them so nobody expects the same times elsewhere. */
-export function appendPrivateFiles(content, files = [], el) {
-  for (const {role, id, sourceDate} of files) content.append(el('div', (role === 'streets' ? 'Street network ' : 'File ') + id + ' · ' + sourceDate + ' · Private to this computer', 'agentic-panel-section-description private-file'));
-}
-
-export function appendMalaysiaCredit(content, attribution, el, credit) {
-  const note = el('div', undefined, 'agentic-panel-section-description'), a = attribution;
-  note.append(credit(a.credit, a.attributionUrl), ' · ', credit(a.source, a.sourceUrl),
-    ' · ', credit(a.licence, a.licenceUrl), ' · Malaysian locations are indicative. Zoom in to reveal more POIs.');
-  content.append(note);
+  /** The edition's own records in the order the reader chose, then Malaysian places as the map found them. */
+  function order(list, sort) {
+    return [...sort(list.filter(row => !validMalaysiaPoi(row))), ...list.filter(validMalaysiaPoi)];
+  }
+  return {loadLinked, onRows, onComparisonChange, persist, sourceRows, order};
 }

@@ -9,102 +9,100 @@
   <script type="module" src="./app.js"></script>
 </head>
 <body data-agentic-typography>
-<a class="skip" href="#main">Skip to launches</a>
+<a class="skip" href="#main">Skip to main content</a>
 <a class="skip" href="#results-title">Skip to the list</a>
 <header class="app-bar">
-  <a class="brand" href="#board"><span class="brand-mark"><i data-agentic-design-icon="Rocket"></i></span>MSME Launch</a>
   <div class="agentic-toolbar-dock">
-    <nav class="agentic-toolbar" data-scroll aria-label="Main navigation">
-      <a id="nav-board" class="agentic-toolbar-item" href="#board"><i data-agentic-design-icon="LayoutGrid"></i>Board</a>
-      <a id="nav-directory" class="agentic-toolbar-item" href="#directory"><i data-agentic-design-icon="List"></i>Directory</a>
+    <nav class="agentic-toolbar" data-scroll data-venue-navigation aria-label="Main navigation">
+      <a id="site-home" class="agentic-toolbar-item" href="#map"><i data-agentic-design-icon="Rocket"></i><span class="site-name">MSME Launch</span></a>
+      <a id="nav-board" class="agentic-toolbar-item" href="#board"><i data-agentic-design-icon="List"></i>Board</a>
       <a id="browse-map" class="agentic-toolbar-item" href="#map" aria-label="Browse the map"><i data-agentic-design-icon="Map"></i>Map</a>
       <button id="travel-toggle" type="button" class="agentic-toolbar-item" aria-label="Travel time" title="Travel time" aria-expanded="false" hidden><i data-agentic-design-icon="CalendarClock"></i>Travel</button>
-      <button id="venue-search-toggle" type="button" class="agentic-toolbar-item" data-icon-only aria-label="Search venues" title="Search venues" aria-expanded="false" hidden><i data-agentic-design-icon="Search"></i></button>
-      <button id="venues-toggle" type="button" class="agentic-toolbar-item" data-icon-only aria-label="Listings" title="Listings" hidden><i data-agentic-design-icon="Square"></i></button>
-      <button id="shortlist-toggle" type="button" class="agentic-toolbar-item" aria-label="Shortlist" title="Shortlist" aria-expanded="false" hidden><i data-agentic-design-icon="ListChecks"></i>Shortlist</button>
+      <button id="venue-search-toggle" type="button" class="agentic-toolbar-item" data-icon-only aria-label="Search venues" title="Search venues" aria-expanded="false"><i data-agentic-design-icon="Search"></i></button>
+      <button id="venues-toggle" type="button" class="agentic-toolbar-item" data-icon-only aria-label="Listings" title="Listings"><i data-agentic-design-icon="Square"></i></button>
+      <button id="shortlist-toggle" type="button" class="agentic-toolbar-item" aria-label="Shortlist" title="Shortlist" aria-expanded="false"><i data-agentic-design-icon="ListChecks"></i>Shortlist</button>
       <button id="theme" type="button" class="agentic-toolbar-item" data-icon-only aria-label="Theme: System"><i data-agentic-design-icon="Palette"></i></button>
     </nav>
   </div>
 </header>
 <main id="main" tabindex="-1">
-  <div id="connection" role="status" hidden></div>
-  <div id="workspace" class="workspace">
-    <section class="feed" aria-labelledby="results-title">
-      <div class="panel-heading">
-        <h2 id="results-title" tabindex="-1">Daily launches</h2>
-        <button id="clear-filters" type="button" class="agentic-toolbar-item" hidden>Clear filters</button>
-      </div>
-      <div class="filters agentic-form-controls" id="filters">
-        <label class="search-field">Find an opening <input type="search" id="search" name="q" placeholder="Name or neighbourhood" autocomplete="off"></label>
-        <div id="date-label" class="filter-field"><span aria-hidden="true">Board date</span></div>
-        <label>Category <select id="category" name="category"><option value="">All categories</option></select></label>
-        <label>Area <select id="area" name="area"><option value="">All areas</option></select></label>
-        <div id="since-label" class="filter-field" hidden><span aria-hidden="true">Launched since</span></div>
-        <label id="sort-label" hidden>Sort <select id="sort" name="sort"><option value="launch">Newest launch</option><option value="opened">Opening date</option><option value="name">Name (A–Z)</option></select></label>
-        <button id="map-area-filter" type="button" class="agentic-toolbar-item" aria-pressed="false" hidden><i data-agentic-design-icon="Map"></i>Limit to map area</button>
-        <button id="map-badges-toggle" type="button" class="agentic-toolbar-item touch-action" aria-pressed="false" hidden><i data-agentic-design-icon="Pin"></i>Category badges</button>
-      </div>
-      <p id="phrase-examples" class="phrase-examples" hidden>Try:</p>
-      <form id="browse-discovery" class="board-discovery browse-discovery agentic-form-controls" aria-label="Filter by plain-language brief" hidden></form>
-      <p id="link-notice" role="status" hidden></p>
-      <div id="results"></div>
-    </section>
-    <aside class="side">
+  <div class="agentic-dashboard-layout agentic-base-dashboard-layout">
+    <h1 id="heading" class="visually-hidden">Listings map</h1>
+    <div id="connection" role="status" hidden></div>
+    <div id="workspace">
       <div id="map-dock" hidden>
-        <div id="online-map" hidden>
-          <div id="map-view-choices"></div>
-          <p id="online-map-note">Modern views load tiles from tiles.openfreemap.org when selected, about 1 to 2 MB. That host sees your IP address and the area you view.</p>
-          <p id="online-map-state" role="status"></p>
-          <p id="online-credit" hidden><a href="https://openfreemap.org" rel="noopener noreferrer" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" rel="noopener noreferrer" target="_blank">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer" target="_blank">OpenStreetMap contributors</a></p>
-        </div>
         <p id="map-loading" role="status">Loading the neighbourhood map…</p>
-        <template id="map-credit">
-          <strong>Offline geography</strong><br>
-          Singapore land · Natural Earth (public domain). Planning areas (55) ·
-          <a href="https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view" rel="noopener noreferrer" target="_blank">URA Master Plan 2019</a> ·
-          <a href="https://data.gov.sg/open-data-licence" rel="noopener noreferrer" target="_blank">Singapore Open Data Licence</a><br>
-          Malaysia · Adm 0 country · Adm 1 states and territories (16) · Adm 2 districts (160) · Adm 3 DUN constituencies (600).<br>
-          DUN boundaries are electoral and can cross districts. Select areas in the Area menu or zoom in to explore.<br>
-          <a href="https://github.com/huijoohwee/agentic-geo/blob/86fcf02919d040f64efb741d40272cd161174d4d/docs/malaysia-administrative.md" rel="noopener noreferrer" target="_blank">DOSM sources and Open Data License</a> ·
-          Boundaries are generalized and indicative.
-        </template>
-        <template id="walk-credit"> · Walking paths © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Fix the map</a></template>
       </div>
-      <details id="planning-areas" hidden>
-        <summary>Planning areas</summary>
-        <div id="planning-areas-table"></div>
-      </details>
-      <section id="shortlist"><button id="shortlist-filter" type="button" class="agentic-toolbar-item" aria-pressed="false" hidden><i data-agentic-design-icon="ListChecks"></i>Shortlist only</button></section>
-      <section class="pack-link">
-        <h2>Opening a business?</h2>
-        <p>Prepare a free launch brief or get hands-on help with an Opening Pack.</p>
-        <a href="#opening-pack">Prepare a launch brief <span aria-hidden="true">↗</span></a>
-      </section>
-      <div class="area-panel">
-        <div class="panel-heading"><h2>All neighbourhoods</h2><i data-agentic-design-icon="LocateFixed"></i></div>
-        <div id="overview"></div>
-      </div>
-    </aside>
-  </div>
-  <section id="comparison-tray" class="agentic-comparison-tray comparison-tray" aria-label="Business comparison" hidden></section>
-  <div id="detail-drawer" hidden></div>
-  <section id="pack" hidden aria-label="Prepare a launch brief">
-    <div class="pack-description">
-      <h2>Choose your launch</h2>
-      <p>A free launch includes a dated board entry and a permanent listing. With the Opening Pack, a curator also prepares the opening page, review link and QR, submits a roundup tip, and follows up after seven days.</p>
-      <p>The curator agrees the price with you and confirms the payment before starting. Launch materials are due within 48 hours of complete intake. Editorial coverage is at the editor’s discretion.</p>
     </div>
-    <form id="brief-form" class="agentic-form-controls">
-      <h2>Your launch brief</h2>
-      <label for="brief-service">Service</label><select id="brief-service" name="service"><option>Free launch</option><option>Opening Pack</option></select>
-      <label>Business name <input id="brief-business" name="business" required maxlength="100" autocomplete="organization"></label>
-      <label>Neighbourhood <input id="brief-area" name="area" required maxlength="100"></label>
-      <label>What are you opening? <textarea id="brief-summary" name="summary" required maxlength="600" rows="3"></textarea></label>
-      <p>Download the brief and share it with the curator who invited you. These details stay on this device until you choose to share them.</p>
-      <button type="submit">Download launch brief</button>
-      <p id="brief-status" role="status"></p>
-    </form>
-  </section>
+    <section id="comparison-tray" class="agentic-comparison-tray comparison-tray" aria-label="Business comparison" hidden></section>
+    <div id="detail-drawer" hidden>
+      <section class="feed" data-panel-tab="venues" data-panel-label="Listings" data-panel-icon="Square" aria-labelledby="results-title">
+        <div class="panel-heading">
+          <h2 id="results-title" tabindex="-1">Listings</h2>
+          <div class="panel-heading-actions">
+            <a id="all-listings" class="agentic-toolbar-item" href="#map" hidden>All listings</a>
+            <button id="clear-filters" type="button" class="agentic-toolbar-item" hidden>Clear filters</button>
+          </div>
+        </div>
+        <div id="board-dates" hidden><div id="date-label" class="filter-field"><span aria-hidden="true">Board date</span></div></div>
+        <div class="filters agentic-form-controls" id="filters">
+          <label class="search-field">Find a venue <input type="search" id="search" name="q" placeholder="Name or neighbourhood" autocomplete="off"></label>
+          <label>Category <select id="category" name="category"><option value="">All categories</option></select></label>
+          <label>Area <select id="area" name="area"><option value="">All areas</option></select></label>
+          <div id="since-label" class="filter-field" hidden><span aria-hidden="true">Launched since</span></div>
+          <label id="sort-label" hidden>Sort <select id="sort" name="sort"><option value="launch">Newest launch</option><option value="opened">Opening date</option><option value="name">Name (A–Z)</option></select></label>
+          <button id="map-area-filter" type="button" class="agentic-toolbar-item" aria-pressed="false" hidden><i data-agentic-design-icon="Map"></i>Limit to map area</button>
+          <button id="map-badges-toggle" type="button" class="agentic-toolbar-item touch-action" aria-pressed="false" hidden><i data-agentic-design-icon="Pin"></i>Category badges</button>
+        </div>
+        <p id="link-notice" role="status" hidden></p>
+        <div id="results"></div>
+        <section class="pack-link" hidden>
+          <h2>Opening a business?</h2>
+          <p>Prepare a free launch brief or get hands-on help with an Opening Pack.</p>
+          <a href="#opening-pack">Prepare a launch brief <span aria-hidden="true">↗</span></a>
+        </section>
+      </section>
+      <section id="shortlist" data-panel-tab="shortlist" data-panel-label="Shortlist" data-panel-icon="ListChecks" hidden><button id="shortlist-filter" type="button" class="agentic-toolbar-item" aria-pressed="false" hidden><i data-agentic-design-icon="ListChecks"></i>Shortlist only</button></section>
+      <section class="venue-credit agentic-panel-tab-layout" data-panel-tab="info" data-panel-label="Info" data-panel-icon="HelpCircle">
+        <div class="agentic-panel-tab-body">
+          <div class="agentic-panel-section-description">Singapore / <span id="edition"></span> · <span id="edition-date"></span></div>
+          <div id="online-map-note" class="agentic-panel-section-description">Modern views load tiles from tiles.openfreemap.org when selected, about 1 to 2 MB. That host sees your IP address and the area you view. <a href="https://openfreemap.org" rel="noopener noreferrer" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" rel="noopener noreferrer" target="_blank">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer" target="_blank">OpenStreetMap contributors</a></div>
+          <div id="info-map-credit" class="source-map-credit agentic-panel-section-description">
+            <strong>Offline geography</strong><br>
+            Singapore land · Natural Earth (public domain). Planning areas (55) ·
+            <a href="https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view" rel="noopener noreferrer" target="_blank">URA Master Plan 2019</a> ·
+            <a href="https://data.gov.sg/open-data-licence" rel="noopener noreferrer" target="_blank">Singapore Open Data Licence</a><br>
+            Malaysia · Adm 0 country · Adm 1 states and territories (16) · Adm 2 districts (160) · Adm 3 DUN constituencies (600).<br>
+            DUN boundaries are electoral and can cross districts. Select areas in the Area menu or zoom in to explore.<br>
+            <a href="https://github.com/huijoohwee/agentic-geo/blob/86fcf02919d040f64efb741d40272cd161174d4d/docs/malaysia-administrative.md" rel="noopener noreferrer" target="_blank">DOSM sources and Open Data License</a> ·
+            Boundaries are generalized and indicative.
+          </div>
+          <template id="walk-credit"> · Walking paths © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Fix the map</a></template>
+          <details id="planning-areas">
+            <summary>Planning areas</summary>
+            <div id="planning-areas-table"></div>
+          </details>
+          <a class="agentic-panel-section-description" href="./NOTICE.txt">Credits</a>
+        </div>
+      </section>
+    </div>
+    <section id="pack" hidden aria-label="Prepare a launch brief">
+      <div class="pack-description">
+        <h2>Choose your launch</h2>
+        <p>A free launch includes a dated board entry and a permanent listing. With the Opening Pack, a curator also prepares the opening page, review link and QR, submits a roundup tip, and follows up after seven days.</p>
+        <p>The curator agrees the price with you and confirms the payment before starting. Launch materials are due within 48 hours of complete intake. Editorial coverage is at the editor’s discretion.</p>
+      </div>
+      <form id="brief-form" class="agentic-form-controls">
+        <h2>Your launch brief</h2>
+        <label for="brief-service">Service</label><select id="brief-service" name="service"><option>Free launch</option><option>Opening Pack</option></select>
+        <label>Business name <input id="brief-business" name="business" required maxlength="100" autocomplete="organization"></label>
+        <label>Neighbourhood <input id="brief-area" name="area" required maxlength="100"></label>
+        <label>What are you opening? <textarea id="brief-summary" name="summary" required maxlength="600" rows="3"></textarea></label>
+        <p>Download the brief and share it with the curator who invited you. These details stay on this device until you choose to share them.</p>
+        <button type="submit">Download launch brief</button>
+        <p id="brief-status" role="status"></p>
+      </form>
+    </section>
+  </div>
 </main>
-<footer><span>MSME Launch</span><a href="./NOTICE.txt">Credits</a></footer>
 </body></html>

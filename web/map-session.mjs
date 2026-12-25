@@ -6,24 +6,19 @@ import {phoneRouteCard} from './map-padding.mjs';
 import {mountGeoViewChoices} from './map-view-choices.mjs';
 import {mountMapFilterOptions, setMapOptionChecked} from './toolbar-controls.mjs';
 export function createMapSession({
-  $, el, button, rows, phone, shortlist, metadata, saveButton, review,
+  $, el, button, rows, phone, shortlist, metadata, saveButton, mapPlaces,
   walkingActions, profileLink, state, onRegionalRows, onDrawResults, onSyncBrowseUrl, onGroup, onShowList, onPanelRequest,
 }) {
-  const onlineState = $('online-map-state'), badgesToggle = $('map-badges-toggle');
+  const badgesToggle = $('map-badges-toggle');
   let mapView = null, mapPanel, loading = null, mapIssue = '', reachOverlay = null, reachLegend;
   let pendingCamera = null, activeWalk = null, pendingWalkTo = null, showBadges = false;
-  let hoveredCardId = null, focusedCardId = null, pinPreviewId = null, wasOffline = false;
-  let phoneFitTimer = 0, phoneSelectionRoomTimer = 0, phoneFitDone = false, autoFit = false, mapInitialized = false;
+  let hoveredCardId = null, focusedCardId = null, pinPreviewId = null;
+  let phoneFitTimer = 0, phoneFitDone = false, autoFit = false, mapInitialized = false;
   let selectionEdge = null, selectionFrame = 0, selectionPlacement = null, compactSelection = null;
   let viewChoices = null, viewNotice = '', malaysiaRequest = 0, regionFocused = false;
-  let needsPhoneSelectionRoom = false, cardPressed = false, followRoute = true, routeBottom = 0;
-  const poi = createMalaysiaPoiSession({review, getView:() => mapView, getState:() => state,
+  let listOffered = false, cardPressed = false, followRoute = true, routeBottom = 0;
+  const poi = createMalaysiaPoiSession({mapPlaces, getView:() => mapView, getState:() => state,
     onRegionalRows, setStatus:text => { if (mapPanel) mapPanel.status.textContent = text; }});
-  document.querySelector('.feed').addEventListener('click', event => {
-    if (!event.isTrusted || !event.target.closest('.phone-bar, .transit-filter')) return;
-    needsPhoneSelectionRoom = false;
-    if (phoneSelectionRoomTimer) { clearTimeout(phoneSelectionRoomTimer); phoneSelectionRoomTimer = 0; }
-  }, true);
   function cancelPhoneFit() {
     if (!autoFit && phoneFitTimer) { clearTimeout(phoneFitTimer); phoneFitTimer = 0; phoneFitDone = true; }
   }
@@ -43,7 +38,7 @@ export function createMapSession({
     if (!width || !height) return;
     const panel = mapPanel.selection, route = activeWalk && phoneRouteCard(viewport), oldLimit = panel.style.maxBlockSize;
     panel.style.maxBlockSize = route ? route.height + 'px' : '';
-    // The sheet or screen changed under a drawn route. A map the reader has moved stays where they put it.
+    // The screen changed under a drawn route. A map the reader has moved stays where they put it.
     if (route && routeBottom && routeBottom !== route.bottom && followRoute) mapView.fitWalk();
     routeBottom = route ? route.bottom : 0;
     const targets = viewport.querySelectorAll('.agentic-map-marker[data-id], [data-place-id]');
@@ -56,23 +51,15 @@ export function createMapSession({
     const pinX = pinBounds.left + pinBounds.width / 2 - bounds.left;
     const pinY = pinBounds.top + pinBounds.height / 2 - bounds.top;
     const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-    let visibleHeight = height;
-    if (phone.matches) {
-      const sheet = document.querySelector('.feed[data-agentic-sheet-position]');
-      const sheetBounds = sheet?.getBoundingClientRect();
-      if (sheetBounds && sheetBounds.top > bounds.top && sheetBounds.top < bounds.bottom) {
-        visibleHeight = clamp(sheetBounds.top - bounds.top, 0, height);
-      }
-    }
     if (compactSelection && (route || compactSelection.id !== state.selected ||
-        compactSelection.width !== width || compactSelection.height !== visibleHeight)) {
+        compactSelection.width !== width || compactSelection.height !== height)) {
       panel.style.inlineSize = ''; compactSelection = null;
     }
     const panelWidth = panel.offsetWidth, panelHeight = panel.offsetHeight, gap = phone.matches ? 54 : 36;
     if (!panelWidth || !panelHeight) return;
     const inset = phone.matches ? 8 : 12;
     const maxLeft = Math.max(inset, width - panelWidth - inset);
-    const maxTop = Math.max(inset, visibleHeight - panelHeight - inset);
+    const maxTop = Math.max(inset, height - panelHeight - inset);
     const rightLeft = pinX + gap;
     const leftLeft = pinX - gap - panelWidth;
     const markers = [...viewport.querySelectorAll('.agentic-map-marker[data-id], .agentic-map-group > .agentic-map-marker--group')]
@@ -101,14 +88,14 @@ export function createMapSession({
     if (rightLeft >= inset && rightLeft <= maxLeft) candidates.push({left: rightLeft, top: centeredTop, side: 'right'});
     if (leftLeft >= inset && leftLeft <= maxLeft) candidates.push({left: leftLeft, top: centeredTop, side: 'left'});
     const centeredLeft = clamp((width - panelWidth) / 2, inset, maxLeft);
-    const hasVerticalRoom = visibleHeight >= panelHeight + inset * 2;
+    const hasVerticalRoom = height >= panelHeight + inset * 2;
     if (hasVerticalRoom) {
       candidates.push({left: centeredLeft, top: clamp(pinY + gap, inset, maxTop), side: 'below'});
       candidates.push({left: centeredLeft, top: clamp(pinY - gap - panelHeight, inset, maxTop), side: 'above'});
     }
     for (const left of [inset, maxLeft]) for (const top of [inset, maxTop])
       candidates.push({left, top, side: 'corner'});
-    const preferredVerticalSide = pinY < visibleHeight / 2 ? 'below' : 'above';
+    const preferredVerticalSide = pinY < height / 2 ? 'below' : 'above';
     const preferredSideFor = side => side === 'below' || side === 'above' ? preferredVerticalSide : preferredSide;
     const coversSelected = candidate => pinX + pinBounds.width / 2 + 4 > candidate.left &&
       pinX - pinBounds.width / 2 - 4 < candidate.left + panelWidth &&
@@ -120,7 +107,7 @@ export function createMapSession({
       Number(a.side !== preferredSideFor(a.side)) - Number(b.side !== preferredSideFor(b.side)));
     const old = selectionPlacement;
     const stable = old && old.id === state.selected && Math.abs(old.pinX - pinX) < 1 && Math.abs(old.pinY - pinY) < 1 &&
-      old.width === width && old.visibleHeight === visibleHeight && old.panelWidth === panelWidth && old.panelHeight === panelHeight &&
+      old.width === width && old.height === height && old.panelWidth === panelWidth && old.panelHeight === panelHeight &&
       old.left >= inset && old.left <= maxLeft && old.top >= inset && old.top <= maxTop && !coversSelected(old) &&
       overlaps(old, controls) <= overlaps(candidates[0], controls) &&
       overlaps(old, groups) <= overlaps(candidates[0], groups);
@@ -128,12 +115,12 @@ export function createMapSession({
     const coversControls = !route && overlaps(candidate, controls);
     if (!compactSelection && panelWidth > 240 && (coversControls || !phone.matches && overlaps(candidate, groups))) {
       panel.style.inlineSize = 'min(15rem, calc(100% - 1rem))';
-      compactSelection = {id: state.selected, width, height: visibleHeight, reason: coversControls ? 'controls' : 'groups'};
+      compactSelection = {id: state.selected, width, height, reason: coversControls ? 'controls' : 'groups'};
       selectionPlacement = null;
       queueSelectionEdge();
       return;
     }
-    // A half-height phone sheet can leave only a narrow gap between a pin and the zoom controls.
+    // A small phone map can leave only a narrow gap between a pin and the zoom controls.
     if (phone.matches && coversControls && compactSelection?.reason === 'controls' && !compactSelection.narrow) {
       panel.style.inlineSize = 'min(12rem, calc(100% - 1rem))';
       compactSelection.narrow = true;
@@ -159,7 +146,7 @@ export function createMapSession({
       return;
     }
     const {left, top} = candidate;
-    selectionPlacement = {id: state.selected, pinX, pinY, width, visibleHeight, panelWidth, panelHeight, left, top};
+    selectionPlacement = {id: state.selected, pinX, pinY, width, height, panelWidth, panelHeight, left, top};
     panel.style.left = Math.round(left) + 'px';
     panel.style.top = Math.round(top) + 'px';
     if (route && panel.style.maxBlockSize !== oldLimit) panel.querySelector('.agentic-map-routes [aria-pressed="true"], .walk-actions [aria-pressed="true"]')?.scrollIntoView({block: 'nearest'});
@@ -183,29 +170,6 @@ export function createMapSession({
   function queueSelectionEdge() {
     if (!selectionFrame) selectionFrame = window.requestAnimationFrame(syncSelectionEdge);
   }
-  function makeSelectionRoom() {
-    if (!needsPhoneSelectionRoom) return;
-    if (!phone.matches || !mapPanel || mapPanel.selection.hidden) { needsPhoneSelectionRoom = false; return; }
-    const sheet = document.querySelector('.feed');
-    if (!sheet?.dataset.agenticSheetPosition) return;
-    if (sheet.contains(document.activeElement) && document.activeElement.closest('.phone-bar, .transit-filter')) {
-      needsPhoneSelectionRoom = false; return;
-    }
-    if (sheet.dataset.agenticSheetPosition === 'collapsed') { needsPhoneSelectionRoom = false; return; }
-    const viewportTop = mapPanel.viewport.getBoundingClientRect().top;
-    const visibleHeight = sheet.getBoundingClientRect().top - viewportTop;
-    if (mapPanel.selection.scrollHeight <= visibleHeight - 24) { needsPhoneSelectionRoom = false; return; }
-    const listToggle = document.querySelector('.phone-bar > button[aria-expanded="true"]');
-    if (listToggle) { listToggle.click(); needsPhoneSelectionRoom = false; }
-  }
-  function queuePhoneSelectionRoom() {
-    if (!needsPhoneSelectionRoom || phoneSelectionRoomTimer) return;
-    phoneSelectionRoomTimer = window.setTimeout(() => {
-      phoneSelectionRoomTimer = 0;
-      makeSelectionRoom();
-      queueSelectionEdge();
-    }, 0);
-  }
   function mountSelectionOverlay() {
     if (!mapPanel || selectionEdge) return;
     const doc = mapPanel.viewport.ownerDocument;
@@ -225,11 +189,9 @@ export function createMapSession({
     for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => cardPressed &&
       window.setTimeout(() => { cardPressed = false; queueSelectionEdge(); }, 50), true);
     if (typeof ResizeObserver === 'function') {
-      const observer = new ResizeObserver(() => { makeSelectionRoom(); queueSelectionEdge(); });
+      const observer = new ResizeObserver(queueSelectionEdge);
       observer.observe(mapPanel.viewport);
       observer.observe(mapPanel.selection);
-      const sheet = document.querySelector('.feed');
-      if (sheet) observer.observe(sheet);
     }
   }
   function fitPhoneMap() {
@@ -254,20 +216,6 @@ export function createMapSession({
       card.toggleAttribute('data-preview', Boolean(pinPreviewId) && card.dataset.id === pinPreviewId);
     }
   }
-  function syncFullMap() {
-    $('workspace').classList.toggle('map-full', Boolean(state.mapMode && !phone.matches && state.fullMap));
-    if (mapPanel) {
-      if (mapPanel.toggle) mapPanel.toggle.hidden = phone.matches;
-      if (mapPanel.expanded !== state.fullMap) mapPanel.setExpanded(state.fullMap);
-    }
-  }
-  function setFullMap(next) {
-    state.fullMap = Boolean(next);
-    syncFullMap();
-    if (review) onPanelRequest(!state.fullMap);
-    if (state.mapMode) mapView?.update(state.visible, state.selected, false);
-  }
-
   // Return focus to the Map menu when the selected pin has moved out of view.
   function dismissSelection() {
     const row = rows.find(item => item.id === state.selected);
@@ -277,7 +225,7 @@ export function createMapSession({
     else mapView.focusPin(row.id);
   }
   function scrollResultIntoView(id) {
-    const list = review ? document.querySelector('.feed') : $('results'), card = document.getElementById('card-' + id);
+    const list = document.querySelector('.feed'), card = document.getElementById('card-' + id);
     if (!card || !list.contains(card) || !list.getClientRects().length) return;
     const item = card.getBoundingClientRect(), frame = list.getBoundingClientRect();
     if (item.top < frame.top || item.height > frame.height) list.scrollTop += item.top - frame.top;
@@ -289,17 +237,16 @@ export function createMapSession({
     detail.classList.toggle('agentic-selection-outline', show);
     if (show) detail.dataset.agenticSelected = 'true'; else delete detail.dataset.agenticSelected;
   }
-  function pick(id, fromMap = false, keepList = false, restoredSelection = false) {
+  function pick(id, fromMap = false) {
     const row = state.visible.find(item => item.id === id && item.coords);
     if (mapPanel?.selection.dataset.id !== (row?.id ?? '')) mapView?.setStreets?.(null);
     if (activeWalk && activeWalk.fromId !== row?.id) { activeWalk = null; mapView?.setWalk(null); }
     state.selected = row?.id ?? null;
     if (state.selected) cancelPhoneFit();
-    needsPhoneSelectionRoom = Boolean(row && !keepList && state.mapMode && phone.matches && (fromMap || restoredSelection));
     for (const card of $('results').children) card.toggleAttribute('data-selected', card.dataset.id === state.selected);
     if (!mapPanel || !mapView) return;
     const detail = mapPanel.selection;
-    showSelection(Boolean(row && state.mapMode && !keepList));
+    showSelection(Boolean(row && state.mapMode));
     if (detail.dataset.id !== (state.selected ?? '')) {
       detail.replaceChildren();
       detail.dataset.id = state.selected ?? '';
@@ -312,32 +259,22 @@ export function createMapSession({
         const info = el('div'); info.append(metadata(row), profileLink(row, 'row-title'));
         const actions = el('div', undefined, 'agentic-toolbar agentic-map-selection-actions');
         actions.append(saveButton(shortlist, row), button('Show in list', 'agentic-toolbar-item', () => {
-          if (state.fullMap && !review) setFullMap(false);
           if (!document.getElementById('card-' + row.id)) {
             mapView.focusPin(row.id);
             onDrawResults();
           }
-          if (review) { void onShowList(row.id); return; }
-          if (phone.matches) {
-            needsPhoneSelectionRoom = false;
-            if (phoneSelectionRoomTimer) { clearTimeout(phoneSelectionRoomTimer); phoneSelectionRoomTimer = 0; }
-            showSelection(false);
-            setSelectionEdgeVisible(false);
-            document.querySelector('.phone-bar > button[aria-expanded="false"]')?.click();
-          }
-          document.getElementById('card-' + row.id)?.querySelector('.row-title')?.focus();
+          void onShowList(row.id);
         }));
         const walkOptions = {row, rows, mapView, getActiveWalk: () => activeWalk, getVisible: () => state.visible,
-          onToggleWalk(walk) { activeWalk = activeWalk === walk ? null : walk; followRoute = true; needsPhoneSelectionRoom = Boolean(activeWalk); mapView.setWalk(activeWalk); makeSelectionRoom(); queueSelectionEdge(); detail.dispatchEvent(new Event('walkchange')); onDrawResults(); return activeWalk; }};
+          onToggleWalk(walk) { activeWalk = activeWalk === walk ? null : walk; followRoute = true; mapView.setWalk(activeWalk); queueSelectionEdge(); detail.dispatchEvent(new Event('walkchange')); onDrawResults(); return activeWalk; }};
         detail.append(header, info, actions, walkingActions(walkOptions), journeySection(walkOptions));
       }
     }
-    detail.dispatchEvent(new Event('placeschange')); makeSelectionRoom();
+    detail.dispatchEvent(new Event('placeschange'));
     mapView?.update(state.visible, state.selected, !regionFocused && !poi.automatic && !state.followMap && (autoFit || !mapInitialized));
     if (mapView) mapInitialized = true;
     queueSelectionEdge();
-    queuePhoneSelectionRoom();
-    if (fromMap && row && !phone.matches && !state.fullMap) scrollResultIntoView(row.id);
+    if (fromMap && row && !phone.matches) scrollResultIntoView(row.id);
     if (fromMap && row) detail.querySelector('a')?.focus({preventScroll: true});
   }
   function choose(id, fromMap) {
@@ -347,33 +284,28 @@ export function createMapSession({
   function mapStatus(shown) {
     const located = state.visible.filter(row => row.coords).length;
     if (mapIssue) return mapIssue;
-    if (review && viewNotice) return viewNotice;
-    if (!state.visible.length) return rows.length ? 'No locations match these filters.' : 'Locations appear here when a business is published.';
-    if (!located) return state.followMap && mapView?.inView ? 'Turn off the map-area filter to see businesses without a location.' : 'These businesses have no published location. Browse them in the list.';
-    if (review) return state.followMap && mapView?.inView ? shown.length + ' of ' + located + ' venues in view.' :
-      located + (located === 1 ? ' mapped venue.' : ' mapped venues.');
+    if (viewNotice) return viewNotice;
+    if (!state.visible.length) return state.daily ? 'No mapped launches on this date.' : rows.length ? 'No locations match these filters.' : 'Locations appear here when a business is published.';
+    if (!located) return state.followMap && mapView?.inView ? 'Turn off the map-area filter to see venues without a location.' : 'These venues have no published location. Browse them in the list.';
     const missing = state.visible.length - located;
-    if (state.followMap && mapView?.inView) return shown.length + ' of ' + located + ' mapped businesses in view.' +
-      (missing ? ' Turn off the map-area filter to include ' + missing + ' list-only ' + (missing === 1 ? 'business.' : 'businesses.') : '');
-    const label = mapView?.renderer === 'svg' ? 'Offline directory · SVG fallback · ' : '';
-    return label + located + ' mapped ' + (located === 1 ? 'business' : 'businesses') + (missing ? ' · ' + missing + ' in the list only.' : '.');
+    if (state.followMap && mapView?.inView) return shown.length + ' of ' + located + ' venues in view.' +
+      (missing ? ' Turn off the map-area filter to include ' + missing + ' list-only ' + (missing === 1 ? 'venue.' : 'venues.') : '');
+    return located + (located === 1 ? ' mapped venue' : ' mapped venues') + (missing ? ' · ' + missing + ' in the list only.' : '.') +
+      (mapView?.renderer === 'svg' ? ' Offline directory · SVG fallback.' : '');
   }
   function syncOnline() {
     const off = !navigator.onLine || $('connection').hasAttribute('data-offline');
-    $('online-map').hidden = Boolean(review) || !mapView?.setView || Boolean(mapIssue);
-    viewChoices?.sync(mapView?.viewId ?? 'offline-directory', Boolean(mapView?.setView && !off && !mapIssue));
-    if (off !== wasOffline) { wasOffline = off; onlineState.textContent = off ? 'Unavailable while you are offline.' : ''; }
+    viewChoices?.sync(mapView?.viewId ?? 'offline-directory', !mapView?.setView || mapIssue ? 'Needs WebGL in this browser' : off ? 'Needs a connection' : '');
   }
   function showView() {
-    $('online-credit').hidden = !mapView.online;
     syncOnline(); pick(state.selected); onDrawResults();
   }
   function selectView(id) {
     if (!mapView?.setView || mapView.viewId === id) return;
-    viewNotice = ''; onlineState.textContent = '';
+    viewNotice = '';
     mapView.setView(id, () => {
       viewNotice = 'The online map could not load. Showing the offline map.';
-      onlineState.textContent = viewNotice; showView();
+      showView();
     });
     showView();
   }
@@ -382,10 +314,9 @@ export function createMapSession({
     if (!mapPanel) {
       const {createMapPanel} = await import('map-panel-owner');
       mapPanel = createMapPanel(document, {
-        title: review ? 'Venue locations' : 'Launch locations', fitLabel: 'Fit locations', onFit: () => mapView?.fit(),
-        credit: review ? document.createDocumentFragment() : $('map-credit').content.cloneNode(true), onDismiss: dismissSelection,
+        title: 'Venue locations', fitLabel: 'Fit locations', onFit: () => mapView?.fit(),
+        credit: document.createDocumentFragment(), onDismiss: dismissSelection,
         selectionTarget: 'directory.selection',
-        ...(review ? {} : {toggleLabel: 'Full map', expandedLabel: 'Show list', onToggle: setFullMap}), expanded: state.fullMap,
       });
       mapPanel.element.id = 'map-panel';
       mapPanel.element.dataset.selectionTarget = 'directory.map';
@@ -398,28 +329,23 @@ export function createMapSession({
       mapPanel.selection.setAttribute('aria-label', 'Selected business');
       const autoFitButton = button('Auto-fit', 'agentic-toolbar-item', () => {
         autoFit = !autoFit;
-        autoFitButton.setAttribute(review ? 'aria-checked' : 'aria-pressed', String(autoFit));
+        autoFitButton.setAttribute('aria-checked', String(autoFit));
         cancelPhoneFit();
         if (autoFit) mapView?.fit();
       });
       autoFitButton.setAttribute('aria-label', 'Automatic map fitting');
-      autoFitButton.setAttribute(review ? 'aria-checked' : 'aria-pressed', 'false');
+      autoFitButton.setAttribute('aria-checked', 'false');
       autoFitButton.title = 'Automatically fit locations when filters change';
       const options = document.getElementById('map-options-popup');
-      if (review) {
-        autoFitButton.setAttribute('role', 'menuitemcheckbox'); mapPanel.fit.setAttribute('role', 'menuitem');
-        autoFitButton.prepend(createDesignIcon('Maximize2'));
-        autoFitButton.className = mapPanel.fit.className = menuOptionClassName(false);
-        viewChoices = mountGeoViewChoices(options, {menu: true, onSelect: selectView});
-        options.append(autoFitButton, mapPanel.fit);
-        if (!options.hidden && document.activeElement === $('browse-map')) autoFitButton.focus({preventScroll:true});
-      } else {
-        viewChoices = mountGeoViewChoices($('map-view-choices'), {onSelect: selectView});
-        mapPanel.fit.before(autoFitButton);
-        options.replaceChildren();
-      }
+      autoFitButton.setAttribute('role', 'menuitemcheckbox'); mapPanel.fit.setAttribute('role', 'menuitem');
+      autoFitButton.prepend(createDesignIcon('Maximize2'));
+      autoFitButton.className = mapPanel.fit.className = menuOptionClassName(false);
+      viewChoices = mountGeoViewChoices(options, {onSelect: selectView});
+      options.append(autoFitButton, mapPanel.fit);
+      if (!options.hidden && document.activeElement === $('browse-map')) autoFitButton.focus({preventScroll:true});
       mountMapFilterOptions(options);
-      if (review) mapPanel.element.querySelector('.agentic-map-attribution').remove();
+      // The Info tab holds every credit, so the map keeps its height.
+      mapPanel.element.querySelector('.agentic-map-attribution').remove();
       mountSelectionOverlay();
       reachLegend = el('div', undefined, 'reach-map-legend');
       for (const [name,kind] of [['Origin','origin'],['Walking reach','walk'],['Rail stops','rail'],['Venues','venue']])
@@ -429,7 +355,6 @@ export function createMapSession({
       mapPanel.status.id = 'map-state';
       mapPanel.status.textContent = 'Loading the neighbourhood map…';
       mapPanel.fit.disabled = true;
-      syncFullMap();
       $('map-dock').append(mapPanel.element);
       $('map-loading').hidden = true;
     }
@@ -454,7 +379,7 @@ export function createMapSession({
     }, setPinPreview, onGroup);
     if (showBadges) view.setBadges?.(true);
     view.setReach?.(reachOverlay);
-    if (view.walks.length) (review ? $('info-map-credit') : mapPanel.element.querySelector('.agentic-map-attribution')).append($('walk-credit').content.cloneNode(true));
+    if (view.walks.length) $('info-map-credit').append($('walk-credit').content.cloneNode(true));
     return view;
   }
 
@@ -473,19 +398,16 @@ export function createMapSession({
         followRoute = !camera; mapView.setWalk(activeWalk, !camera && Boolean(activeWalk)); pendingWalkTo = null;
         delete mapPanel.selection.dataset.id;
       }
-      // A filter refresh after Show in list must leave the sheet open for continued input.
-      // A pin click or a navigation with a pending camera selects the map again.
-      const keepList = phone.matches && !hasPendingCamera && mapPanel.selection.hidden &&
-        mapPanel.selection.dataset.id === state.selected;
-      pick(state.selected, false, keepList, hasPendingCamera);
+      pick(state.selected);
       if (camera) mapView.restoreCamera?.(camera);
       $('map-area-filter').hidden = !mapView.inView || Boolean(mapIssue);
       syncOnline(); syncCardPreview(); onDrawResults(); poi.viewport();
       if (!hasPendingCamera && !activeWalk) fitPhoneMap();
     } catch {
       state.followMap = false; pendingCamera = null; onDrawResults();
-      if (review && !mapPanel) $('map-options-popup').textContent = 'Map controls unavailable.';
+      if (!mapPanel) $('map-options-popup').textContent = 'Map controls unavailable.';
       (mapPanel?.status ?? $('map-loading')).textContent = 'Map unavailable. Browse the same businesses in the list.';
+      if (!mapView && !listOffered) { listOffered = true; onPanelRequest(true); }
     }
   }
 
@@ -497,9 +419,6 @@ export function createMapSession({
     syncCardPreview();
   });
   function positionMap() {
-    if (phone.matches) $('workspace').prepend($('map-dock'));
-    else document.querySelector('.side').prepend($('map-dock'));
-    syncFullMap();
     if (state.mapMode) {
       if (phone.matches) {
         phoneFitDone = mapInitialized && !autoFit;
@@ -507,10 +426,6 @@ export function createMapSession({
       }
       mapView?.update(state.visible, state.selected, !regionFocused && !poi.automatic && !state.followMap && autoFit);
       fitPhoneMap();
-      if (phone.matches && state.selected) {
-        needsPhoneSelectionRoom = true;
-        queuePhoneSelectionRoom();
-      }
     }
   }
 
@@ -527,10 +442,8 @@ export function createMapSession({
       if (view.online) selectView('offline-directory');
       cancelPhoneFit(); phoneFitDone = true; regionFocused = true;
       view.focusRegion(region);
-      if (review?.malaysiaPoi) {
-        if (phone.matches && stateName !== 'Singapore') onPanelRequest(false);
-        poi.focus(region);
-      }
+      if (phone.matches && stateName !== 'Singapore') onPanelRequest(false);
+      poi.focus(region);
       if (overview) void view.selectBoundary();
       else view.selectBoundary('Malaysia', region.level,
         constituencyName ?? districtName ?? stateName ?? 'Malaysia', constituencyName || districtName ? stateName : '');
@@ -549,8 +462,7 @@ export function createMapSession({
 
   return {
     focusMalaysia, focusSingapore, focusOverview: name => focusMalaysia(name),
-    pick, choose, refreshMap, syncFullMap, setFullMap, syncOnline, positionMap,
-    notePanelVisible(open) { state.fullMap = !open; syncFullMap(); },
+    pick, choose, refreshMap, syncOnline, positionMap,
     setReach(value) {
       if (value === reachOverlay) return;
       cancelPhoneFit();
@@ -571,7 +483,6 @@ export function createMapSession({
     setPending(camera = null, walkTo = null) { pendingCamera = camera; pendingWalkTo = walkTo; },
     camera: () => (state.mapMode ? mapView?.camera?.() : null),
     walkTo: () => mapView?.walks.includes(activeWalk) ? activeWalk.toId : undefined,
-    panelFocusLink: () => (!mapPanel?.selection.hidden ? mapPanel?.selection.querySelector('a') : null),
     focusPin: id => mapView?.focusPin(id),
     updateTheme: () => mapView?.updateTheme(),
     setHoveredCard(id, clearOnlyFor = null) {

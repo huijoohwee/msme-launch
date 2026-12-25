@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import data from './fixtures/sample-walks.json' with {type:'json'};
 import {ownerImport} from '../scripts/owners.mjs';
 import {editionWalks} from '../web/walks.mjs';
+import {fillSearch, mapOption, saved, showList, showMap, visit} from './fixtures/page.mjs';
 
 export async function checkSavedWalks(listings) {
   const {decodePolyline6ToLngLatPairs}=await ownerImport('agentic-geo','src/routes.mjs');
@@ -40,7 +41,7 @@ async function pan(page,mobile,whileHeld) {
   const canvas=page.locator('#map canvas');
   await canvas.scrollIntoViewIfNeeded();
   const box=await canvas.boundingBox();
-  // On a phone the floating selection card and the list sheet cover the lower map, so drag from the top edge.
+  // On a phone the floating selection card covers the lower map, so drag from the top edge.
   const start={x:box.x+box.width*.2,y:box.y+box.height*(mobile?.05:.45)};
   const dx=box.width*.65;
   if (!mobile) {
@@ -77,15 +78,12 @@ export async function checkMapArea(browser,url,width) {
     const page=await ctx.newPage(), errors=[],outside=[];
     page.on('pageerror',error=>errors.push(error.message));
     page.on('request',r=>{if (/^https?:/.test(r.url()) && !r.url().startsWith(url+'/')) outside.push(r.url());});
-    await page.goto(url+'/#map');
+    await visit(page,url+'/#map');
     const control=page.locator('#map-area-filter');
-    const toggleControl=async()=>{
-      if (!await control.isVisible()) await page.locator('#browse-map').click();
-      await control.click(); await page.keyboard.press('Escape');
-    };
+    const toggleControl=()=>mapOption(page,'Limit to map area','menuitemcheckbox');
     await page.waitForFunction(()=>document.getElementById('map-area-filter')?.hidden===false);
-    await page.evaluate(async()=>{await navigator.serviceWorker.ready; if(!navigator.serviceWorker.controller)
-      await new Promise(done=>navigator.serviceWorker.addEventListener('controllerchange',done,{once:true}));});
+    await saved(page);
+    await showMap(page);
     // Common Loaf and Paper Harbour share a group at the fitted zoom; zoom in until the pin is separate.
     for (let zoom=0; zoom<4 && !await page.getByRole('button',{name:'Select Common Loaf',exact:true}).isVisible(); zoom++)
       await page.getByRole('button',{name:'Zoom in',exact:true}).click();
@@ -138,12 +136,8 @@ export async function checkMapArea(browser,url,width) {
       }:undefined);
       await screenMatches(page);
     }
-    if (width===360) {
-      const list=page.getByRole('button',{name:'List',exact:true});
-      if (await page.locator('.feed').getAttribute('data-agentic-sheet-position')!=='collapsed') await list.click();
-      await page.waitForFunction(()=>document.querySelector('.feed')?.dataset.agenticSheetPosition==='collapsed');
-    }
-    const emptyAreaStatus=page.locator('#map-state').filter({hasText:/^0 of \d+ mapped businesses in view\./});
+    await showMap(page);
+    const emptyAreaStatus=page.locator('#map-state').filter({hasText:/^0 of \d+ venues in view\./});
     await emptyAreaStatus.waitFor({state:'visible',timeout:6000});
     assert.equal(await cards.count(),0);
     assert.equal(await walk.getAttribute('aria-pressed'),'true');
@@ -161,21 +155,17 @@ export async function checkMapArea(browser,url,width) {
     assert.equal(await walk.getAttribute('aria-pressed'),'true');
     await page.getByRole('button',{name:'Show in list'}).click();
     await page.waitForFunction(()=>document.activeElement?.closest('#card-common-loaf'));
-    await page.getByRole('button',{name:'Fit locations'}).click();
+    await mapOption(page,'Fit locations','menuitem');
     await screenMatches(page);
     assert.equal(await cards.count(),5);
     await toggleControl();
     assert.equal(await cards.count(),6);
-    if (width===360) {
-      const list=page.getByRole('button',{name:'List',exact:true});
-      if (await list.getAttribute('aria-expanded')==='false') await list.click();
-      await page.getByRole('searchbox').waitFor({state:'visible'});
-    }
-    await page.getByRole('searchbox').fill('Roving');
+    await fillSearch(page,'Roving'); await page.keyboard.press('Escape');
     assert.equal(await page.getByRole('region',{name:'Selected business'}).isVisible(),false);
     await toggleControl();
     assert.equal(await cards.count(),0);
     await toggleControl();
+    await showList(page);
     await page.locator('#card-roving-repair').waitFor();
     assert.deepEqual(errors,[]); assert.deepEqual(outside,[]);
     console.log(width+'px live drag, zoom, saved route offscreen and offline reload, fit walk, list focus and list-only recovery: passed');

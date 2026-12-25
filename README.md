@@ -1,10 +1,10 @@
 # MSME Launch
 
-Discover independent Singapore openings on a dated board, in a searchable directory or on a local map. Board order is alphabetical, with submission time and slug breaking ties. There is one edition. On your computer it holds approved launches, 123 reviewed Singapore hawker centres with their stall registrations, and Malaysian map places. The public site shows only approved, consented launches, and there are none yet.
+Discover independent Singapore openings on a dated board and on one local map with a searchable list beside it. Board order is alphabetical, with submission time and slug breaking ties. There is one edition. On your computer it holds approved launches, 123 reviewed Singapore hawker centres with their stall registrations, and Malaysian map places. The public site shows only approved, consented launches, and there are none yet.
 
 | Use | Status |
 |---|---|
-| Public launch board, directory and map | Approved Singapore launches with recorded consent. Nothing else is published. |
+| Public launch board, list and map | Approved Singapore launches with recorded consent. Nothing else is published. |
 | Local map, chat and agent tools | Everything above plus reviewed Singapore hawker centres, stall registrations and unverified Malaysian map places. Stays on your computer. |
 | Private venue, stall and transit review | Review local Singapore records, follow individual stalls to their centres and estimate reach from a station. |
 | Private deal review | Test the price of a small business, record evidence and see which conditions are still open. Runs on one computer. See [Review a deal](#review-a-deal-privately). |
@@ -37,13 +37,15 @@ To review your own venue file instead, configure it with `--stalls` and `--rail`
 
 See [Data sources and licences](docs/data-sources.md) for snapshot dates, attribution and coverage.
 
-The review directory accepts any venue category within the supported Singapore planning areas. Use an independently licensed, field-reviewed GeoJSON file kept outside Git. The default profile matches one exact [NEA Hawker Centres download](https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view) under the [Singapore Open Data Licence](https://data.gov.sg/open-data-licence). See [the reviewed digest and dates](data/venues/nea.json). A newer download fails the digest check until the curator checks its licence, schema, status values and dates and updates that manifest.
+The site has one layout for every output: a toolbar, a map and a panel with the **Listings**, **Shortlist** and **Info** tabs. **Board** shows one day’s launches in the same panel. On a phone the map fills the screen and the panel opens over it. Older `#directory` links open the list on the map with the same filters.
+
+The local list accepts any venue category within the supported Singapore planning areas. Use an independently licensed, field-reviewed GeoJSON file kept outside Git. The default profile matches one exact [NEA Hawker Centres download](https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view) under the [Singapore Open Data Licence](https://data.gov.sg/open-data-licence). See [the reviewed digest and dates](data/venues/nea.json). A newer download fails the digest check until the curator checks its licence, schema, status values and dates and updates that manifest.
 
 ```sh
 npm run preview:venues -- /private/centres.geojson
 ```
 
-Open the printed loopback address on port 4189. Directory and Map share the selection, area, category and search filters. The category buttons show dataset totals and the heading shows the filtered total. Open the map once before going offline. This edition uses its own cache under `.cache/venue-review` and retains local browser data. Use a private device. It never writes to the launch records, board, deployment directories or agent tools.
+Open the printed loopback address on port 4189. The list and the map share the selection, area, category and search filters. The category buttons show dataset totals and the heading shows the filtered total. Open the map once before going offline. This edition uses its own cache under `.cache/venue-review` and retains local browser data. Use a private device. It never writes to the launch records, board, deployment directories or agent tools.
 
 ### Link individual stall registrations to centres
 
@@ -88,7 +90,7 @@ npm run dev -- --configure /private/venues.geojson /private/manifest.json --gtfs
 npm run check:transit
 ```
 
-In Directory or Map, open **Travel time**, select **Show only reachable venues**, then search by station name or code, select a stop or move the origin on the map. Change the time limit from 15 to 90 minutes. For example, open `#map?from=EW1&minutes=30`.
+From the list or the map, open **Travel time**, select **Show only reachable venues**, then search by station name or code, select a stop or move the origin on the map. Change the time limit from 15 to 90 minutes. For example, open `#map?from=EW1&minutes=30`.
 The existing search and filters narrow the reachable venues and linked registrations. A stall uses its venue’s position. Back restores the filters. A link from a venue starts at its nearest stop and excludes the initial walk. Older `#transit` links open the same map.
 The map and list work offline once the local service worker finishes installing.
 
@@ -137,7 +139,7 @@ The file is readable only by your user account and is not encrypted. It keeps th
 3. Run `npm run curate` to inspect the Base Kanban queue, area × category table, calendar and withheld fields. An example schedule is `npm run curate -- 2026-12`. A rejected record stays private. Use the ledger to record the reason and obtain the founder's feedback text.
 4. Optional `founderNote` and `openingOffer` each accept `{text, consentRef}`. The review destination accepts `review: {url, consentRef}`. Each entry in `social` takes the same URL shape. Set `withdrawn: true` on a field or listing to suppress it at the next build. See the fictional [sample records](test/fixtures/sample.json) used in tests.
 5. Set `MSME_APPROVED_SOCIAL_HOSTS` to the operator-approved comma-separated exact hostnames when building or querying the live edition. Its default is empty. Review links require a valid HTTPS destination and permission. Only a visitor clicking a link opens the destination. The QR image is generated locally during the build. The sample uses reserved example domains.
-6. Rebuild after each change and at Singapore midnight. Open `#board/YYYY-MM-DD` for a dated archive, `#listing/SLUG` for a permanent listing and `#map` for the synchronized directory map. A saved edition updates when the device reconnects and installs a complete snapshot.
+6. Rebuild after each change and at Singapore midnight. Open `#board/YYYY-MM-DD` for a dated archive, `#listing/SLUG` for a permanent listing and `#map` for the map and its list. A saved edition updates when the device reconnects and installs a complete snapshot.
 
 ## Private concierge ledger
 
@@ -232,7 +234,7 @@ Street journeys, reachable streets, saved walks and Travel reach draw on the off
 ### Shared owner boundaries
 
 - `npm run offer:assess -- path/to/private-draft.json` runs `agentic-commerce-os`'s read-only offer setup assessment on a local draft. Payment, checkout activation and featuring require separate evidence. Live external public-API connectors belong in `agentic-gateway`, never in the static `msme-launch` bundle.
-- The map uses the exact FOSS MapLibre version from Graph's pinned manifest, Geo longitude bounds and local Natural Earth geometry distributed by world-atlas. Graph's source licence registry classifies its application code as private. The board, directory, map and listing screens use the native dashboard layout, header, icons and toolbar from the pinned design system. Graph’s Agent Mission dashboard uses the same layout through its React adapter. Map data, labels and styles ship locally. The map also includes simplified URA planning-area boundaries (55 areas, plan year 2019). These are indicative boundaries. [Dataset](https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view) · [Singapore Open Data Licence](https://data.gov.sg/open-data-licence).
+- The map uses the exact FOSS MapLibre version from Graph's pinned manifest, Geo longitude bounds and local Natural Earth geometry distributed by world-atlas. Graph's source licence registry classifies its application code as private. The board, list, map and details share one toolbar, map panel and floating panel from the pinned design system. Map data, labels and styles ship locally. The map also includes simplified URA planning-area boundaries (55 areas, plan year 2019). These are indicative boundaries. [Dataset](https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view) · [Singapore Open Data Licence](https://data.gov.sg/open-data-licence).
 
 ## Verification and release
 

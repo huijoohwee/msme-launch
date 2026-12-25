@@ -13,7 +13,7 @@ export function register(host, snapshot) {
   const boundaryIndex = typeof createSgPlanningAreaIndex === 'function' ? createSgPlanningAreaIndex(directory.areas) : null;
   const distanceMeters = (a, b) => sphericalDistanceMeters(a, b, 6371008.8);
   // The same files and the same reader as the local agents, fetched from this site when a question needs them.
-  const mapPlaces = snapshot.review?.malaysiaPoi ? createMapPlaces({createBoundaryIndex, distanceMeters,
+  const mapPlaces = snapshot.mapPlaces ? createMapPlaces({createBoundaryIndex, distanceMeters,
     readJson: async name => (await import('./malaysia-poi.mjs')).readView(name)}) : null;
   const api = bindRoutes(snapshot, createResolver, identity, {
     walks,
@@ -21,7 +21,7 @@ export function register(host, snapshot) {
     indexRouting,
     distanceMeters,
     mapPlaces,
-    privateNetwork: Boolean(network && snapshot.scope === 'local'),
+    privateNetwork: Boolean(network && snapshot.privateFiles?.some(({role}) => role === 'streets')),
     openStreetMapPointLink,
     planningAreas: {boundaryIndex, featureCollection: directory.areas},
   });

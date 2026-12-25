@@ -1,30 +1,28 @@
 import assert from 'node:assert/strict';
+import {hashOf, ids as listed, open, visit} from './fixtures/page.mjs';
 
 // The category chip row and the #category select never disagree; "All" clears the filter.
 export async function checkCategoryChips(browser, url, width) {
-  const ctx = await browser.newContext({viewport: {width, height: 850}, hasTouch: width === 360, colorScheme: 'light'});
-  const page = await ctx.newPage(), errors = [];
-  page.on('pageerror', error => errors.push(error.message));
-  const ids = () => page.locator('.row').evaluateAll(nodes => nodes.map(n => n.dataset.id).sort());
-  const chip = name => page.locator('#category-chips').getByRole('button', {name, exact: true});
+  const {ctx, page, errors} = await open(browser, url, width);
+  const ids = async () => (await listed(page)).sort();
+  const chip = name => page.locator('#category-chips button[data-category="' + name + '"]');
   const pressed = async () => page.locator('#category-chips button[aria-pressed="true"]').evaluateAll(nodes => nodes.map(n => n.dataset.category));
   const options = async () => page.locator('#category option').evaluateAll(nodes => nodes.map(n => n.value).filter(Boolean));
-  const agree = async () => assert.deepEqual(await pressed(), [await page.locator('#category').inputValue()]);
+  const agree = async () => assert.deepEqual(await pressed(), await page.locator('#category').evaluate(node => { const chosen = [...node.selectedOptions].map(option => option.value).filter(Boolean); return chosen.length ? chosen : ['']; }));
 
-  await page.goto(url + '/#directory');
-  await page.locator('.row').first().waitFor();
+  await visit(page, url + '/#map');
   const all = await ids(), categories = await options();
   assert.ok(categories.length > 1);
   assert.deepEqual(await page.locator('#category-chips button').evaluateAll(nodes => nodes.map(n => n.dataset.category)), ['', ...categories]);
-  assert.equal(await page.locator('#category-chips button').first().innerText(), 'All');
-  assert.doesNotMatch(await page.locator('#category-chips').innerText(), /\d/);
+  // Each chip says how many places it holds, in every edition.
+  assert.deepEqual(await page.locator('#category-chips button').allInnerTexts(), ['All (6)', ...categories.map(name => name + ' (2)')]);
   await agree();
   assert.equal(await pressed().then(list => list[0]), '');
 
   // chip -> select, URL and list
   await chip(categories[0]).click();
   assert.equal(await page.locator('#category').inputValue(), categories[0]);
-  assert.equal(new URL(page.url()).hash, '#directory?' + new URLSearchParams({category: categories[0]}));
+  assert.equal(await hashOf(page), '#map?' + new URLSearchParams({category: categories[0]}));
   const filtered = await ids();
   assert.ok(filtered.length > 0 && filtered.length < all.length);
   await agree();
@@ -37,25 +35,24 @@ export async function checkCategoryChips(browser, url, width) {
   // keyboard: focus a chip and press Enter
   await chip(categories[0]).focus();
   await page.keyboard.press('Enter');
-  assert.equal(await page.locator('#category').inputValue(), categories[0]);
+  assert.deepEqual(await pressed(), [categories[0], categories[1]], 'A second chip adds its category');
   await agree();
 
   // applied-filter chip removal -> chip row
-  await page.getByRole('button', {name: 'Remove category filter ' + categories[0], exact: true}).click();
+  for (const name of [categories[0], categories[1]]) await page.getByRole('button', {name: 'Remove category filter ' + name, exact: true}).click();
   assert.deepEqual(await pressed(), ['']);
   await agree();
 
   // All clears the filter and shows every listing
   await chip(categories[0]).click();
-  await chip('All').click();
+  await chip('').click();
   assert.equal(await page.locator('#category').inputValue(), '');
-  assert.equal(new URL(page.url()).hash, '#directory');
+  assert.equal(await hashOf(page), '#map');
   assert.deepEqual(await ids(), all);
   await agree();
 
   // URL load -> select and chip
-  await page.goto(url + '/#directory?' + new URLSearchParams({category: categories[0]}));
-  await page.locator('.row').first().waitFor();
+  await visit(page, url + '/#directory?' + new URLSearchParams({category: categories[0]}));
   assert.equal(await page.locator('#category').inputValue(), categories[0]);
   assert.deepEqual(await pressed(), [categories[0]]);
   assert.deepEqual(await ids(), filtered);
