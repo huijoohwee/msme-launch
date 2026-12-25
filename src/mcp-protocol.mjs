@@ -1,5 +1,6 @@
 // Dual-era JSON-RPC 2.0 MCP protocol dispatcher (2026-07-28, 2025-11-25, 2024-11-05).
-import {EDITION_REMOVED, SERVER_VERSION, mcpPrompts, mcpResources, mcpTools} from './routes.mjs';
+import {EDITION_REMOVED} from './removed-switches.mjs';
+import {SERVER_VERSION, mcpPrompts, mcpResources, mcpTools} from './routes.mjs';
 
 export const MODERN_PROTOCOL_VERSION = '2026-07-28';
 export const LEGACY_PROTOCOL_VERSION = '2025-11-25';

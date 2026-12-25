@@ -11,48 +11,33 @@ import {extractAsset,ownerFile,ownerImport,planningPack,prepareOwners,root} from
 import {editionWalks} from '../web/walks.mjs';
 import {publicEdition} from '../src/edition.mjs';
 import {editionLabel} from '../src/edition-name.mjs';
-import {venueCredits, venueSnapshot} from '../src/venues.mjs';
-import {importVenues} from './import-venues.mjs';
-import {hostOf, launchEdition, localEdition} from './edition.mjs';
+import {stopIfRemoved} from '../src/removed-switches.mjs';
+import {venueCredits} from '../src/venues.mjs';
+import {hostOf, launchEdition} from './edition.mjs';
 import {routeIdentity} from './gateway.mjs';
-import {venueStreets} from './streets.mjs';
-import {restoreRailTransit} from './transit.mjs';
 const require=createRequire(import.meta.url);
 const mapRoot=dirname(require.resolve('maplibre-gl/package.json'));
 // ML-N16: the one tile host of the opt-in online map (ML-F26), named with no wildcard.
-export function editionPolicy(venues) {
-  const tiles=venues ? '' : ' https://tiles.openfreemap.org';
+export function editionPolicy(local) {
+  const tiles=local ? '' : ' https://tiles.openfreemap.org';
   return `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'${tiles}; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`;
 }
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-/** Without venues, the public output: the given edition or today's launches, always through the publication filter. */
-export async function buildEdition({edition=null, venues=null, dev=false}={}) {
-  if (edition && venues) throw Error('conflicting-editions');
-  const streetInput=venues?.filter(arg=>arg.startsWith('--streets=')) ?? [];
-  if (streetInput.length>1) throw Error('Use one street network');
-  venues&&=venues.filter(arg=>!arg.startsWith('--streets='));
+/** The public output: the given edition or today's launches, always through the publication filter. local: a composed local edition, for this computer only. */
+export async function buildEdition({edition=null, local=null, dev=false}={}) {
+  if (edition && local) throw Error('conflicting-editions');
+  if (local && local.scope!=='local') throw Error('Expected a local edition');
   prepareOwners();
   for (const path of ['site/panel-section.js','site/panel-section.css','site/skills-commands.css']) extractAsset('agentic-design-system',path);
   const areas=planningPack();
-  const shared=venues?.[0] === '--shared';
-  let staged, snapshot, credits=[], host={};
-  if (shared) {
-    if (venues.length !== 1) throw Error('Shared edition takes no source overrides');
-    const composed=await localEdition({inputs:streetInput.length ? {streets:streetInput[0].slice(10)} : {}});
-    host=hostOf(composed);
-    staged=await restoreRailTransit(host.centres);
+  const chosen=local ?? edition ?? await launchEdition(), host=hostOf(chosen);
+  const staged=local ? await host.transit() : null, credits=local ? venueCredits(host.centres) : [];
+  let snapshot=local ? {...local} : publicEdition(chosen);
+  if (local && host.mapPlaces) {
     const map=await host.mapPlaces.source();
-    snapshot={...composed,mapPlaces:true};
-    credits=[...venueCredits(host.centres),{parts:[{text:map.credit,url:map.attributionUrl},{text:map.source,url:map.sourceUrl},{text:map.licence,url:map.licenceUrl}],
-      note:'Malaysian locations are indicative. Zoom in to reveal more POIs.',changes:map.changes}];
-  } else if (venues) {
-    staged=await importVenues(venues[0],venues[1],areas,venues[2]);
-    snapshot=venueSnapshot(staged);
-    credits=venueCredits(staged);
-  } else {
-    const chosen=edition ?? await launchEdition();
-    host=hostOf(chosen);
-    snapshot=publicEdition(chosen);
+    snapshot.mapPlaces=true;
+    credits.push({parts:[{text:map.credit,url:map.attributionUrl},{text:map.source,url:map.sourceUrl},{text:map.licence,url:map.licenceUrl}],
+      note:'Malaysian locations are indicative. Zoom in to reveal more POIs.',changes:map.changes});
   }
   // The page gets its name, credits, areas and opening view as data. The browser code shows what it finds and never asks which edition it is in (E4).
   snapshot={...snapshot,label:editionLabel(snapshot),credits,
@@ -70,8 +55,8 @@ export async function buildEdition({edition=null, venues=null, dev=false}={}) {
   }
   const {decodePolyline6ToLngLatPairs}=await ownerImport('agentic-geo','src/routes.mjs');
   const {geographicBounds,sphericalDistanceMeters}=await ownerImport('agentic-geo','src/core.mjs');
-  const paths=venues ? [] : editionWalks(host.walks ?? [],snapshot.listings,decodePolyline6ToLngLatPairs,sphericalDistanceMeters);
-  const streets=venues && !shared ? streetInput.length ? await venueStreets(streetInput[0].slice(10)) : null : host.network ?? null;
+  const paths=local ? [] : editionWalks(host.walks ?? [],snapshot.listings,decodePolyline6ToLngLatPairs,sphericalDistanceMeters);
+  const streets=host.network ?? null;
   const reviewCodes = Object.fromEntries(snapshot.listings.filter(row => row.reviewUrl).map(row => {
     const code = qrcode(0, 'M');
     code.addData(row.reviewUrl);
@@ -88,8 +73,8 @@ export async function buildEdition({edition=null, venues=null, dev=false}={}) {
   const land={type:'FeatureCollection',features:[singapore.land,malaysia]};
   const bounds=geographicBounds([...singapore.land.geometry.coordinates.flat(1),...malaysia.geometry.coordinates.flat(2)]);
   const directory={...singapore,land,areas,bounds};
-  const editionPath=venues ? ['venue-review',staged.provenance.outputSha256] : edition ? ['fixture',snapshot.digest] : ['live'];
-  const dist=join(root,dev?'.cache/dev':venues||edition?'.cache':'dist',...editionPath);
+  const editionPath=local ? ['local',snapshot.digest] : edition ? ['fixture',snapshot.digest] : ['live'];
+  const dist=join(root,dev?'.cache/dev':local||edition?'.cache':'dist',...editionPath);
   await mkdir(join(dist,'assets'),{recursive:true});
   const tmp=await mkdtemp(join(dist,'assets','.building-'));
   try {
@@ -152,7 +137,7 @@ export async function buildEdition({edition=null, venues=null, dev=false}={}) {
     const chunks=await Promise.all(names.map(async name=>[name,await readFile(join(tmp,name))]));
     const oversize=chunks.filter(([,b])=>b.length>=500000);
     if(oversize.length) throw Error('chunk-budget: '+oversize.map(([n,b])=>n+' '+b.length));
-    const malaysia = shared ? await host.mapView() : null;
+    const malaysia = snapshot.mapPlaces ? await host.mapView() : null;
     if (malaysia) await cp(malaysia.directory,join(tmp,'my-poi'),{recursive:true});
     const template=await readFile(join(root,'web/index.html'),'utf8');
     const swSource=await readFile(join(root,'web/sw.js'),'utf8');
@@ -207,7 +192,7 @@ export async function buildEdition({edition=null, venues=null, dev=false}={}) {
     offline.add(relative(root,join(tmp,'planning-area-table.css')));
     const cached=Array.from(offline,path=>relative(tmp,resolve(root,path))).sort();
     // Cache membership and the HTML response headers are part of the build identity.
-    const id=hash([template,swSource,...(dev?['local-dev']:[]),...(venues?[editionPolicy(venues)]:[]),
+    const id=hash([template,swSource,...(dev?['local-dev']:[]),...(local?[editionPolicy(local)]:[]),
       ...chunks.map(([n,b])=>n+':'+hash(b)),...(malaysia ? [malaysia.sha256] : []),...cached].join('\n')).slice(0,20);
     const base='assets/'+id+'/';
     const html=template.replace('./app.js','./'+base+'app.js').replace('./style.css','./'+base+'style.css');
@@ -242,15 +227,15 @@ export async function buildEdition({edition=null, venues=null, dev=false}={}) {
       const stage=join(dist,'.'+name+'.'+process.pid+'.tmp'); await writeFile(stage,bytes); await rename(stage,join(dist,name));
     }
     await publish('NOTICE.txt',notices.join('\n\n'));
-    await publish('_headers','/*\n'+formatContentSecurityPolicyHeader('enforce',editionPolicy(venues))+'\n  X-Content-Type-Options: nosniff\n');
+    await publish('_headers','/*\n'+formatContentSecurityPolicyHeader('enforce',editionPolicy(local))+'\n  X-Content-Type-Options: nosniff\n');
     await publish('health.json',JSON.stringify({id,day:snapshot.day}));
     await publish('index.html',html);
     await publish('sw.js',swSource.replaceAll('BUILD_ID',JSON.stringify(id)).replace('CORE',JSON.stringify(core)));
-    console.log(JSON.stringify({edition:shared?'local':venues?'review':'public',day:snapshot.day,...(snapshot.digest?{digest:snapshot.digest}:{}),listings:snapshot.listings.length,initialGzipBytes:initialBytes,largestChunk:Math.max(...chunks.map(([,b])=>b.length)),build:id}));
+    console.log(JSON.stringify({edition:snapshot.scope,day:snapshot.day,digest:snapshot.digest,listings:snapshot.listings.length,initialGzipBytes:initialBytes,largestChunk:Math.max(...chunks.map(([,b])=>b.length)),build:id}));
     return dist;
   } finally { await rm(tmp,{recursive:true,force:true}); }
 }
 if(process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url) {
-  if (process.argv.includes('--sample')) { console.error('--sample was removed. Fictional businesses load only in automated tests.'); process.exit(1); }
+  stopIfRemoved();
   await buildEdition();
 }

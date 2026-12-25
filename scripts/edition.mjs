@@ -13,6 +13,7 @@ import {ownerImport, pins, root} from './owners.mjs';
 import {openSharedData, readCentres} from './shared-data.mjs';
 import {launchRows} from './snapshot.mjs';
 import {venueStreets} from './streets.mjs';
+import {restoreRailTransit} from './transit.mjs';
 
 const json = path => JSON.parse(readFileSync(path, 'utf8'));
 const launchFile = join(root, 'data/launches.json');
@@ -24,9 +25,7 @@ export const hostOf = edition => hosts.get(edition) ?? {};
 /** The private files saved by `npm run dev -- --configure`. Every local surface reads the same ones. */
 export function privateInputs(path = devConfigPath(root)) {
   if (!existsSync(path)) return {};
-  const {venues} = loadDevConfig(path);
-  if (venues[0] !== '--shared') throw Error('The saved local preview reads its own venue files, so chat and agents cannot match the map. Run npm run dev -- --configure --shared to use the one edition.');
-  const streets = venues.find(arg => arg.startsWith('--streets='))?.slice(10);
+  const {streets} = loadDevConfig(path);
   if (streets && !existsSync(streets)) throw Error('The private street file is missing: ' + streets + '. Restore it, or run npm run dev -- --configure --shared to leave it out.');
   return streets ? {streets} : {};
 }
@@ -69,5 +68,6 @@ export async function localEdition({day = singaporeDay(), inputs = privateInputs
     privateFiles: network ? [{role: 'streets', id: network.id, sourceDate: network.sourceDate,
       sha256: createHash('sha256').update(readFileSync(inputs.streets)).digest('hex')}] : []});
   const {view, places} = await openMapPlaces(data);
-  return withHost(edition, {...launchHost(), network, privateNetwork: Boolean(network), mapPlaces: places, mapView: view, centres});
+  return withHost(edition, {...launchHost(), network, privateNetwork: Boolean(network), mapPlaces: places, mapView: view, centres,
+    transit: () => restoreRailTransit(centres)});
 }

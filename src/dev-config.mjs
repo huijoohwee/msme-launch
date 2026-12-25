@@ -2,28 +2,20 @@
 import {execFileSync} from 'node:child_process';
 import {existsSync, mkdirSync, readFileSync, renameSync, writeFileSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
+import {VENUE_FILE_REMOVED, refuseRemoved} from './removed-switches.mjs';
 
+/** inputs is null when the command names nothing, so the saved setting applies. */
 export function parseDevArgs(args, cwd = process.cwd()) {
-  if (args.includes('--sample')) throw Error('--sample was removed. There is one edition, and fictional businesses load only in automated tests. Run npm run dev.');
-  const configure = args[0] === '--configure';
-  const given = configure ? args.slice(1) : args;
+  refuseRemoved(args);
+  const configure = args[0] === '--configure', given = configure ? args.slice(1) : args;
   const streets = given.filter(arg => arg.startsWith('--streets='));
   if (streets.length > 1 || streets[0] === '--streets=') throw Error('Use one --streets=compiled-network.json.');
-  const extra = streets.map(arg => '--streets=' + resolve(cwd, arg.slice(10)));
-  const input = given.filter(arg => !arg.startsWith('--streets='));
-  if (input.length === 1 && input[0] === '--shared') return {venues: ['--shared', ...extra], configure};
-  if (!given.length && !configure) return {};
-  const [centre, ...options] = input;
-  const transit = options.at(-1);
-  if (!centre || centre.startsWith('--') || options.length > 2 || !/^--(rail|gtfs)=.+$/.test(transit ?? '') ||
-      (options.length === 2 && options[0].startsWith('--') && !/^--stalls=.+$/.test(options[0])))
-    throw Error('A transit source is required. Run npm run dev -- --configure centres.geojson [manifest.json | --stalls=acra.json] --rail=exits.geojson, or use --gtfs=feed.json.');
-  const venues = [centre, ...options].map(arg => {
-    if (!arg.startsWith('--')) return resolve(cwd, arg);
-    const split = arg.indexOf('=');
-    return arg.slice(0, split + 1) + resolve(cwd, arg.slice(split + 1));
-  });
-  return {venues: [...venues, ...extra], configure};
+  const file = given.find(arg => !arg.startsWith('--'));
+  if (file) throw Error(file + ' was not opened. ' + VENUE_FILE_REMOVED);
+  const unknown = given.find(arg => arg !== '--shared' && !arg.startsWith('--streets='));
+  if (unknown) throw Error('Unknown option ' + unknown + '. Use --streets=compiled-network.json, or no option.');
+  if (!given.length && !configure) return {inputs: null, configure};
+  return {inputs: streets.length ? {streets: resolve(cwd, streets[0].slice(10))} : {}, configure};
 }
 
 export function devConfigPath(root) {
@@ -32,17 +24,19 @@ export function devConfigPath(root) {
   return join(dirname(common), '.cache', 'msme-dev.json');
 }
 
+/** The file keeps its first format, so a setting saved by an earlier version still loads. */
 export function loadDevConfig(path) {
-  if (!existsSync(path)) return {venues: ['--shared'], configure: false};
-  const config = JSON.parse(readFileSync(path, 'utf8'));
-  if (!Array.isArray(config.venues) || !config.venues.every(v => typeof v === 'string'))
-    throw Error('Invalid local dev configuration. Run npm run dev -- --configure with the reviewed inputs.');
-  return parseDevArgs(config.venues);
+  if (!existsSync(path)) return {};
+  const {venues} = JSON.parse(readFileSync(path, 'utf8'));
+  if (!Array.isArray(venues) || !venues.every(value => typeof value === 'string'))
+    throw Error('Invalid local dev configuration. Run npm run dev -- --configure --shared to start again.');
+  if (venues[0] !== '--shared') throw Error('The saved local preview names its own venue file. ' + VENUE_FILE_REMOVED.replace('then run npm run dev', 'then run npm run dev -- --configure --shared'));
+  return parseDevArgs(venues).inputs;
 }
 
-export function saveDevConfig(path, venues) {
+export function saveDevConfig(path, {streets} = {}) {
   mkdirSync(dirname(path), {recursive: true, mode: 0o700});
   const temp = path + '.' + process.pid;
-  writeFileSync(temp, JSON.stringify({venues}, null, 2) + '\n', {mode: 0o600});
+  writeFileSync(temp, JSON.stringify({venues: ['--shared', ...(streets ? ['--streets=' + streets] : [])]}, null, 2) + '\n', {mode: 0o600});
   renameSync(temp, path);
 }

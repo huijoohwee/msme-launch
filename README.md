@@ -6,7 +6,7 @@ Discover independent Singapore openings on a dated board and on one local map wi
 |---|---|
 | Public launch board, list and map | Approved Singapore launches with recorded consent. Nothing else is published. |
 | Local map, chat and agent tools | Everything above plus reviewed Singapore hawker centres, stall registrations and unverified Malaysian map places. Stays on your computer. |
-| Private venue, stall and transit review | Review local Singapore records, follow individual stalls to their centres and estimate reach from a station. |
+| Curator’s import | Checks a venue, stall or transit file and prepares it for Agentic Data. |
 | Private deal review | Test the price of a small business, record evidence and see which conditions are still open. Runs on one computer. See [Review a deal](#review-a-deal-privately). |
 | Singapore–Malaysia POI agent | Read-only tools find and compare places and show coverage gaps. Checking evidence for a purchase is still proposed. See the [product specification](prd-tad-adr-mvp-gtm-msme-launch.md). |
 
@@ -26,12 +26,12 @@ Open the printed loopback URL on port 4179, then the printed `/#map` link. Dev s
 Add a private street network once, then run `npm run dev` without arguments. The map, chat and agent tools all read the same saved setting.
 
 ```sh
-npm run dev -- --configure --shared --streets=/private/streets.json
+npm run dev -- --configure --streets=/private/streets.json
 ```
 
-To review your own venue file instead, configure it with `--stalls` and `--rail`, or `--gtfs=/private/feed/manifest.json` for a service-day feed. Chat and the agent tools then stop and say so, because they could not match that map. After canonical sync, END verifies the configured edition through `npm run dev` and requires its port to be free for the check. `npm run preview` serves the public output on port 4188.
+This is the only local setting. `npm run dev -- --configure --shared` clears it. A custom venue file is refused, because chat and the agent tools could not match that map. [Import it](#other-venue-sources-and-handoff) into Agentic Data instead. After canonical sync, END verifies the configured edition through `npm run dev` and requires its port to be free for the check. `npm run preview` serves the public output on port 4188.
 
-`npm run build` generates the public static site under `dist/live`. It keeps approved launches and drops every other record before bundling, so it needs no access to Agentic Data. The fictional businesses load only in automated tests and the scripted chat demo. The former `--sample` switch is refused. The date boundary is midnight in Asia/Singapore. Rebuild each day and following an approved source change. Offline devices retain the last successfully installed edition and its date. The map loads on first use. A cold offline map falls back to the list. Credits are included in each build.
+`npm run build` generates the public static site under `dist/live`. It keeps approved launches and drops every other record before bundling, so it needs no access to Agentic Data. The fictional businesses load only in automated tests and the scripted chat demo. The date boundary is midnight in Asia/Singapore. Rebuild each day and following an approved source change. Offline devices retain the last successfully installed edition and its date. The map loads on first use. A cold offline map falls back to the list. Credits are included in each build.
 
 ## Review venues locally
 
@@ -39,23 +39,20 @@ See [Data sources and licences](docs/data-sources.md) for snapshot dates, attrib
 
 The site has one layout for every output: a toolbar, a map and a panel with the **Listings**, **Shortlist** and **Info** tabs. **Board** shows one day’s launches in the same panel. On a phone the map fills the screen and the panel opens over it. Older `#directory` links open the list on the map with the same filters.
 
-The local list accepts any venue category within the supported Singapore planning areas. Use an independently licensed, field-reviewed GeoJSON file kept outside Git. The default profile matches one exact [NEA Hawker Centres download](https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view) under the [Singapore Open Data Licence](https://data.gov.sg/open-data-licence). See [the reviewed digest and dates](data/venues/nea.json). A newer download fails the digest check until the curator checks its licence, schema, status values and dates and updates that manifest.
+The local edition reads its places from [Agentic Data](#shared-places). The curator’s import checks a new file before it goes there. It accepts any venue category within the supported Singapore planning areas. Use an independently licensed, field-reviewed GeoJSON file kept outside Git. The default profile matches one exact [NEA Hawker Centres download](https://data.gov.sg/datasets/d_4a086da0a5553be1d89383cd90d07ecd/view) under the [Singapore Open Data Licence](https://data.gov.sg/open-data-licence). See [the reviewed digest and dates](data/venues/nea.json). A newer download fails the digest check until the curator checks its licence, schema, status values and dates and updates that manifest.
 
-```sh
-npm run preview:venues -- /private/centres.geojson
-```
-
-Open the printed loopback address on port 4189. The list and the map share the selection, area, category and search filters. The category buttons show dataset totals and the heading shows the filtered total. Open the map once before going offline. This edition uses its own cache under `.cache/venue-review` and retains local browser data. Use a private device. It never writes to the launch records, board, deployment directories or agent tools.
+The import never writes to the launch records, board, deployment directories or agent tools.
 
 ### Link individual stall registrations to centres
 
-Supply both reviewed files to search stalls by registered name or unit number. Open a match to see its registered address, follow the centre link to browse other registrations, or locate the centre on the map. The December 2026 review linked 580 registrations to 113 of 123 centres. All 123 centres remain browseable. Each linked stall has a `#listing/stall-<postal>-<level>-<unit>` address within the edition. The address identifies the site. A future edition may show a different name there. Only centres have coordinates.
+In the local edition, search stalls by registered name or unit number. Open a match to see its registered address, follow the centre link to browse other registrations, or locate the centre on the map. The December 2026 review linked 580 registrations to 113 of 123 centres. All 123 centres remain browseable. Each linked stall has a `#listing/stall-<postal>-<level>-<unit>` address within the edition. The address identifies the site. A future edition may show a different name there. Only centres have coordinates.
 
 ```sh
-npm run preview:venues -- /private/centres.geojson --stalls=/private/acra.json
 npm run --silent import:venues -- /private/centres.geojson --stalls=/private/acra.json > /private/linked.geojson
 npm run check:browser -- /private/centres.geojson --stalls=/private/acra.json
 ```
+
+The import links the two files. The browser check then follows every link in a temporary local edition.
 
 The [stall manifest](data/venues/acra.json) binds the row count, source date, access date and exact digest to a local JSON array under 500,000 bytes. Source the records independently from [ACRA Information on Corporate Entities](https://data.gov.sg/collections/2/view) under the [Singapore Open Data Licence](https://data.gov.sg/open-data-licence). Check all 27 files. Select primary SSIC `56140` and statuses `Live`, `Live Company`, `Registered` or `LIVE` at retained centre postcodes. Keep only `entity_name`, `entity_status_description`, `level_no`, `unit_no`, `block`, `street_name`, `postal_code` and `primary_ssic_code` as strings. Preserve leading zeros. Review dates, licence, field selection, count and digest before updating the manifest. The browser and build make no requests for registry data.
 
@@ -75,18 +72,16 @@ The optional `agentic-database` operator command `npm run import:directory -- /p
 
 ### Reach a venue by transit
 
-Configure the private review with either a Singapore rail model or one local service day.
-After configuration, `npm run dev` reopens it from the current checkout.
-The optional build reads six exact content pins from the owner checkouts in [the importer](scripts/transit.mjs).
+The local edition carries a reviewed Singapore rail model. The curator’s import links venues to that model or to one service day.
+The local edition and the import read six exact content pins from the owner checkouts in [the importer](scripts/transit.mjs).
 Set `MSME_TRANSIT_OWNERS` to the directory containing the matching Geo, Gateway, Sheets and Design System
-checkouts if they are outside the usual sibling paths. A missing or changed module fails the transit build.
+checkouts if they are outside the usual sibling paths. A missing or changed module stops them.
 No feed, transit service or private path is required to build the public board.
 
 ```sh
-npm run dev -- --configure /private/centres.geojson --stalls=/private/acra.json --rail=/private/exits.geojson
 npm run --silent import:venues -- /private/centres.geojson --stalls=/private/acra.json --rail=/private/exits.geojson > /private/linked-transit.geojson
 npm run --silent import:venues -- /private/centres.geojson --rail=/private/exits.geojson --stops > /private/stops.geojson
-npm run dev -- --configure /private/venues.geojson /private/manifest.json --gtfs=/private/feed/manifest.json
+npm run --silent import:venues -- /private/venues.geojson /private/manifest.json --gtfs=/private/feed/manifest.json > /private/linked-day.geojson
 npm run check:transit
 ```
 
@@ -171,7 +166,7 @@ These tools read the one local edition, the same records as the map on port 4179
 - **Browser WebMCP (`web/tools.mjs`):** Lazy-loaded only when `document.modelContext` or `navigator.modelContext` exposes `registerTool`, adding zero initial-load bytes to `dist/`.
 - **CLI (`scripts/query.mjs`):** `npm run query` discovers routes; pass `@today`, `#directory`, `#category`, `#listing`, `#journeys`, `#planning-areas`, `#places`, `#place`, `#compare`, `#coverage`, or `/launch` with `--area`, `--category`, `--since`, `--query`, `--phrase`, `--sort`, `--slug`, `--radius`, `--minutes`, `--stairs=avoid`, `--basis`, `--region`, `--id`, `--ids=one,two`, `--limit`, or `--point=lng,lat`.
 
-There is no edition to choose. `--live`, `--sample`, `--edition`, `MSME_EDITION` and the `edition` input were removed in 0.3.0 and are refused with the reason. Remove them from any saved host configuration. While `data/launches.json` is empty, launch answers are empty too and point to `search_pois`.
+There is no edition to choose. `--live`, `--sample`, `--edition`, `MSME_EDITION` and the `edition` input were removed in 0.3.0 and are refused with the reason. `--venues` and `preview:venues` are gone too, and `--stalls`, `--rail` and `--gtfs` work only in `npm run import:venues`. Remove them from any saved host configuration. While `data/launches.json` is empty, launch answers are empty too and point to `search_pois`.
 
 #### Read-only tools
 
@@ -224,12 +219,12 @@ The command makes no request and prints exclusion counts for review.
 The local edition shows street journeys when it is given a compiled network. Keep that file outside Git. The Info panel and agent answers mark it as private to this computer. Without it, times are straight-line estimates:
 
 ```sh
-npm run dev -- --shared --streets=/private/streets.json
+npm run dev -- --streets=/private/streets.json
 ```
 
 Add `--configure` to make it the local default.
 
-Street journeys, reachable streets, saved walks and Travel reach draw on the offline, 2D Modern and 3D Modern maps. The modern maps load tiles from an outside host. `npm run dev` allows this in the venue review; the stricter `npm run preview:venues` blocks that host and returns to the offline map.
+Street journeys, reachable streets, saved walks and Travel reach draw on the offline, 2D Modern and 3D Modern maps. The modern maps load tiles from an outside host. `npm run dev` and the public site allow this when a reader selects one.
 
 ### Shared owner boundaries
 
@@ -244,7 +239,7 @@ npm run check:browser
 npm run check:edition
 ```
 
-`npm run check:edition` asks twelve questions of the map, list, chat, MCP and command line and expects the same places, order and digest. It needs Agentic Data. A computer without it, such as the hosted runner, prints “not checked”, which is not a pass. `npm run check` runs domain, concierge, phrase, daily-rebuild, MCP route-parity, skill/manifest budget, Streamable HTTP, static build, and live MCP `stdio` SDK checks. The browser check needs locally installed Chrome or a Chromium executable selected with `CHROME_PATH`; it exercises fresh `360 px` and `1280 px` contexts, enforced CSP, service-worker offline updates, SVG WebGL fallback, and all four WebMCP tools. `npm run check:journeys` covers street journeys on phone, desktop, dark and SVG fallback views. The build enforces a 200,000-byte gzip initial-load ceiling and a 500,000-byte maximum for each map or application asset.
+`npm run check:edition` asks twelve questions of the map, list, chat, MCP and command line and expects the same places, order and digest. It needs Agentic Data. A computer without it, such as the hosted runner, prints “not checked”, which is not a pass. `npm run check` first runs the [variant guard](scripts/check-variants.mjs). It fails when a removed switch returns, fictional places load outside the tests and the scripted chat demo, a place dataset or a second dataset reader appears here, the page asks which edition it shows, or a pin is missing from its owner’s main branch. An owner whose main branch is not on the computer is printed as not checked. The command then runs domain, concierge, phrase, daily-rebuild, MCP route-parity, skill/manifest budget, Streamable HTTP, static build, and live MCP `stdio` SDK checks. The browser check needs locally installed Chrome or a Chromium executable selected with `CHROME_PATH`; it exercises fresh `360 px` and `1280 px` contexts, enforced CSP, service-worker offline updates, SVG WebGL fallback, and all four WebMCP tools. `npm run check:journeys` covers street journeys on phone, desktop, dark and SVG fallback views. The build enforces a 200,000-byte gzip initial-load ceiling and a 500,000-byte maximum for each map or application asset.
 
 [Daily rebuild and publish](docs/daily-rebuild.md) keeps the board day current. · [Implementation evidence and release gates](docs/handoff.md) · [Product brief](prd-tad-adr-mvp-gtm-msme-launch.md)
 
@@ -252,4 +247,4 @@ npm run check:edition
 
 The private [Agentic Data](https://github.com/huijoohwee/agentic-data) repository owns the reviewed Singapore directory, the Malaysian map places and their attribution. Clone it beside this checkout, or set `MSME_DATA_ROOT` to its local path. The exact commit and manifest digests are pinned in `data/shared-data.json`.
 
-`npm run dev` opens these places by default. To return to them after reviewing a custom file, run `npm run dev -- --configure --shared`. The build reads the pinned local Git objects and makes no GitHub requests. Custom source reviews remain available through the existing configure command. The public board continues to use its separately curated launch records.
+`npm run dev` opens these places. The build reads the pinned local Git objects and makes no GitHub requests. The public board continues to use its separately curated launch records.

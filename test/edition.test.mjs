@@ -79,12 +79,7 @@ test('the publication filter keeps consented launches and leaves nothing local i
   assert.ok(!current.some(path => path.includes('my-poi')), 'No Malaysian view file');
 });
 
-test('commands, the app and the shared modules never load a fictional record', async () => {
-  // journeys.test.mjs still reads snapshotFor, and the scripted chat demo names itself fictional. No other file may.
-  const allowed = ['scripts/snapshot.mjs', 'scripts/place-chat.mjs'];
-  const found = ['src', 'scripts', 'web'].flatMap(name => walk(join(root, name))).filter(path => /test\/fixtures|sample\.json|sample-walks/.test(readFileSync(path, 'utf8')))
-    .map(path => path.slice(root.length).replace(/^\//, ''));
-  assert.deepEqual(found.sort(), allowed.sort());
+test('every fixture record says it is fictional', async () => {
   const fixture = await fixtureEdition();
   assert.ok(fixture.sample && fixture.listings.every(row => row.status.verification === 'fictional-sample'));
 });

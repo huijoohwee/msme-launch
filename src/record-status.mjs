@@ -5,11 +5,10 @@ export const VERIFICATION = Object.freeze({
   'listed-by-nea': {label: 'Listed by NEA, trading not checked', note: 'Listed by the National Environment Agency. Current trading, opening hours and access are not checked.'},
   'registered-address': {label: 'Registered address, occupancy not checked', note: 'Registered at this address. It does not show that the stall trades there now.'},
   unverified: {label: 'OpenStreetMap, unverified', note: 'A volunteer map contribution. Current trading, access and completeness are unverified.'},
-  'local-source': {label: 'Local source, not checked', note: 'Read from a file on this computer. Nothing about it has been checked.'},
   'fictional-sample': {label: 'Fictional sample', note: 'Invented for demonstration. Not a real business.'},
 });
 export const KINDS = Object.freeze({launch: 'Launch', 'hawker-centre': 'Singapore hawker centre', 'stall-registration': 'Stall registration',
-  'map-place': 'Malaysian map place', venue: 'Local venue'});
+  'map-place': 'Malaysian map place'});
 const TEXT = ['source', 'sourceDate', 'licence'];
 
 /** Refuses a record that does not say what it is. An unset or unknown visibility is an error, so nothing is published by omission. */

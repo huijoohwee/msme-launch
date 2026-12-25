@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
-import {serve} from '../scripts/serve.mjs';
+import {serveDev} from '../scripts/dev.mjs';
 import {ownerFile} from '../scripts/owners.mjs';
 
-const owned = process.env.MSME_PREVIEW_URL ? null : await serve({venues:['--shared'], dev:true, port:0});
+const owned = process.env.MSME_PREVIEW_URL ? null : await serveDev({inputs:{}}, 0);
 const url = process.env.MSME_PREVIEW_URL || owned.url;
 async function verifySharedCards(page) {
   const cards = await page.locator('#results .row').evaluateAll(nodes => nodes.map(card => {

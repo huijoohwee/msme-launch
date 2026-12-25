@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
   "name": "io.github.huijoohwee/msme-launch",
   "title": "MSME Launch",
-  "description": "Read-only Singapore MSME launch board, directory, walking alternatives, and URA 2019 planning-area MCP server",
+  "description": "Read-only launch board, hawker centres, Malaysian map places, walking journeys and planning areas",
   "version": "0.3.0",
   "repository": {
     "url": "https://github.com/huijoohwee/msme-launch",
@@ -38,6 +38,12 @@
         {
           "name": "MSME_APPROVED_SOCIAL_HOSTS",
           "description": "Comma-separated allowlist of exact HTTPS social hostnames projected into live listings",
+          "isRequired": false,
+          "isSecret": false
+        },
+        {
+          "name": "MSME_DATA_ROOT",
+          "description": "Path of the private Agentic Data repository when it is not beside this one",
           "isRequired": false,
           "isSecret": false
         },

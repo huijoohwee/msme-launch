@@ -6,6 +6,7 @@ import {join} from 'node:path';
 import {serve} from '../scripts/serve.mjs';
 import {importVenues} from '../scripts/import-venues.mjs';
 import {ownerFile} from '../scripts/owners.mjs';
+import {venueEdition} from './fixtures/venues.mjs';
 import {showList} from './fixtures/page.mjs';
 
 export async function checkVenueReview(browser) {
@@ -21,7 +22,7 @@ export async function checkVenueReview(browser) {
     asOf:'2020-01-01',accessedOn:'2020-01-02',inputSha256:createHash('sha256').update(data).digest('hex')}));
   let host;
   try {
-    host=await serve({port:0,venues:[file,manifest]});
+    host=await serve({port:0,local:await venueEdition([file,manifest])});
     for (const width of [360,1280]) {
       const ctx=await browser.newContext({viewport:{width,height:850},hasTouch:width===360});
       try {
@@ -177,7 +178,7 @@ export async function checkVenueReview(browser) {
         assert.deepEqual([spacing.contentLeft,spacing.contentRight],[spacing.inset,spacing.inset]);
         assert.equal(spacing.font,spacing.panelFont);
         assert.match(await page.locator('.venue-credit').innerText(),/Synthetic source.*Test only/);
-        assert.match(await page.locator('.venue-credit').innerText(),/Singapore\s*\/\s*Local venue file\s*·\s*Edition date 2020-01-01/);
+        assert.match(await page.locator('.venue-credit').innerText(),/Singapore\s*\/\s*Local edition\s*·\s*Edition date 2020-01-01/);
         assert.equal(await page.locator('.venue-credit a[href="./NOTICE.txt"]').count(),1);
         assert.match(await page.locator('.venue-credit').innerText(),/Natural Earth.*URA Master Plan 2019.*Singapore Open Data Licence/s);
         assert.equal(await page.locator('.venue-credit a[href="https://data.gov.sg/open-data-licence"]').count(),1);
@@ -345,7 +346,7 @@ export async function checkUnitReview(browser, venues) {
   const expected=units.map(u=>[u.id,u.parentId,u.unit,u.name]).sort();
   const unit=units[0], venue=features.find(f=>f.id===unit.parentId);
   const link='a.unit-link[href="#listing/'+unit.id+'"]';
-  const host=await serve({port:0,venues});
+  const host=await serve({port:0,local:await venueEdition(venues)});
   try {
     for (const width of [360,1280]) {
       const ctx=await browser.newContext({viewport:{width,height:850},hasTouch:width===360});

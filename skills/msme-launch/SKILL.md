@@ -18,8 +18,8 @@ Start every discovery or neighbourhood request from the local edition and bundle
 
 1. Read `msme://edition/info` for the edition day and digest (`Asia/Singapore`), the sources and
    licences, what each verification status means, and the listed categories and areas.
-2. There is one edition. Never pass `edition`, `--live`, `--sample` or `MSME_EDITION`; they are
-   refused. If the server says Agentic Data is missing, report that. Never fill the gap with
+2. There is one edition. Never pass `edition`, `--live`, `--sample`, `--venues` or `MSME_EDITION`;
+   they are refused. If the server says Agentic Data is missing, report that. Never fill the gap with
    invented places. `fictionalSample: true` appears only in tests.
 3. Call `list_planning_areas` (or read `msme://planning-areas`) when filtering by region,
    matching area names, or resolving `[longitude, latitude]` coordinates across the 55 URA
