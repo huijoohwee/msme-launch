@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {composeEdition, publicEdition} from '../src/edition.mjs';
 import {createMapPlaces} from '../src/map-places.mjs';
 import {singaporeDay} from '../src/launches.mjs';
-import {reviewSnapshot} from '../src/venues.mjs';
+import {venueSnapshot} from '../src/venues.mjs';
 import {devConfigPath, loadDevConfig} from '../src/dev-config.mjs';
 import {mapView} from './malaysia-poi.mjs';
 import {ownerImport, pins, root} from './owners.mjs';
@@ -65,7 +65,7 @@ export async function localEdition({day = singaporeDay(), inputs = privateInputs
   ];
   const network = inputs.streets ? await venueStreets(inputs.streets) : null;
   const edition = composeEdition({day, pins: {...pins, 'agentic-data': data.revision}, launches: await launchRows(json(launchFile), day),
-    datasets: [{sources, stallStatus: status(sources[1]), listings: reviewSnapshot(centres).listings.map(row => ({...row, status: status(sources[0])}))}],
+    datasets: [{sources, stallStatus: status(sources[1]), listings: venueSnapshot(centres).listings.map(row => ({...row, status: status(sources[0])}))}],
     privateFiles: network ? [{role: 'streets', id: network.id, sourceDate: network.sourceDate,
       sha256: createHash('sha256').update(readFileSync(inputs.streets)).digest('hex')}] : []});
   const {view, places} = await openMapPlaces(data);

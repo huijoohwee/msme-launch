@@ -1,18 +1,16 @@
 import assert from 'node:assert/strict';
+import {card, open, saved, showList, showMap, visit} from './fixtures/page.mjs';
 
 export async function checkOfflinePreview(browser, url, width) {
-  const ctx=await browser.newContext({viewport:{width,height:850},hasTouch:width<500});
-  const page=await ctx.newPage(), errors=[];
-  page.on('pageerror',error=>errors.push(error.message));
+  const {ctx,page,errors}=await open(browser,url,width);
   try {
-    await page.goto(url+'/#directory');
-    await page.locator('#card-common-loaf').waitFor();
-    await page.waitForFunction(()=>navigator.serviceWorker.controller);
+    await visit(page,url+'/#map');
+    await saved(page);
     await ctx.setOffline(true);
-    await page.locator('#card-common-loaf').getByRole('button',{name:'Preview details: Common Loaf'}).click();
-    const panel=page.getByRole('dialog',{name:'Listing preview'});
-    await panel.getByRole('button',{name:'Walk on map to Paper Harbour'}).waitFor();
-    assert.match(await panel.innerText(),/Saved walking paths/);
+    await card(page,'common-loaf').getByRole('button',{name:'Preview details: Common Loaf'}).click();
+    const details=card(page,'common-loaf').locator('#listing');
+    await details.getByRole('button',{name:'Walk on map to Paper Harbour'}).waitFor();
+    assert.match(await details.innerText(),/Saved walking paths/);
     assert.deepEqual(errors,[]);
   } finally { await ctx.close(); }
 }
@@ -41,7 +39,9 @@ export async function checkWalkingReach(browser, url, width, {rail = true} = {})
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     const before=mobile ? null : await position();
     await page.waitForFunction(()=>navigator.serviceWorker.controller);
-    await page.getByRole('dialog',{name:'Listings'}).locator('[data-agentic-panel-control="close"]').click();
+    // A phone link to one place opens the map without the panel.
+    assert.equal(await page.locator('#detail-drawer').isVisible(),!mobile);
+    await showMap(page);
     // Details have never been opened online in this browser context.
     await ctx.setOffline(true);
     const opener=selection.getByRole('button',{name:'Preview details: Studio',exact:true});
@@ -88,7 +88,7 @@ export async function checkWalkingReach(browser, url, width, {rail = true} = {})
     await page.locator('#card-place-1').getByRole('link',{name:'Locate on map'}).click();
     await page.locator('#selection[data-id="place-1"]').waitFor({state:'visible'});
     assert.match(await page.locator('.reach-status').last().textContent(),/From Studio/);
-    await page.getByRole('button',{name:'Listings',exact:true}).click();
+    await showList(page);
     await page.getByRole('button',{name:'Travel time',exact:true}).click();
     await page.getByRole('button',{name:'Use selected venue'}).click();
     assert.match(page.url(),/walk=place-1/);

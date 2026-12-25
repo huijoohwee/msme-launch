@@ -1,20 +1,20 @@
 ---
 title: "MSME Launch — Acquisition diligence for online and offline MSMEs"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.35.0"
-revision: "0.35.0"
+version: "0.36.0"
+revision: "0.36.0"
 date: "2026-12-25"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "MSME Launch product owner"
 continuity_id: "PRD-TAD-ADR-MSME-LAUNCH-001"
-prior_revision: "0.34.0"
-prd_revision: "0.35.0"
-tad_revision: "0.35.0"
-adr_revision: "0.35.0"
-mvp_revision: "0.35.0"
-gtm_revision: "0.35.0"
-grounding_revision: "0.35.0"
+prior_revision: "0.35.0"
+prd_revision: "0.36.0"
+tad_revision: "0.36.0"
+adr_revision: "0.36.0"
+mvp_revision: "0.36.0"
+gtm_revision: "0.36.0"
+grounding_revision: "0.36.0"
 local_rung: "spec-complete"
 delivered_rung: "spec-complete"
 lifecycle_status: "proposed"
@@ -129,15 +129,15 @@ Compare weekdays and weekends, lunch and evening, promotion and ordinary days, s
 
 ### Malaysian POIs and commercial listings
 
-Use Malaysian OpenStreetMap (OSM) points from the HOT Malaysia POI export (HDX resource 3f7a8d75-315c-41d1-b2eb-8a4b054a0ac8) as attributed discovery leads for a site visit. A mapped shop, amenity or landmark does not establish current trading, ownership, licence, sale availability or earnings. Coverage is incomplete and varies by area and category. Show the source date and an unverified label in map, list and agent results. Keep the verification rules for the reviewed Singapore venues unchanged. Both sets become records of one edition ([E1–E7](#one-edition--composed-one-layout-to-come)).
+Use Malaysian OpenStreetMap (OSM) points from the HOT Malaysia POI export (HDX resource 3f7a8d75-315c-41d1-b2eb-8a4b054a0ac8) as attributed discovery leads for a site visit. A mapped shop, amenity or landmark does not establish current trading, ownership, licence, sale availability or earnings. Coverage is incomplete and varies by area and category. Show the source date and an unverified label in map, list and agent results. Keep the verification rules for the reviewed Singapore venues unchanged. Both sets become records of one edition ([E1–E7](#one-edition--composed-with-one-layout)).
 
 For commercial listings, obtain independently licensed source records or permissioned business submissions and verify the fields with dated evidence. Record who checked each claim and when, and provide correction and withdrawal routes. Keep private seller material in the buyer’s dossier. Hold unsupported claims and show missing coverage explicitly.
 
-### One edition · composed, one layout to come
+### One edition · composed, with one layout
 
 Before version 0.3.0, two local addresses could show different businesses, depending on which command started them. `live` held approved launches and was empty. `sample` held six fictional businesses. The venue review held 123 reviewed Singapore hawker centres and unverified Malaysian map places. Chat, MCP and the command line read only `live` or `sample`, so an agent asked about real places was pointed to fictional ones.
 
-One edition replaces the three. E1, E2, E3, E5 and E6 are built. E4 and E7 are not, so the review layout and the public layout still differ. Each record says what it is, where it came from, how far it was checked and whether it may be published.
+One edition replaces the three. E1 to E6 are built. E7 is not, so nothing yet stops a second edition or layout from coming back. Each record says what it is, where it came from, how far it was checked and whether it may be published.
 
 | Need | Requirement | Completion check |
 |---|---|---|
@@ -174,7 +174,7 @@ A computed journey helps plan a visit. It does not establish footfall, an open e
 
 ### Place agent in chat · local rehearsal built
 
-Someone standing outside a shop, or planning a site visit, often asks in WhatsApp before opening a directory. Let them share a pin or type a place, choose from a short list and get the same facts the map shows. The chat reads the same places as the map ([E1](#one-edition--composed-one-layout-to-come)). It never opens a buyer's private dossier.
+Someone standing outside a shop, or planning a site visit, often asks in WhatsApp before opening a directory. Let them share a pin or type a place, choose from a short list and get the same facts the map shows. The chat reads the same places as the map ([E1](#one-edition--composed-with-one-layout)). It never opens a buyer's private dossier.
 
 | Need | Requirement | Completion check |
 |---|---|---|
@@ -221,11 +221,11 @@ flowchart LR
 | Agentic Data | Datasets, manifests and one reader for whole and split files | Done. The Malaysian dataset, the night markets and the reader landed without the listing viewer. | Pinned at `037cc72`, on its pushed main branch. A hosted check runs on every change. The repository is private and its GitHub plan has no branch protection, so LAND and END cannot run there. Merge on GitHub at a checked commit. |
 | Agentic Geo | Planning areas, Malaysian boundaries, distances, routing | None | In use at `223c0d8` |
 | Agentic Base | Table views and the documented place and listing fields | None. Its contract already expects a source, date, licence and verification status on each record. | Documented at `c916ead` |
-| Agentic Design System | Toolbar, map panel, floating panel, bottom sheet, collection layout and inline chip | None expected. Show verification with the inline chip. | In use at `cec17d6` |
+| Agentic Design System | Toolbar, map panel, floating panel, collection layout and inline chip | None. The phone sheet and dashboard layout are no longer used here. | In use at `cec17d6` |
 | Agentic Commerce OS | Opening offer rules | None. Its `agentic-msme-mcp` answers from published statistics and stays separate. | In use at `97e30aa` |
 | Agentic Gateway | Source connectors, resolver and chat channel | None | In use at `19dd685` |
 | Agentic OS | Lanes, checks and the managed preview on port 4179 | Done. Agentic Data is registered for the shared release check (`41ebd64`). Keep the revision and instance headers it verifies. | Pinned in `owners.json` |
-| MSME Launch | Launch records, consent, wording, composition and the publication filter | Composer, status, filter and one dataset reader are done. Single layout and guard remain. | Files in `web/` still branch on the review layout |
+| MSME Launch | Launch records, consent, wording, composition and the publication filter | Composer, status, filter, one dataset reader and one layout are done. The guard remains. | No file in `web/` branches on the edition |
 
 | Command | After the change |
 |---|---|
@@ -410,7 +410,7 @@ flowchart LR
 |---|---|---|---|
 | 1 · Secure the data (done 25 December 2026) | Give Agentic Data a hosted check and a passing workflow profile. Land the datasets and reader without the viewer. Move the pin to the landed commit. | Every pin is on a pushed main branch. Port 4179 shows the same records and digests as before. | Restore the previous pin. |
 | 2 · Compose one edition (built 25 December 2026) | Add the composer, record status and filter. Move chat, MCP, browser tools and the command line onto it. Move fictional files into the tests. | V7 parity, refusal and public scan cases pass. | Revert the change. |
-| 3 · Use one layout | Move the board, dates, launch brief and planning areas into the review layout. Delete the edition branches. | V7 layout, offline and upgrade cases pass. | Revert the change. |
+| 3 · Use one layout (built 25 December 2026) | Move the board, dates, launch brief and planning areas into the review layout. Delete the edition branches. | V7 layout, offline and upgrade cases pass. | Revert the change. |
 | 4 · Refuse variants | Add the guard. Remove the old commands. Update the README, source ledger, agent skill and manifests. | Each guard case fails when its rule is broken on purpose. | Revert the change. |
 | 5 · Clean up | Remove leftovers from the list below, each after the owner approves it. | One local site and one public site remain. | Rebuild from Git. A deleted site needs a new deployment. |
 
@@ -566,7 +566,9 @@ In the kiosk fixture the open items are **1. Sales and margin evidence**, **2. S
 
 Use the existing registered lane. Keep files under 600 lines, chunks under 500,000 bytes and initial load within 200,000 gzip bytes. Load private review and MCP views on demand. Record runtime verification, release, deployment and demand separately. Require exact candidate, passing checks, publication authority, enforced CSP and confirmed $0 provider cap before deployment. Unknown quota or spend blocks provider effects. Roll back the private feature independently of the existing directory.
 
-Revision 0.35.0 supersedes 0.34.0. It records step 2 of R-ED as built. The map, list, chat, MCP, browser tools and command line read one composed edition and name its date and digest. Every record states its kind, source, date, licence and verification. The public output passes one filter. The switches that chose an edition are refused, and the tools move to version 0.3.0. On the operator’s computer, twelve questions returned the same places, order and digest on every surface at 360 px and 1280 px. The hosted checks cannot read Agentic Data, so they cover the fixture, the refusals and the public scan only. One fictional street file stays in `data/`, because a parked change reserves it. Steps 3 to 5 have not started. No published page has changed.
+Revision 0.36.0 supersedes 0.35.0. It records step 3 of R-ED as built. The public and local outputs use one toolbar, map and panel, and no file in `web/` asks which edition it is in. The board, its dates and the planning areas sit in the panel. The launch brief keeps its own page. These things change for a reader. An address without a page opens the map, with the board one click away. The directory page is now the list beside the map, and its links keep their filters. The two sentence-style search boxes became one search that reads the same phrases and shows an example. Category counts appear in every output. On a phone the panel opens over the map in place of the sheet, and a link to one place shows the map first. V7’s layout, offline, keyboard and upgrade cases pass at 360 px and 1280 px on the fictional fixture, from the previous public edition with a saved shortlist. Steps 4 and 5 have not started. No published page has changed.
+
+Revision 0.35.0 superseded 0.34.0. It records step 2 of R-ED as built. The map, list, chat, MCP, browser tools and command line read one composed edition and name its date and digest. Every record states its kind, source, date, licence and verification. The public output passes one filter. The switches that chose an edition are refused, and the tools move to version 0.3.0. On the operator’s computer, twelve questions returned the same places, order and digest on every surface at 360 px and 1280 px. The hosted checks cannot read Agentic Data, so they cover the fixture, the refusals and the public scan only. One fictional street file stays in `data/`, because a parked change reserves it. Steps 3 to 5 have not started. No published page has changed.
 
 Revision 0.34.0 superseded 0.33.0. It records step 1 of R-ED as done: the Malaysian dataset is on the Agentic Data main branch and the pin points there. It corrects two statements in 0.33.0. Agentic OS did need a change, to register Agentic Data. LAND and END cannot run in that repository on its current GitHub plan. The records, digests and published page are unchanged.
 

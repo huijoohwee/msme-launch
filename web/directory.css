@@ -7,47 +7,36 @@
 .row h3.row-title { display:block; margin:0; min-block-size:0; min-inline-size:0 }
 .row h3.row-title:hover { text-decoration:none }
 .row > div { min-width:0; overflow-wrap:anywhere }
-.row:has(> .listing-preview) { grid-template-columns:var(--agentic-control-height) minmax(0,1fr) }
+.row { grid-template-columns:var(--agentic-control-height) minmax(0,1fr) }
 .row > .listing-preview { margin:0; color:var(--agentic-control-selected-foreground); background:var(--agentic-control-selected-background) }
 .row > .listing-preview:hover { background:var(--agentic-control-hover-background) }
 @media (pointer:coarse), (max-width:768px) {
-  .row:has(> .listing-preview) { grid-template-columns:var(--agentic-control-height-touch) minmax(0,1fr) }
+  .row { grid-template-columns:var(--agentic-control-height-touch) minmax(0,1fr) }
   .row > .listing-preview[data-icon-only] { inline-size:var(--agentic-control-height-touch); block-size:var(--agentic-control-height-touch) }
 }
 .search-field input, #brief-form input, #brief-form textarea, #brief-form select {
   font:inherit; color:var(--kg-text-primary); background:var(--kg-surface-bg); border:var(--agentic-control-border); border-radius:var(--agentic-control-radius); padding:.45em .65em; min-width:0
 }
+#brief-form select { padding-block:0 }
 .search-field { flex:1 1 12rem }
-.pack-link, #pack > * { border:var(--kg-surface-border); border-radius:var(--agentic-panel-radius); background:var(--kg-surface-bg); padding:var(--agentic-dashboard-inset) }
+.pack-link { padding:16px 10px; border-top:var(--kg-surface-border) }
+#pack > * { border:var(--kg-surface-border); border-radius:var(--agentic-panel-radius); background:var(--kg-surface-bg); padding:var(--agentic-dashboard-inset) }
 .pack-link h2, #pack h2 { margin:0; font-size:var(--kg-text-lg) }
 .pack-link p, #pack p { line-height:1.5; color:var(--kg-text-secondary) }
 .pack-link a, .profile-links a { color:var(--agentic-control-selected-foreground) }
-.area-link > svg { transform:rotate(-90deg) }
 #pack { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:var(--agentic-dashboard-section-gap) }
 #brief-form, #brief-form label, .profile-links { display:grid; gap:.6rem }
 #brief-form label { font-weight:600; gap:.2em }
 #brief-form button { justify-self:start; font:inherit; border:var(--agentic-control-border); border-radius:var(--agentic-control-radius); padding:.6rem 1rem; background:var(--kg-accent-soft-bg); color:var(--agentic-control-selected-foreground) }
 #brief-status:empty { display:none }
 .detail-drawer-body details img { display:block; max-width:100%; margin-top:.5em }
-.map-workspace .side { position:sticky; top:4rem }
-@media (min-width:731px) {
-  .workspace.map-workspace:not(.venue-workspace) { grid-template-columns:minmax(19rem,.85fr) minmax(0,1.5fr) }
-  .map-workspace #results { max-height:62vh; overflow:auto }
-}
-@media (min-width:769px) {
-  .workspace.map-workspace.map-full { grid-template-columns:minmax(0,1fr) }
-  .workspace.map-workspace.map-full > .feed { display:none }
-  .workspace.map-workspace.map-full:not(.venue-workspace) .agentic-map-viewport { min-block-size:66vh }
-}
 @media (max-width:730px) {
   #pack { grid-template-columns:minmax(0,1fr) }
-  .row { grid-template-columns:2rem minmax(0,1fr) }
-  .map-workspace .side { position:static }
 }
-#detail-drawer { --agentic-floating-panel-block-start-offset:calc(var(--app-bar-height,3.5rem) + var(--agentic-menu-edge-gap)) }
 .detail-drawer-body { display:grid; align-content:start; gap:10px }
 .detail-drawer-body[hidden] { display:none }
 .row .detail-drawer-body { padding:0; margin-top:.5rem }
+.row .listing-alone { display:none }
 .inline-detail-heading { position:absolute; inline-size:1px; block-size:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
 .drawer-group { padding:1rem; border-bottom:var(--kg-surface-border) }
 .detail-drawer-body :is(h2, h3, p) { margin:0; line-height:1.5 }
@@ -56,8 +45,6 @@
 .drawer-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px }
 .drawer-walk-list { list-style:none; margin:0; padding:0; display:grid; gap:10px }
 .drawer-walk-item { display:grid; gap:6px; padding-top:8px; border-top:var(--kg-surface-border) }
-.drawer-options { list-style:none; margin:0; padding:0; display:grid; gap:4px }
-.drawer-options button { inline-size:100%; justify-content:flex-start; text-align:start; white-space:normal }
 @media (max-width:768px) {
   .detail-drawer-body { padding-inline:10px }
 }

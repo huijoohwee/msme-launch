@@ -1,10 +1,4 @@
-// Space around the map that panels and the phone sheet leave visible.
-export function sheetOverlap(container) {
-  const dock = container.ownerDocument.querySelector('.agentic-panel-bottom-dock');
-  if (!dock) return 0;
-  const cRect = container.getBoundingClientRect(), dRect = dock.getBoundingClientRect();
-  return dRect.height > 0 ? Math.max(0, Math.round(cRect.bottom - dRect.top)) : 0;
-}
+// Space around the map that floating panels leave visible.
 export function safePadding(container, {top = 36, right = 36, bottom = 36, left = 36}) {
   const maxX = Math.max(0, (container.clientWidth || 0) - 32);
   const maxY = Math.max(0, (container.clientHeight || 0) - 32);
@@ -17,22 +11,22 @@ export function safePadding(container, {top = 36, right = 36, bottom = 36, left 
 // scrolls inside this height, so the route always has the space above it.
 const cardGap = 8;
 export function phoneRouteCard(container) {
-  const visible = container.clientHeight - sheetOverlap(container);
+  const visible = container.clientHeight;
   if (visible <= 0 || !matchMedia('(max-width:768px)').matches) return null;
   return {bottom: visible - cardGap, height: Math.max(0, Math.round(visible * 0.45) - 2 * cardGap)};
 }
 export function walkPadding(container) {
   const card = phoneRouteCard(container);
-  const covered = card ? container.clientHeight - card.bottom + card.height + cardGap : sheetOverlap(container);
+  const covered = card ? container.clientHeight - card.bottom + card.height + cardGap : 0;
   return safePadding(container, {top: 36, right: 48, bottom: 36 + covered, left: 36});
 }
 // Fit regional bounds into the largest visible part of the map when a shared
-// floating panel overlaps it. The phone sheet is already included in the inset.
+// floating panel overlaps it.
 export function regionPadding(container) {
   const rect = container.getBoundingClientRect(), w = container.clientWidth, h = container.clientHeight;
-  const base = safePadding(container, {top:38, right:48, bottom:38 + sheetOverlap(container), left:38});
+  const base = safePadding(container, {top:38, right:48, bottom:38, left:38});
   let free = {left:base.left, right:w-base.right, top:base.top, bottom:h-base.bottom};
-  let occluded = base.bottom > 38;
+  let occluded = false;
   const panels = container.ownerDocument.querySelectorAll(
     '[data-agentic-floating-panel-placement="viewport-overlay"] > .agentic-base-floating-panel');
   for (const panel of panels) {

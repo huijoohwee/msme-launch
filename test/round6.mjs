@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {checkBoundaryHighlights} from './boundary-highlights.mjs';
+import {card, mapOption, panel, selected, showMap, visit} from './fixtures/page.mjs';
 // Browse round 6 consumer checks: ML-V24 (a) the offline default, (b) the opt-in online map, with the tile host routed here.
 // The real tile host is never contacted: every request to it is answered by this file.
 const HOST='https://tiles.openfreemap.org';
@@ -8,8 +9,11 @@ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42
 const style={version:8,sources:{o:{type:'vector',tiles:[HOST+'/planet/{z}/{x}/{y}.pbf'],maxzoom:14}},sprite:HOST+'/sprites/test/ofm',glyphs:HOST+'/fonts/{fontstack}/{range}.pbf',
   layers:[{id:'background',type:'background',paint:{'background-color':'#dfe8dc'}},{id:'water',type:'fill',source:'o','source-layer':'water',paint:{'fill-color':'#9cc'}}]};
 const cors={'access-control-allow-origin':'*'};
-const selected=page=>page.getByRole('region',{name:'Selected business'});
-const toggle=page=>page.getByRole('combobox',{name:'Map view',exact:true});
+// The Map menu holds the three views. Its open state does not matter here: the marks follow the map.
+const option=(page,id)=>page.locator('#map-options-popup [data-geo-view="'+id+'"]');
+const names={'offline-directory':'Offline directory','2d-modern':'2D Modern','3d-modern':'3D Modern'};
+const choose=(page,id)=>mapOption(page,names[id]);
+const checked=page=>page.locator('#map-options-popup [data-geo-view][aria-checked=true]').getAttribute('data-geo-view');
 const until=async(check,what,ms=20000)=>{
   const end=Date.now()+ms;
   while (Date.now()<end) { if (await check()) return; await new Promise(done=>setTimeout(done,100)); }
@@ -50,28 +54,28 @@ const offset=async(page,id)=>{
 };
 // Open one business with a saved walking path, as a visitor would from the list.
 async function selectStitch(page,url) {
-  await page.goto(url+'/#map');
+  await visit(page,url+'/#map');
   await mapReady(page);
-  await page.locator('#card-second-stitch').getByText('Locate on map').click();
+  await card(page,'second-stitch').getByText('Locate on map').click();
   await pin(page,'second-stitch').and(page.locator('[aria-pressed=true]')).waitFor();
 }
 
-// ML-V24 (a): one "show on the map" action leads the listing page and uses the selection link. No other host, no WebGL needed.
+// ML-V24 (a): the card's on-map action uses the selection link, also from a direct listing. No other host, no WebGL needed.
 async function checkDefault(browser,url,width,noWebgl) {
   const {ctx,page,errors,external,seen}=await open(browser,url,width,{noWebgl});
-  await page.goto(url+'/#listing/common-loaf');
-  const action=page.getByRole('button',{name:'Show on the map',exact:true});
-  await action.waitFor();
-  assert.equal(await page.locator('#listing button').first().textContent(),'Show on the map');
-  assert.equal(await page.getByRole('button',{name:'Show on map'}).count(),0,'round 4 counts buttons named "Show on map"');
-  await action.click();
+  await visit(page,url+'/#listing/common-loaf');
+  await card(page,'common-loaf').locator('#listing').waitFor({state:'visible'});
+  await card(page,'common-loaf').getByText('Locate on map').click();
+  await panel(page).waitFor({state:'hidden'});
   await selected(page).waitFor();
   assert.ok((await selected(page).textContent()).includes('Common Loaf'));
-  assert.equal(await page.evaluate(()=>location.hash),'#map?area=Tiong+Bahru&listing=common-loaf');
+  await page.waitForFunction(()=>location.hash==='#map?area=Tiong+Bahru&listing=common-loaf');
   assert.equal(await page.locator('#area').inputValue(),'Tiong Bahru');
   assert.equal(await page.locator('[aria-label="Select Common Loaf"][aria-pressed=true]').count(),1);
-  // Without WebGL there is no online map to offer.
-  if (noWebgl) assert.equal(await page.locator('#online-map').isVisible(),false);
+  // Without WebGL the online views say why they are off.
+  await until(async()=>await option(page,'2d-modern').count()===1,'the map views');
+  assert.equal(await option(page,'2d-modern').isDisabled(),noWebgl);
+  if (noWebgl) assert.match(await option(page,'2d-modern').textContent(),/Needs WebGL in this browser/);
   assert.deepEqual(external,[]); assert.deepEqual(seen,[]); assert.deepEqual(errors,[]);
   await ctx.close();
 }
@@ -87,11 +91,12 @@ async function checkDefaultOffline(browser,url,width) {
   await page.evaluate(()=>navigator.serviceWorker.ready);
   await ctx.setOffline(true);
   await page.goto(url+'/#listing/common-loaf');
-  await page.getByRole('button',{name:'Show on the map',exact:true}).click();
+  await card(page,'common-loaf').getByText('Locate on map').click();
   await pin(page,'common-loaf').and(page.locator('[aria-pressed=true]')).waitFor();
   assert.ok((await selected(page).textContent()).includes('Common Loaf'));
   assert.equal(await view(page),'offline-directory');
-  assert.equal(await toggle(page).isDisabled(),true);
+  assert.equal(await option(page,'2d-modern').isDisabled(),true);
+  assert.match(await option(page,'2d-modern').textContent(),/Needs a connection/);
   assert.deepEqual(errors,[]);
   await ctx.close();
 }
@@ -108,17 +113,19 @@ async function checkOnline(browser,url,width) {
   await mapReady(page);
   await selectStitch(page,url);
   assert.ok((await selected(page).getByRole('button',{name:/Walk to/}).count())>0,'walking-path actions on the offline map');
-  // Disclosure beside the control: host and size, no result counts (ML-A5).
-  const control=toggle(page);
-  await control.waitFor();
-  assert.equal(await control.inputValue(),'offline-directory');
-  assert.equal(await control.isEnabled(),true);
+  // The choice names its host before the tap, and the Info tab says what that host learns. No result counts (ML-A5).
+  assert.equal(await checked(page),'offline-directory');
+  await page.locator('#browse-map').click();
+  for (const id of ['2d-modern','3d-modern']) {
+    assert.equal(await option(page,id).isEnabled(),true);
+    assert.match(await option(page,id).innerText(),/Loads from tiles\.openfreemap\.org/);
+    assert.equal(await option(page,id).getAttribute('aria-describedby'),'online-map-note');
+  }
+  await page.keyboard.press('Escape');
   const note=await page.locator('#online-map-note').textContent();
-  assert.ok(note.includes('tiles.openfreemap.org') && note.includes('about 1 to 2 MB'),note);
+  assert.ok(note.includes('tiles.openfreemap.org') && note.includes('about 1 to 2 MB') && note.includes('sees your IP address'),note);
+  for (const name of ['OpenFreeMap','OpenMapTiles','OpenStreetMap contributors']) assert.ok(note.includes(name),note);
   assert.equal(/\d+\s+(businesses|results|listings)/i.test(note),false);
-  assert.equal(await page.locator('#online-credit').isVisible(),false);
-  // The control sits in the dock, outside the Design System panel.
-  assert.equal(await control.evaluate(node=>Boolean(node.closest('#map-panel')) || !node.closest('#map-dock')),false);
   // Until the tap: nothing was sent to the host, even after moving the map.
   await page.getByRole('button',{name:'Zoom in',exact:true}).click();
   await page.waitForTimeout(500);
@@ -126,11 +133,11 @@ async function checkOnline(browser,url,width) {
   assert.equal(await view(page),'offline-directory');
   const before=await offset(page,'second-stitch');
   const hash=await page.evaluate(()=>location.hash), area=await page.locator('#area').inputValue();
-  await control.selectOption('2d-modern');
+  await choose(page,'2d-modern');
   await until(()=>seen.length>0,'the tile host to be asked');
   await page.waitForTimeout(500);
   assert.equal(await view(page),'2d-modern');
-  assert.equal(await control.inputValue(),'2d-modern');
+  assert.equal(await checked(page),'2d-modern');
   // Only that host after the tap, and it learns the page origin and nothing more.
   assert.ok(external.length>0 && external.every(item=>item.startsWith(HOST+'/')),external.join(' '));
   assert.ok(seen.every(item=>item.referer===url+'/'),JSON.stringify(seen));
@@ -148,17 +155,15 @@ async function checkOnline(browser,url,width) {
   // The first anchor in the panel stays the profile link, and walking paths work on every map.
   assert.equal(await selected(page).locator('a').first().textContent(),'Second Stitch');
   assert.ok(await selected(page).getByRole('button',{name:/Walk to/}).count()>0);
-  const credit=await page.locator('#online-credit').innerText();
-  for (const name of ['OpenFreeMap','OpenMapTiles','OpenStreetMap contributors']) assert.ok(credit.includes(name),credit);
   // The choice is in no link and is not stored.
   assert.equal(/online|openfree/i.test(hash),false);
   assert.equal(await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage])),'[{},{}]');
   // The globe uses Geo's modern style and returns to the same flat camera.
   const previousRequests=seen.length;
-  await control.selectOption('3d-modern');
+  await choose(page,'3d-modern');
   await until(async()=>await view(page)==='3d-modern','the modern globe');
   await until(()=>seen.slice(previousRequests).some(item=>item.url.endsWith('/styles/liberty')),'the globe style');
-  assert.equal(await control.inputValue(),'3d-modern');
+  assert.equal(await checked(page),'3d-modern');
   // Zoom out and drag across the globe. Tile buffers and parent tiles can extend
   // one tile beyond the regional bounds, but global overview tiles must stay unloaded.
   const canvas=await page.locator('#map canvas.maplibregl-canvas').boundingBox();
@@ -183,17 +188,16 @@ async function checkOnline(browser,url,width) {
     'tile outside regional extent and buffer: '+[z,x,y]);
   }
   // Returning to the offline map preserves the selected business.
-  await control.selectOption('offline-directory');
+  await choose(page,'offline-directory');
   await until(async()=>await view(page)==='offline-directory','the offline map');
-  assert.equal(await control.inputValue(),'offline-directory');
-  assert.equal(await page.locator('#online-credit').isVisible(),false);
+  assert.equal(await checked(page),'offline-directory');
   assert.equal(await pin(page,'second-stitch').getAttribute('aria-pressed'),'true');
   assert.ok((await selected(page).getByRole('button',{name:/Walk to/}).count())>0);
   // A new visit starts offline again.
   const fresh=await ctx.newPage();
   await fresh.goto(url+'/#map'); await mapReady(fresh);
   assert.equal(await view(fresh),'offline-directory');
-  assert.equal(await toggle(fresh).inputValue(),'offline-directory');
+  assert.equal(await checked(fresh),'offline-directory');
   assert.deepEqual(errors,[]);
   await ctx.close();
 }
@@ -226,9 +230,10 @@ export async function checkModernRoutes(browser,url,width) {
   await row.click();
   const label=await callout.innerText();
   assert.match(label,/min walk · \d+ m/);
-  assert.equal(await toggle(page).isEnabled(),true,'Offline saving does not decide whether the browser is online');
+  if (width!==360) await showMap(page);
+  assert.equal(await option(page,'2d-modern').isEnabled(),true,'Offline saving does not decide whether the browser is online');
   for (const id of ['2d-modern','3d-modern']) {
-    await toggle(page).selectOption(id);
+    await choose(page,id);
     assert.equal(await view(page),id);
     await until(async()=>await pixels(page,ROUTE)>40,'the route on '+id);
     assert.equal(await callout.innerText(),label);
@@ -244,7 +249,7 @@ export async function checkModernRoutes(browser,url,width) {
   await until(async()=>await pixels(page,ROUTE)<STRAY,'the route to clear');
   await row.click();
   await until(async()=>await pixels(page,ROUTE)>40,'the route to return');
-  await toggle(page).selectOption('offline-directory');
+  await choose(page,'offline-directory');
   assert.equal(await callout.innerText(),label);
   assert.equal(await row.getAttribute('aria-pressed'),'true');
   assert.ok(external.every(item=>item.startsWith(HOST+'/')),external.join(' '));
@@ -256,11 +261,10 @@ export async function checkModernRoutes(browser,url,width) {
 async function checkBlocked(browser,url,width) {
   const {ctx,page,errors}=await open(browser,url,width,{mode:'block'});
   await selectStitch(page,url);
-  await toggle(page).selectOption('2d-modern');
-  await page.locator('#online-map-state').getByText('The online map could not load. Showing the offline map.').waitFor({timeout:20000});
+  await choose(page,'2d-modern');
+  await page.locator('#map-state').getByText('The online map could not load. Showing the offline map.').waitFor({timeout:20000});
   assert.equal(await view(page),'offline-directory');
-  assert.equal(await toggle(page).inputValue(),'offline-directory');
-  assert.equal(await page.locator('#online-credit').isVisible(),false);
+  assert.equal(await checked(page),'offline-directory');
   assert.equal(await pin(page,'second-stitch').getAttribute('aria-pressed'),'true');
   assert.ok((await selected(page).getByRole('button',{name:/Walk to/}).count())>0);
   assert.equal(await page.locator('#map-state').textContent().then(text=>/unavailable/i.test(text)),false);
@@ -271,26 +275,19 @@ async function checkBlocked(browser,url,width) {
   await ctx.close();
 }
 
-// ML-V24 (b): no WebGL means no control, and offline it is disabled with a reason and asks for nothing.
+// ML-V24 (b): offline, the online views are off with a reason and ask for nothing. checkDefault covers no WebGL.
 async function checkUnavailable(browser,url,width) {
-  const plain=await open(browser,url,width,{noWebgl:true});
-  await plain.page.goto(url+'/#map'); await mapReady(plain.page);
-  assert.equal(await plain.page.locator('#online-map').isVisible(),false);
-  assert.equal(await toggle(plain.page).count(),0,'hidden controls are not exposed');
-  assert.deepEqual(plain.seen,[]); assert.deepEqual(plain.errors,[]);
-  await plain.ctx.close();
   const {ctx,page,errors,seen}=await open(browser,url,width);
   await page.goto(url+'/#map'); await mapReady(page);
-  await toggle(page).waitFor();
-  assert.equal(await toggle(page).isEnabled(),true);
+  await until(async()=>await option(page,'2d-modern').isEnabled(),'the online views');
   // Markers can appear before the local map layers finish loading on slower runners.
   await page.locator('#map .directory-area-targets path').first().waitFor({state:'attached'});
   await page.waitForLoadState('networkidle');
   await ctx.setOffline(true);
-  await until(async()=>await toggle(page).isDisabled(),'the control to be disabled');
-  assert.ok((await page.locator('#online-map-state').textContent()).includes('offline'));
+  await until(async()=>await option(page,'2d-modern').isDisabled(),'the online views to be off');
+  assert.match(await option(page,'3d-modern').textContent(),/Needs a connection/);
   await ctx.setOffline(false);
-  await until(async()=>await toggle(page).isEnabled(),'the control to be enabled again');
+  await until(async()=>await option(page,'2d-modern').isEnabled(),'the online views to return');
   assert.deepEqual(seen,[]); assert.deepEqual(errors,[]);
   await ctx.close();
 }
@@ -305,7 +302,7 @@ async function openMalaysiaMenu(page) {
 
 async function checkMalaysiaExplorer(browser,url,width,noWebgl) {
   const {ctx,page,errors,seen}=await open(browser,url,width,{noWebgl});
-  await page.goto(url+'/#map'); await mapReady(page);
+  await visit(page,url+'/#map'); await mapReady(page); await showMap(page);
   assert.equal(await page.locator('.malaysia-explorer').count(),0);
   const menu=await openMalaysiaMenu(page);
   await menu.getByRole('menuitem',{name:'All Malaysia',exact:true}).click();
@@ -354,7 +351,7 @@ async function checkMalaysiaExplorer(browser,url,width,noWebgl) {
     await page.locator('#test-map-overlay').evaluate(node=>node.remove());
   }
   await page.getByRole('button',{name:/^Area(?:\:|$)/}).click();
-  await page.getByRole('menu',{name:'Area',exact:true}).getByRole('menuitemradio',{name:'All areas',exact:true}).click();
+  await page.getByRole('menu',{name:'Area',exact:true}).getByRole('menuitemcheckbox',{name:'All areas',exact:true}).click();
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('.malaysia-focus-marker, [data-place-id="malaysia-focus"]').count(),0);
   assert.deepEqual(seen,[],'exploration makes no tile requests');
@@ -365,7 +362,7 @@ async function checkMalaysiaExplorer(browser,url,width,noWebgl) {
 async function checkRegionOverview(browser, url, width, noWebgl) {
   const {ctx,page,errors,seen}=await open(browser,url,width,{noWebgl});
   try {
-    await page.goto(url+'/#map'); await mapReady(page);
+    await visit(page,url+'/#map'); await mapReady(page); await showMap(page);
     const area = page.getByRole('button',{name:/^Area(?:\:|$)/});
     await area.click();
     const hierarchy = page.getByRole('menu',{name:'Area',exact:true});
@@ -423,7 +420,7 @@ async function checkRegionOverview(browser, url, width, noWebgl) {
   } finally { await ctx.close(); }
 }
 
-async function checkMalaysiaOffline(browser, url) {
+export async function checkMalaysiaOffline(browser, url) {
   const ctx=await browser.newContext({serviceWorkers:'allow',viewport:{width:360,height:850},hasTouch:true});
   try {
     const page=await ctx.newPage();
@@ -445,21 +442,26 @@ async function checkMalaysiaOffline(browser, url) {
     await page.getByRole('img',{name:'N.01 Banggi · Sabah'}).waitFor();
     await page.waitForFunction(()=>document.querySelector('#map')?.dataset.boundaryHighlight === 'Malaysia|3|Sabah|N.01 Banggi');
     await page.getByRole('button',{name:/^Area(?:\:|$)/}).click();
-    await page.getByRole('menu',{name:'Area',exact:true}).getByRole('menuitemradio',{name:'All areas',exact:true}).click();
+    await page.getByRole('menu',{name:'Area',exact:true}).getByRole('menuitemcheckbox',{name:'All areas',exact:true}).click();
     await page.keyboard.press('Escape');
   } finally { await ctx.close(); }
 }
 
 export async function checkRound6(browser,url,width) {
   if (width === 360) await checkMalaysiaOffline(browser,url);
-  for (const noWebgl of [false,true]) await checkRegionOverview(browser,url,width,noWebgl);
-  await checkMalaysiaExplorer(browser,url,width,false);
-  await checkMalaysiaExplorer(browser,url,width,true);
+  await checkRegions(browser,url,width);
+  await checkOnlineMap(browser,url,width);
+  console.log(width+'px show on the map, opt-in online map, blocked host and unavailable states: passed');
+}
+export async function checkRegions(browser,url,width) {
+  for (const noWebgl of [false,true]) { await checkRegionOverview(browser,url,width,noWebgl); await checkMalaysiaExplorer(browser,url,width,noWebgl); }
   if (width === 1280) for (const noWebgl of [false,true]) {
     const {ctx,page,errors}=await open(browser,url,width,{noWebgl});
     try { await checkBoundaryHighlights(page,url,noWebgl); assert.deepEqual(errors,[]); }
     finally { await ctx.close(); }
   }
+}
+export async function checkOnlineMap(browser,url,width) {
   await checkDefault(browser,url,width,false);
   await checkDefault(browser,url,width,true);
   await checkDefaultOffline(browser,url,width);
@@ -467,5 +469,4 @@ export async function checkRound6(browser,url,width) {
   await checkModernRoutes(browser,url,width);
   await checkBlocked(browser,url,width);
   await checkUnavailable(browser,url,width);
-  console.log(width+'px show on the map, opt-in online map, blocked host and unavailable states: passed');
 }

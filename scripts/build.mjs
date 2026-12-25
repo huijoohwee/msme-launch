@@ -10,9 +10,10 @@ import {formatContentSecurityPolicyHeader} from 'agentic-os/content-security-pol
 import {extractAsset,ownerFile,ownerImport,planningPack,prepareOwners,root} from './owners.mjs';
 import {editionWalks} from '../web/walks.mjs';
 import {publicEdition} from '../src/edition.mjs';
-import {reviewSnapshot} from '../src/venues.mjs';
+import {editionLabel} from '../src/edition-name.mjs';
+import {venueCredits, venueSnapshot} from '../src/venues.mjs';
 import {importVenues} from './import-venues.mjs';
-import {hostOf, launchEdition, localEdition, withHost} from './edition.mjs';
+import {hostOf, launchEdition, localEdition} from './edition.mjs';
 import {routeIdentity} from './gateway.mjs';
 import {venueStreets} from './streets.mjs';
 import {restoreRailTransit} from './transit.mjs';
@@ -34,29 +35,32 @@ export async function buildEdition({edition=null, venues=null, dev=false}={}) {
   for (const path of ['site/panel-section.js','site/panel-section.css','site/skills-commands.css']) extractAsset('agentic-design-system',path);
   const areas=planningPack();
   const shared=venues?.[0] === '--shared';
-  let staged, snapshot, host={};
+  let staged, snapshot, credits=[], host={};
   if (shared) {
     if (venues.length !== 1) throw Error('Shared edition takes no source overrides');
     const composed=await localEdition({inputs:streetInput.length ? {streets:streetInput[0].slice(10)} : {}});
     host=hostOf(composed);
     staged=await restoreRailTransit(host.centres);
-    snapshot={...composed,review:{...reviewSnapshot(staged).review,malaysiaPoi:await host.mapPlaces.source()}};
+    const map=await host.mapPlaces.source();
+    snapshot={...composed,mapPlaces:true};
+    credits=[...venueCredits(host.centres),{parts:[{text:map.credit,url:map.attributionUrl},{text:map.source,url:map.sourceUrl},{text:map.licence,url:map.licenceUrl}],
+      note:'Malaysian locations are indicative. Zoom in to reveal more POIs.',changes:map.changes}];
   } else if (venues) {
     staged=await importVenues(venues[0],venues[1],areas,venues[2]);
-    snapshot=reviewSnapshot(staged);
+    snapshot=venueSnapshot(staged);
+    credits=venueCredits(staged);
   } else {
     const chosen=edition ?? await launchEdition();
     host=hostOf(chosen);
-    snapshot=withHost(publicEdition(chosen),host);
+    snapshot=publicEdition(chosen);
   }
-  if (snapshot.review) {
-    // The opening view is build data, so no venue is named in the shared browser code.
-    snapshot.review.landing=snapshot.listings.find(row=>row.coords && row.name.startsWith('Maxwell Food Centre'))?.id;
-    snapshot.review.planningAreas=areas.features.map(({properties:{name,region}})=>({name,region}));
-  }
+  // The page gets its name, credits, areas and opening view as data. The browser code shows what it finds and never asks which edition it is in (E4).
+  snapshot={...snapshot,label:editionLabel(snapshot),credits,
+    planningAreas:areas.features.map(({properties:{name,region}})=>({name,region})),
+    landing:snapshot.listings.find(row=>row.coords && row.name.startsWith('Maxwell Food Centre'))?.id};
   const transit=staged?.network;
   if (transit) {
-    snapshot.review.transit=true;
+    snapshot.transit={kind:transit.kind};
     const {estimateWalkingMinutes}=await ownerImport('agentic-geo','src/routes.mjs');
     const stops=new Map(transit.stops.map(stop=>[stop.id,stop.name]));
     for (const listing of snapshot.listings) if (listing.access) {
@@ -101,13 +105,11 @@ export async function buildEdition({edition=null, venues=null, dev=false}={}) {
           'transit-controls-style':staged.paths['transit-control.css'],
         } : {}),
         'map-engine':join(mapRoot,'src/index.ts'),'map-style':join(mapRoot,'dist/maplibre-gl.css'),
-        'dashboard-owner':ownerFile('agentic-design-system','site/dashboard.mjs'),
         'calendar-owner':ownerFile('agentic-design-system','site/calendar.mjs'),
         'dropdown-owner':ownerFile('agentic-design-system','site/native-select.js'),
         'menu-owner':ownerFile('agentic-design-system','site/dropdown-menu.js'),
         'base-browser-view':ownerFile('agentic-base','packages/views-react/dist/browser-data-view.js'),
         'record-links-owner':ownerFile('agentic-base','src/record-links.mjs'),
-        'bottom-sheet-owner':ownerFile('agentic-design-system','site/bottom-sheet.js'),
         'floating-panel-owner':ownerFile('agentic-design-system','site/floating-panel.js'),
         'panel-section-owner':ownerFile('agentic-design-system','site/panel-section.js'),
         'design-icons':ownerFile('agentic-design-system','site/toolbar-icons.js'),
@@ -177,12 +179,12 @@ export async function buildEdition({edition=null, venues=null, dev=false}={}) {
     if (!walksEntry) throw Error('Missing offline saved-walk entry');
     addOffline(walksEntry[0]);
     // Offline map browsing must work on the first visit, including lazy Malaysia district packs.
-    for (const entry of ['web/map.mjs','web/malaysia-areas.mjs','web/journeys.mjs']) {
+    for (const entry of ['web/map.mjs','web/malaysia-areas.mjs','web/journeys.mjs','web/planning-areas.mjs']) {
       const output = Object.entries(outputs).find(([, item]) => item.entryPoint === entry);
       if (!output) throw Error('Missing offline map entry: ' + entry);
       addOffline(output[0]);
     }
-    for (const file of ['site/map-panel.js','site/bottom-sheet.js']) {
+    for (const file of ['site/map-panel.js']) {
       const entry = ownerFile('agentic-design-system', file);
       const output = Object.entries(outputs).find(([, item]) =>
         item.entryPoint && resolve(root, item.entryPoint) === resolve(entry));
@@ -201,8 +203,8 @@ export async function buildEdition({edition=null, venues=null, dev=false}={}) {
       if (!Object.values(outputs).some(output=>output.entryPoint==='web/transit.mjs')) throw Error('Missing offline transit entry');
       // A transit bookmark opens the shared directory, map and controls on a first offline visit.
       addOffline(appEntry);
-      offline.add(relative(root,join(tmp,'planning-area-table.css')));
     }
+    offline.add(relative(root,join(tmp,'planning-area-table.css')));
     const cached=Array.from(offline,path=>relative(tmp,resolve(root,path))).sort();
     // Cache membership and the HTML response headers are part of the build identity.
     const id=hash([template,swSource,...(dev?['local-dev']:[]),...(venues?[editionPolicy(venues)]:[]),
@@ -219,13 +221,7 @@ export async function buildEdition({edition=null, venues=null, dev=false}={}) {
     const notices=['Singapore land geometry: Natural Earth (public domain), distributed in world-atlas 2.0.2.',
       'Malaysia boundaries: generalized from Department of Statistics Malaysia (DOSM) geodata under the DOSM Open Data License. Reference and limitations: https://github.com/huijoohwee/agentic-geo/blob/86fcf02919d040f64efb741d40272cd161174d4d/docs/malaysia-administrative.md',
       'Contains simplified Master Plan 2019 Planning Area Boundary (No Sea), Urban Redevelopment Authority, accessed 2026-12-03. Source https://data.gov.sg/datasets/d_4765db0e87b9c86336792efe8a1f7a66/view · Singapore Open Data Licence https://data.gov.sg/open-data-licence'];
-    if (venues) {
-      const {source,sourceUrl,licence,licenceUrl,accessedOn}=snapshot.review.attribution;
-      notices.push([source,sourceUrl,'accessed',accessedOn,licence,licenceUrl].filter(Boolean).join(' '));
-      if (malaysia) { const a=malaysia.attribution; notices.push([a.credit,a.attributionUrl,a.sourceUrl,a.licence,a.licenceUrl,a.changes].join(' ')); }
-      const units=snapshot.review.attribution.units;
-      if (units) notices.push([units.source,units.sourceUrl,'accessed',units.accessedOn,units.licence,units.licenceUrl].join(' '));
-    }
+    for (const {parts,note,changes} of credits) notices.push([...parts.flatMap(({text,url})=>[text,url]),note,changes].filter(Boolean).join(' '));
     if (transit) {
       const c=transit.credit;
       notices.push([c.source,c.sourceUrl,c.networkUrl,'accessed',c.accessedOn,c.licence,c.licenceUrl].filter(Boolean).join(' '));

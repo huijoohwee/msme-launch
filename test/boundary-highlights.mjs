@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import {showMap, visit} from './fixtures/page.mjs';
 
 export async function checkBoundaryHighlights(page, url, noWebgl) {
-  await page.goto(url + '/#map');
+  await visit(page, url + '/#map'); await showMap(page);
   const map = page.locator('#map');
   async function selected(id) {
     await page.waitForFunction(value => document.querySelector('#map')?.dataset.boundaryHighlight === value, id);
@@ -48,6 +49,6 @@ export async function checkBoundaryHighlights(page, url, noWebgl) {
   if (noWebgl) assert.equal(await map.locator('.agentic-geo-boundary-highlight').count(), 1);
   await page.getByRole('button', {name:/^Area(?:\:|$)/}).click();
   await page.getByRole('menu', {name:'Area', exact:true})
-    .getByRole('menuitemradio', {name:'Queenstown', exact:true}).click();
+    .getByRole('menuitemcheckbox', {name:'Queenstown', exact:true}).click();
   await selected('Singapore|2|Central Region|Queenstown');
 }

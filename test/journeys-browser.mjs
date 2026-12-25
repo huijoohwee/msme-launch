@@ -8,6 +8,7 @@ import {bindDirectory} from '../scripts/gateway.mjs';
 import {root} from '../scripts/owners.mjs';
 import {serve} from '../scripts/serve.mjs';
 import {fixtureEdition} from './fixtures/edition.mjs';
+import {showMap} from './fixtures/page.mjs';
 
 // On a phone the drawn route, both places and its label stay in view above the card, and the chosen row stays in the card.
 async function checkRouteInView(page, ids, when) {
@@ -19,13 +20,12 @@ async function checkRouteInView(page, ids, when) {
       const pins = ids.map(id => document.querySelector(`#map .agentic-map-marker[data-id="${id}"], #map [data-place-id="${id}"] circle`)).map(box);
       const label = box(document.querySelector('.agentic-map-route-callout')), row = box(document.querySelector('#selection [aria-pressed="true"]:is(.agentic-map-routes *, .walk-actions *)'));
       const free = Math.min(card.top, innerHeight);
-      return {card, label, row, pins, innerHeight, ok: pins.every(pin => pin.x > map.left && pin.x < map.right && pin.y > map.top && pin.y < free) &&
+      // Only the route is drawn: the line from the pin to its card goes on the next frame.
+      const edge = document.querySelector('.agentic-map-selection-edge').getAttribute('visibility');
+      return {card, label, row, pins, edge, innerHeight, ok: edge === 'hidden' && pins.every(pin => pin.x > map.left && pin.x < map.right && pin.y > map.top && pin.y < free) &&
         label.bottom <= free && row.y > card.top && row.y < card.bottom && card.bottom <= Math.min(map.bottom, innerHeight)};
     }, ids);
-    if (last.ok) {
-      assert.equal(await page.locator('.agentic-map-selection-edge').getAttribute('visibility'), 'hidden', 'Only the route is drawn');
-      return;
-    }
+    if (last.ok) return;
     await page.waitForTimeout(50);
   }
   assert.fail('Route is covered ' + when + ': ' + JSON.stringify(last));
@@ -65,6 +65,7 @@ async function checkJourneys(browser, url, expected, {width, svg = false, colorS
     const card = page.locator('#selection');
     await card.waitFor({state: 'visible'});
     await page.waitForFunction(() => navigator.serviceWorker.controller);
+    await showMap(page);
     // The section has never been opened online in this context.
     await ctx.setOffline(true);
     const summary = card.locator('.journeys > summary');
@@ -150,7 +151,7 @@ async function checkVenues(browser, url, expected, width) {
     const card = page.locator('#selection');
     await card.waitFor({state: 'visible'});
     await page.waitForFunction(() => navigator.serviceWorker.controller);
-    await page.locator('#detail-drawer button[aria-label="Close"]').first().click();
+    await showMap(page);
     await ctx.setOffline(true);
     await card.locator('.journeys > summary').click();
     const row = card.locator('.agentic-map-routes button');

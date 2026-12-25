@@ -1,21 +1,9 @@
 import assert from 'node:assert/strict';
+import {card, hashOf, mapReady, open, panel, selected, showList, showMap, visit} from './fixtures/page.mjs';
 // Browse round 5 consumer checks: ML-V24 maps hand-off, ML-V25 touch targets, ML-V26 selection Escape, ML-V27 skip links.
 const MIN=44;
 const link=/^https:\/\/www\.openstreetmap\.org\/\?mlat=-?\d+\.\d{6}&mlon=-?\d+\.\d{6}#map=17\/-?\d+\.\d{6}\/-?\d+\.\d{6}$/;
 const commonLoaf='https://www.openstreetmap.org/?mlat=1.284000&mlon=103.832000#map=17/1.284000/103.832000';
-const selected=page=>page.getByRole('region',{name:'Selected business'});
-async function open(browser,url,width,{noWebgl=false}={}) {
-  const ctx=await browser.newContext({viewport:{width,height:850},hasTouch:width===360,colorScheme:'light'});
-  if (noWebgl) await ctx.addInitScript(()=>{
-    const native=HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext=function(type,...args) { return /webgl/i.test(type) ? null : native.call(this,type,...args); };
-  });
-  const page=await ctx.newPage(), errors=[], external=[];
-  page.on('pageerror',error=>errors.push(error.message));
-  page.on('request',req=>{ if (/^https?:/.test(req.url()) && !req.url().startsWith(url+'/')) external.push(req.url()); });
-  return {ctx,page,errors,external};
-}
-const mapReady=page=>page.locator('.agentic-map-group, .agentic-map-marker[data-id]:not([hidden]), svg.agentic-geo-svg [aria-label^="Select"]').first().waitFor({timeout:20000});
 
 // Every visible control that stands on its own. "Outside running text": an anchor is skipped when its parent holds text of
 // its own, because an inline link follows the line height of its sentence. Buttons and summaries are never skipped.
@@ -41,51 +29,58 @@ export function scanTouchTargets(page,min=MIN) {
 
 // ML-V24 (c): one text link with the business's public point on the listing page only; none without coordinates.
 // Round 6 moved it off the selection panel (ML-A19). The on-map action (ML-V24 a) is checked in test/round6.mjs.
-async function checkHandoff(browser,url,width) {
+export async function checkHandoff(browser,url,width) {
   const {ctx,page,errors,external}=await open(browser,url,width);
   await page.goto(url+'/#map?area=Tiong+Bahru&listing=common-loaf');
   await page.waitForFunction(()=>document.querySelector('.agentic-map-marker[data-id=common-loaf]')?.getAttribute('aria-pressed')==='true',undefined,{timeout:20000});
   assert.equal(await selected(page).getByRole('link',{name:'Open in OpenStreetMap',exact:true}).count(),0);
   assert.equal(await page.getByRole('link',{name:'Open in OpenStreetMap'}).count(),0);
-  assert.equal(/Place links/.test(await page.locator('.agentic-map-attribution').innerText()),false);
   // The profile link stays the first link, so selecting on the map still moves focus to it.
   assert.equal(await selected(page).locator('a').first().textContent(),'Common Loaf');
-  await page.goto(url+'/#listing/common-loaf');
+  await visit(page,url+'/#listing/common-loaf');
   const own=page.getByRole('link',{name:'Open in OpenStreetMap',exact:true});
   await own.waitFor();
   assert.equal(await own.count(),1);
   assert.equal(await own.getAttribute('href'),commonLoaf);
   assert.equal(await own.getAttribute('rel'),'noopener noreferrer');
-  // The on-map action comes first, then the text link.
-  assert.deepEqual(await page.locator('#listing').evaluate(node=>[...node.querySelectorAll('button,a')].map(item=>item.textContent).filter(text=>/map|OpenStreetMap/i.test(text)).slice(0,2)),['Show on the map','Open in OpenStreetMap']);
+  // The card offers its own on-map action, so the details inside it add only the outside link.
+  assert.equal(await card(page,'common-loaf').getByText('Locate on map').isVisible(),true);
+  assert.equal(await page.getByRole('button',{name:'Show on the map'}).count(),0);
   // Every listing with a point gets a link of the same shape, and a listing without one gets none.
   for (const id of ['moss-and-mortar','second-stitch','little-mill','paper-harbour']) {
     await page.goto(url+'/#listing/'+id);
+    await page.locator('#listing[data-venue-id="'+id+'"]').waitFor({state:'visible'});
     assert.match(await page.getByRole('link',{name:'Open in OpenStreetMap',exact:true}).getAttribute('href'),link,id);
   }
   await page.goto(url+'/#listing/roving-repair');
-  await page.getByRole('dialog',{name:'Listing preview'}).getByRole('heading',{name:'Roving Repair'}).waitFor();
+  await page.locator('#listing[data-venue-id="roving-repair"]').waitFor({state:'visible'});
   assert.equal(await page.getByRole('link',{name:'Open in OpenStreetMap',exact:true}).count(),0);
   // The link is never followed here, so nothing outside the page was requested.
   assert.deepEqual(external,[]); assert.deepEqual(errors,[]);
   await ctx.close();
 }
 
-// ML-V25: at 360 px every standalone control in the map, directory, listing and brief views is at least 44 x 44 px.
-// The board view is not in ML-V25; its day buttons come from the Design System dashboard.
-async function checkTouchTargets(browser,url) {
+// ML-V25: at 360 px every standalone control on the board, list, map, listing, Info and brief views is at least 44 x 44 px.
+export async function checkTouchTargets(browser,url,width) {
+  if (width!==360) return;
   const {ctx,page,errors}=await open(browser,url,360);
   const scan=async name=>{ await page.waitForTimeout(300); assert.deepEqual(await scanTouchTargets(page),[],name); };
-  await page.goto(url+'/#directory');
-  await page.locator('.row').first().waitFor();
-  await page.locator('#card-common-loaf').getByRole('button',{name:/Save to shortlist/}).click();
-  await page.locator('#shortlist-toggle').click();
-  await scan('directory');
-  await page.goto(url+'/#map');
+  await visit(page,url+'/#board');
+  await scan('board');
+  await visit(page,url+'/#map');
   await mapReady(page);
-  await page.waitForFunction(()=>document.querySelector('.feed')?.dataset.agenticSheetPosition==='half');
+  await card(page,'common-loaf').getByRole('button',{name:/Save to shortlist/}).click();
+  await scan('list');
+  await page.locator('#shortlist-toggle').click();
+  await scan('shortlist');
+  await panel(page).getByRole('tab',{name:'Info',exact:true}).click();
+  await page.locator('#planning-areas > summary').click();
+  await page.locator('#planning-areas-table').getByText('Bukit Merah').first().waitFor();
+  await scan('info');
+  await showMap(page);
   await scan('map');
-  await page.locator('#card-common-loaf').getByText('Locate on map').click();
+  await showList(page);
+  await card(page,'common-loaf').getByText('Locate on map').click();
   await selected(page).locator('a.row-title').waitFor();
   await scan('map with a selection');
   // The Design System rule has to beat MapLibre's own 29 px, which loads later.
@@ -93,18 +88,18 @@ async function checkTouchTargets(browser,url) {
     const box=await page.getByRole('button',{name,exact:true}).boundingBox();
     assert.ok(box.width>=MIN && box.height>=MIN,name+' '+box.width+'x'+box.height);
   }
-  await page.goto(url+'/#listing/common-loaf');
-  await page.getByText('Show review QR').waitFor();
+  await visit(page,url+'/#listing/common-loaf');
   await page.getByText('Show review QR').click();
   await scan('listing');
   await page.goto(url+'/#opening-pack');
+  await page.locator('#brief-form').waitFor();
   await scan('brief');
   assert.deepEqual(errors,[]);
   await ctx.close();
 }
 
 // ML-V26: Escape on a selected business clears it like Close and returns focus to its pin, with and without WebGL.
-async function checkEscape(browser,url,width,noWebgl) {
+export async function checkEscape(browser,url,width,day,noWebgl=false) {
   const {ctx,page,errors}=await open(browser,url,width,{noWebgl});
   const hash='#map?area=Tiong+Bahru&listing=common-loaf';
   const pinFocused=()=>page.evaluate(()=>{
@@ -112,18 +107,15 @@ async function checkEscape(browser,url,width,noWebgl) {
     return node?.getAttribute('aria-label')==='Select Common Loaf' || Boolean(node?.matches('.agentic-map-marker--group') && node.closest('.agentic-map-group'));
   });
   // Nothing is selected on the plain map: Escape does nothing.
-  await page.goto(url+'/#map'); await mapReady(page);
-  const fit=page.getByRole('button',{name:'Fit locations',exact:true});
-  for (let wait=0;wait<50 && !await fit.isEnabled();wait++) await page.waitForTimeout(100);
-  await fit.focus();
+  await visit(page,url+'/#map'); await mapReady(page); await showMap(page);
+  await page.locator('#browse-map').focus();
   await page.keyboard.press('Escape');
-  assert.equal(await page.evaluate(()=>location.hash),'#map');
+  assert.equal(await hashOf(page),'#map');
   assert.equal(await selected(page).isVisible(),false);
-  // A selection: Escape from inside the panel.
+  // A selection: Escape from inside the card on the map.
   await page.goto(url+'/'+hash); await mapReady(page);
-  const selectedCard=page.locator('#card-common-loaf[data-selected]');
-  await selectedCard.waitFor({state:width===360?'attached':'visible'});
-  if (width===360) await selected(page).waitFor({state:'visible'});
+  await selected(page).waitFor({state:'visible'});
+  await page.locator('#card-common-loaf[data-selected]').waitFor({state:'attached'});
   const profile=selected(page).locator('a.row-title');
   await profile.waitFor();
   await profile.focus();
@@ -132,7 +124,7 @@ async function checkEscape(browser,url,width,noWebgl) {
   assert.equal(await selected(page).isVisible(),true);
   await page.keyboard.press('Escape');
   await selected(page).waitFor({state:'hidden'});
-  assert.equal(await page.evaluate(()=>location.hash),'#map');
+  assert.equal(await hashOf(page),'#map');
   assert.equal(await page.locator('#card-common-loaf[data-selected]').count(),0);
   assert.equal(await pinFocused(),true);
   assert.deepEqual(errors,[]);
@@ -140,9 +132,8 @@ async function checkEscape(browser,url,width,noWebgl) {
 }
 
 // ML-V27: a skip link to the list is reached within three Tab presses and moves focus to the list heading.
-async function checkSkipLinks(browser,url,width) {
+export async function checkSkipLinks(browser,url,width) {
   const {ctx,page,errors}=await open(browser,url,width);
-  const sheet=page.locator('.feed');
   const second=async()=>{
     for (let press=1;press<=3;press++) {
       await page.keyboard.press('Tab');
@@ -150,36 +141,21 @@ async function checkSkipLinks(browser,url,width) {
     }
     return 0;
   };
-  for (const hash of ['#board','#directory']) {
-    await page.goto(url+'/'+hash);
+  for (const [hash,open] of [['#board',true],['#map',true],['#map',false]]) {
+    await visit(page,url+'/'+hash);
     await page.reload();
-    await page.locator('.row').first().waitFor();
+    await panel(page).waitFor({state:'visible'});
+    // The skip link opens a closed panel before it moves focus.
+    if (!open) { await showMap(page); await page.locator('.skip').first().focus(); }
     assert.ok(await second(),'Skip link reached in three presses on '+hash);
     await page.keyboard.press('Enter');
-    assert.equal(await page.evaluate(()=>document.activeElement?.id),'results-title');
-    assert.equal(await page.evaluate(()=>location.hash),hash);
+    await page.waitForFunction(()=>document.activeElement?.id==='results-title');
+    assert.equal(await page.locator('#results-title').isVisible(),true);
+    assert.equal(await hashOf(page),hash);
   }
-  // On the phone map the sheet may be collapsed: the skip link opens it before it moves focus.
-  await page.goto(url+'/#map');
-  await page.reload();
-  await mapReady(page);
-  if (width===360) {
-    await page.waitForFunction(()=>document.querySelector('.feed')?.dataset.agenticSheetPosition);
-    // A script click keeps the Tab start at the top of the page, as a visitor who collapsed the sheet earlier would not.
-    await page.getByRole('button',{name:'List',exact:true}).evaluate(node=>node.click());
-    assert.equal(await sheet.getAttribute('data-agentic-sheet-position'),'collapsed');
-    assert.equal(await page.locator('#results-title').isVisible(),false);
-  }
-  await page.evaluate(()=>{ document.activeElement?.blur(); getSelection().collapse(document.body,0); window.scrollTo(0,0); });
-  assert.ok(await second(),'Skip link reached in three presses on the map');
-  await page.keyboard.press('Enter');
-  assert.equal(await page.evaluate(()=>document.activeElement?.id),'results-title');
-  assert.equal(await page.locator('#results-title').isVisible(),true);
-  if (width===360) assert.notEqual(await sheet.getAttribute('data-agentic-sheet-position'),'collapsed');
-  assert.match(await page.evaluate(()=>location.hash),/^#map/);
-  // A direct listing keeps the directory available behind its panel.
+  // A direct listing keeps the list around its details.
   await page.goto(url+'/#listing/common-loaf');
-  await page.getByRole('dialog',{name:'Listing preview'}).getByRole('heading',{name:'Common Loaf'}).waitFor();
+  await page.locator('#listing').waitFor({state:'visible'});
   assert.equal(await page.getByText('Skip to the list',{exact:true}).count(),1);
   assert.equal(await page.getByText('Skip to the list',{exact:true}).evaluate(node=>node.hidden),false);
   assert.deepEqual(errors,[]);
@@ -188,9 +164,8 @@ async function checkSkipLinks(browser,url,width) {
 
 export async function checkRound5(browser,url,width) {
   await checkHandoff(browser,url,width);
-  if (width===360) await checkTouchTargets(browser,url);
-  await checkEscape(browser,url,width,false);
-  await checkEscape(browser,url,width,true);
+  await checkTouchTargets(browser,url,width);
+  for (const noWebgl of [false,true]) await checkEscape(browser,url,width,null,noWebgl);
   await checkSkipLinks(browser,url,width);
   console.log(width+'px maps hand-off, touch targets, selection Escape and skip links: passed');
 }

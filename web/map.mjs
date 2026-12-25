@@ -18,7 +18,7 @@ import {mountMapBoundaryInteraction, mountSvgBoundaryInteraction} from './direct
 import {createReachLayer} from './transit-map.mjs';
 import {createStreetLayer, streetReachColor} from './street-layer.mjs';
 import {addModernRoute} from './route-layer.mjs';
-import {phoneRouteCard, regionPadding, safePadding, sheetOverlap, walkPadding} from './map-padding.mjs';
+import {phoneRouteCard, regionPadding, safePadding, walkPadding} from './map-padding.mjs';
 import {selectionTargetToken} from './selection-link.mjs';
 import 'map-panel-style';
 import 'map-style';
@@ -90,7 +90,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     const anchor = polylineMidpoint(activeWalk.coordinates);
     callout.setText(text);
     const w = container.clientWidth, card = phoneRouteCard(container);
-    const h = card ? card.bottom - card.height : container.clientHeight - sheetOverlap(container);
+    const h = card ? card.bottom - card.height : container.clientHeight;
     const cw = callout.element.offsetWidth || 140, ch = callout.element.offsetHeight || 28;
     const pt = anchor ? map.project(anchor) : null;
     if (pt && w >= cw + 24 && h >= ch + 24 && pt.x >= 0 && pt.x <= w && pt.y >= 0 && pt.y <= h) {
@@ -268,8 +268,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
     resizeMap(null);
     const points = [...markers.values()].map(marker => marker.getLngLat().toArray());
     if (!points.length) { map.jumpTo(home); return; }
-    // On a phone the list sheet covers the lower map, so the fitted points stay above it.
-    const pad = safePadding(container, {top: 38, right: 64, bottom: 38 + sheetOverlap(container), left: 38});
+    const pad = safePadding(container, {top: 38, right: 64, bottom: 38, left: 38});
     map.fitBounds(geographicBounds(points), {padding: pad, maxZoom: points.length === 1 ? 12 : 13, duration: 0});
   }
   function update(rows, selected, autoFit = true) {
@@ -375,12 +374,7 @@ export function openMap(container, onPick, onError, onViewport, onPreview, onGro
       label.textContent = region.label;
       regionMarker = new Marker({element: label}).setLngLat(region.point).addTo(map);
     }
-    const sheet = container.ownerDocument.querySelector('.feed[data-agentic-sheet-position]');
-    const mapRect = container.getBoundingClientRect(), sheetRect = sheet?.getBoundingClientRect();
-    const overlap = sheetRect && sheetRect.left < mapRect.right && sheetRect.right > mapRect.left &&
-      sheetRect.top > mapRect.top && sheetRect.top < mapRect.bottom ? mapRect.bottom - sheetRect.top : 0;
-    const padding = regionPadding(container).padding;
-    padding.bottom = Math.max(padding.bottom, safePadding(container, {top:38,right:48,bottom:38+overlap,left:38}).bottom);
+    const {padding} = regionPadding(container);
     const heightFactor = container.clientHeight / Math.max(32, container.clientHeight - padding.top - padding.bottom);
     const lngPad = Math.max(10, east-west), latPad = Math.max(10, (north-south) * heightFactor);
     map.setMinZoom(3);

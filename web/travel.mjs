@@ -105,12 +105,12 @@ export function mountTravel(host,rows,onChange,selectedVenue,rail) {
       return item ? (item.meters/1000).toFixed(1)+' km direct · ~'+estimateWalkingMinutes(item.meters)+' min estimated walk' : '';
     },
     bindNavigation(filters) {
-      for (const [id,view] of [['nav-directory','directory'],['browse-map','map']]) {
+      for (const id of ['browse-map','all-listings']) {
         document.getElementById(id)?.addEventListener('click',event=>{
           if (!state || event.defaultPrevented || event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           event.preventDefault();
           const current=filters(), walk=isWalk(state);
-          location.hash=links.href({view,area:current.area,category:current.category,q:current.query,
+          location.hash=links.href({view:'map',area:current.area,category:current.category,q:current.query,
             from:walk?undefined:state.origin,minutes:walk?undefined:state.minutes,at:walk?undefined:state.time,
             walk:walk?state.origin:undefined,radius:walk?state.radius:undefined});
         });
