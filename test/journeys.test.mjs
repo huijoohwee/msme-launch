@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import test from 'node:test';
@@ -6,7 +7,7 @@ import {createJourneys, WALK_METERS_PER_SECOND} from '../src/journeys.mjs';
 import {bindDirectory} from '../scripts/gateway.mjs';
 import {ownerImport, prepareOwners, root} from '../scripts/owners.mjs';
 import {snapshotFor} from '../scripts/snapshot.mjs';
-import {compileStreets, streetNetwork} from '../scripts/streets.mjs';
+import {compileStreets, streetNetwork, venueStreets} from '../scripts/streets.mjs';
 
 prepareOwners();
 const {indexRouting} = await ownerImport('agentic-geo', 'src/routing.mjs');
@@ -24,6 +25,23 @@ test('the committed sample network is the compiled fixture and never credits a r
   const {text} = await compileStreets(source, {id: network.id, sourceDate: network.sourceDate, fictional: true});
   assert.equal(readFileSync(join(root, 'data/sample-streets.json'), 'utf8'), text);
   assert.match(network.attribution, /^Fictional/);
+  assert.equal(streetNetwork(false), null);
+});
+
+test('the committed Chinatown network matches its manifest and carries its licence', async () => {
+  const dir = join(root, 'data/streets');
+  const manifest = JSON.parse(readFileSync(join(dir, 'sg-chinatown-walk.manifest.json'), 'utf8'));
+  const file = join(dir, manifest.file);
+  assert.equal(createHash('sha256').update(readFileSync(file)).digest('hex'), manifest.sha256);
+  const streets = await venueStreets(file);
+  assert.equal(streets.id, manifest.id);
+  assert.equal(streets.sourceDate, manifest.source.snapshotAt.slice(0, 10));
+  assert.equal(streets.attribution, '© OpenStreetMap contributors');
+  assert.equal(streets.licence, manifest.licence + ' ' + manifest.licenceUrl);
+  assert.deepEqual([streets.nodes.length, streets.edges.length], [manifest.counts.nodes, manifest.counts.edges]);
+  const notice = readFileSync(join(dir, 'LICENCE.md'), 'utf8');
+  for (const text of [streets.attribution, manifest.licenceUrl, manifest.attributionUrl, manifest.file]) assert.ok(notice.includes(text), text);
+  assert.equal(manifest.scope, 'review');
   assert.equal(streetNetwork(false), null);
 });
 
