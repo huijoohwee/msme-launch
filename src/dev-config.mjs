@@ -9,17 +9,20 @@ export function parseDevArgs(args, cwd = process.cwd()) {
   refuseRemoved(args);
   const stores = args.filter(arg => /^--store(?:=|$)/.test(arg));
   if (stores.length > 1 || stores.some(arg => arg.length <= 8)) throw Error('Use one --store=/absolute/private/folder to keep the chat records.');
-  // Only this run uses the chat folder. --configure does not remember it.
-  const store = stores.length ? {store: stores[0].slice(8)} : {}, named = args.filter(arg => !stores.includes(arg));
+  const dossiers = args.filter(arg => /^--dossier(?:=|$)/.test(arg));
+  if (dossiers.length > 1 || dossiers.some(arg => arg.length <= 10)) throw Error('Use one --dossier=/absolute/private/deal.json to open your own deal.');
+  // Only this run uses these private files. --configure does not remember them.
+  const own = {...(stores.length ? {store: stores[0].slice(8)} : {}), ...(dossiers.length ? {dossier: dossiers[0].slice(10)} : {})};
+  const named = args.filter(arg => !stores.includes(arg) && !dossiers.includes(arg));
   const configure = named[0] === '--configure', given = configure ? named.slice(1) : named;
   const streets = given.filter(arg => arg.startsWith('--streets='));
   if (streets.length > 1 || streets[0] === '--streets=') throw Error('Use one --streets=compiled-network.json.');
   const file = given.find(arg => !arg.startsWith('--'));
   if (file) throw Error(file + ' was not opened. ' + VENUE_FILE_REMOVED);
   const unknown = given.find(arg => arg !== '--shared' && !arg.startsWith('--streets='));
-  if (unknown) throw Error('Unknown option ' + unknown + '. Use --streets=compiled-network.json, --store=/absolute/private/folder, or no option.');
-  if (!given.length && !configure) return {inputs: null, configure, ...store};
-  return {inputs: streets.length ? {streets: resolve(cwd, streets[0].slice(10))} : {}, configure, ...store};
+  if (unknown) throw Error('Unknown option ' + unknown + '. Use --streets=compiled-network.json, --store=/absolute/private/folder, --dossier=/absolute/private/deal.json, or no option.');
+  if (!given.length && !configure) return {inputs: null, configure, ...own};
+  return {inputs: streets.length ? {streets: resolve(cwd, streets[0].slice(10))} : {}, configure, ...own};
 }
 
 export function devConfigPath(root) {

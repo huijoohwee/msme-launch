@@ -17,10 +17,12 @@ function addTab(previous, {key, label, icon, cls, load}) {
   return page;
 }
 
-/** The tabs for what npm run dev serves beside the site: the place chat and the agent tools. */
+/** The tabs for what npm run dev serves beside the site: the place chat, the agent tools and the private deal review. */
 export function addServiceTabs(previous, options) {
   const chat = addTab(previous, {key: 'chat', label: 'Chat', icon: 'MessageCircle', cls: 'place-chat',
     load: page => import('chat-panel').then(({mountChatPanel}) => mountChatPanel(page, options))});
-  addTab(chat, {key: 'agent-tools', label: 'Tools', icon: 'Plug', cls: 'agent-tools',
+  const tools = addTab(chat, {key: 'agent-tools', label: 'Tools', icon: 'Plug', cls: 'agent-tools',
     load: page => import('tools-panel').then(({mountToolsPanel}) => mountToolsPanel(page))});
+  addTab(tools, {key: 'deal', label: 'Deal', icon: 'FileText', cls: 'deal-review',
+    load: page => import('deal-panel').then(({mountDealPanel}) => mountDealPanel(page))});
 }

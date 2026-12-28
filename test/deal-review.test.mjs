@@ -7,7 +7,8 @@ import {join} from 'node:path';
 import {assess} from '../src/deal-evidence.mjs';
 import {modelEconomics} from '../src/deal-model.mjs';
 import {brief, changeDeal, compareOptions, dealTools, readDeal, readTool, reprice, reviewEvidence} from '../src/deal-review.mjs';
-import {blankDeal, dealDispatcher, openDossier, sampleDeal, serveDeal} from '../scripts/deal-review.mjs';
+import {blankDeal, dealDispatcher, openDossier, sampleDeal} from '../scripts/deal-review.mjs';
+import {serveDeal} from './fixtures/routes-server.mjs';
 import {root} from '../scripts/owners.mjs';
 
 const change = (deal, changes, evidence = []) => changeDeal(deal, {revision: deal.revision, evidence, changes: Object.entries(changes).map(([input, value]) => ({input, value}))});
@@ -236,11 +237,11 @@ test('malformed deals are refused by name and never repaired', () => {
 test('the MCP server answers from the saved file with the form’s own figures, and cannot change it', async t => {
   const folder = mkdtempSync(join(tmpdir(), 'deal-')), file = join(folder, 'deal.json');
   t.after(() => rmSync(folder, {recursive: true, force: true}));
-  const dossier = await openDossier(file, {start: sampleDeal}), {server, url} = await serveDeal(dossier, {port: 0});
+  const dossier = await openDossier(file, {start: sampleDeal}), {server, url} = await serveDeal(dossier);
   t.after(() => { server.close(); server.closeAllConnections(); });
   const post = (path, body, headers = {}) => fetch(url + path, {method: 'POST', headers: {'Content-Type': 'application/json', ...headers}, body: JSON.stringify(body)});
   const secret = proof('private-lease', 'site', 'landlord', {access: 'private', note: 'Unit 01-23 tenant dispute', reference: '/private/lease.pdf', relationship: 'Cousin of the owner'});
-  const saved = await (await post('/save', {revision: 1, changes: [{input: 'termMonths', value: 24}], evidence: [secret]})).json();
+  const saved = await (await post('/deal/save', {revision: 1, changes: [{input: 'termMonths', value: 24}], evidence: [secret]})).json();
   assert.equal(saved.deal.revision, 2);
   const dispatcher = await dealDispatcher(await openDossier(file)), rpc = async (method, params) => (await dispatcher.handleMessage({jsonrpc: '2.0', id: 1, method, params})).result;
   const call = async (name, args = {}) => (await rpc('tools/call', {name, arguments: args})).structuredContent;
@@ -257,8 +258,13 @@ test('the MCP server answers from the saved file with the form’s own figures, 
   assert.equal((await call('assess_business_deal', {revision: 1})).reason, 'stale-revision');
   assert.equal((await rpc('tools/call', {name: 'assess_business_deal', arguments: {changes: [{input: 'nope', value: 1}]}})).isError, true);
   // A form left open on an older revision cannot overwrite the newer one, and other origins are refused.
-  assert.equal((await post('/save', {revision: 1, changes: [{input: 'termMonths', value: 1}]})).status, 409);
-  assert.equal((await post('/save', {revision: 2, changes: [{input: 'termMonths', value: 1}]}, {Origin: 'https://evil.example'})).status, 403);
+  assert.equal((await post('/deal/save', {revision: 1, changes: [{input: 'termMonths', value: 1}]})).status, 409);
+  assert.equal((await post('/deal/save', {revision: 2, changes: [{input: 'termMonths', value: 1}]}, {Origin: 'https://evil.example'})).status, 403);
+  // The example never replaces a saved deal, or one that already has changes.
+  assert.equal((await post('/deal/example', {})).status, 400);
+  const draftOnly = await openDossier(); assert.equal((await draftOnly.example()).current.sample, true);
+  const {current} = await draftOnly.read(); await draftOnly.write(changeDeal(current, {revision: 1, changes: [{input: 'termMonths', value: 12}]}), current);
+  await assert.rejects(draftOnly.example(), {code: 'deal-started'});
   assert.equal(readFileSync(file, 'utf8'), kept);
 });
 

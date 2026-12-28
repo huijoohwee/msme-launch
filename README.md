@@ -111,14 +111,14 @@ The map and list work offline once the local service worker finishes installing.
 ## Review a deal privately
 
 ```sh
-npm run deal-review -- --sample
-npm run deal-review -- --dossier=/absolute/private/deal.json
+npm run dev
+npm run dev -- --dossier=/absolute/private/deal.json
 ```
 
-The first opens a fictional kiosk and saves nothing. The second keeps your deal in one file, which must be outside this repository. Open the printed address. Nothing is sent anywhere.
+Open **Listings** and choose the **Deal** tab. The first command starts an empty review that is lost when it stops, and can open a fictional kiosk. The second keeps your deal in one file, which must be outside this repository. `--configure` does not remember it. Nothing is sent anywhere. The public site has no Deal tab, and the chat and the agent tools at `/mcp` cannot read the deal.
 
 - **Inputs.** Enter the price, sales channels, fixed costs, later rent increases, the term left and quotes for the alternatives. **Try without saving** shows the figures before and after. Saving adds a revision.
-- **Footfall.** A channel’s sales can be entered directly, or estimated from people a day and the share who buy. The page shows the footfall or conversion that break-even needs. An estimate never releases the supported ceiling.
+- **Footfall.** A channel’s sales can be entered directly, or estimated from people a day and the share who buy. The tab shows the footfall or conversion that break-even needs. An estimate never releases the supported ceiling.
 - **Evidence.** Record who said or issued something, when, and whether you confirmed it with them. A record can replace an earlier one, which stays visible. An observation can hold a count of people and how many bought.
 - **Decision.** Go, hold or no-go follows your own conditions. The supported ceiling is withheld until sales, premises and account rights are settled. It is not a valuation, or legal, financial or investment advice.
 - **Brief.** The preview shows the whole file you download. Notes are left out unless you chose to share them.
