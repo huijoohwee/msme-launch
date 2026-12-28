@@ -11,7 +11,7 @@ import {shortDigest} from '../src/edition-name.mjs';
 import {createPlaceAgent} from '../src/place-agent.mjs';
 import {createSelectionLinks} from '../web/selection-link.mjs';
 import {bindDirectory} from './gateway.mjs';
-import {extractAsset, ownerImport, prepareOwners} from './owners.mjs';
+import {databaseModule, extractAsset, ownerImport, prepareOwners} from './owners.mjs';
 
 const SENDER = '6500000001', NUMBER = '100000000000001', ACCOUNT = '200000000000002', PERSON_MS = 24 * 3600_000, QUESTION_MS = 8 * PERSON_MS;
 // What the curator sees of a message that got no automatic reply. A shared pin is named but its coordinates are not kept.
@@ -34,7 +34,7 @@ export async function loadChannel(gateway = process.env.MSME_GATEWAY_DIR) {
 export async function openSavedChat(folder) {
   if (typeof folder !== 'string' || !isAbsolute(folder)) throw new TypeError('Give --store an absolute folder, such as --store=/private/place-chat');
   mkdirSync(folder, {recursive: true, mode: 0o700});
-  const {openMessageStore} = await import('../src/message-store.mjs');
+  const {openMessageStore} = await databaseModule('message-store');
   const store = openMessageStore(join(folder, 'messages.sqlite')), path = join(folder, 'rehearsal.json');
   const save = value => { writeFileSync(path + '.tmp', JSON.stringify(value), {mode: 0o600, flush: true}); renameSync(path + '.tmp', path); return value; };
   try {

@@ -11,20 +11,20 @@ import {changeDeal} from '../src/deal-review.mjs';
 function folder(t) { const dir = realpathSync(mkdtempSync(join(tmpdir(), 'msme-records-'))); t.after(() => rmSync(dir, {recursive: true, force: true})); return dir; }
 const mode = path => statSync(path).mode & 0o777;
 
-test('the records sit in named folders outside the repository', () => {
-  assert.deepEqual(privatePaths({}, '/home/me'), {root: '/home/me/.agentic/private', folder: '/home/me/.agentic/private/msme-launch',
+test('the records sit in named folders outside the repository', async () => {
+  assert.deepEqual(await privatePaths({}, '/home/me'), {root: '/home/me/.agentic/private', folder: '/home/me/.agentic/private/msme-launch',
     chat: '/home/me/.agentic/private/msme-launch/chat-log', deals: '/home/me/.agentic/private/msme-launch/deals', deal: '/home/me/.agentic/private/msme-launch/deals/deal.json'});
-  assert.throws(() => privatePaths({MSME_PRIVATE_ROOT: 'here'}), /absolute folder/);
+  await assert.rejects(privatePaths({MSME_PRIVATE_ROOT: 'here'}), /absolute folder/);
 });
 
-test('only the main checkout opens the real records', t => {
+test('only the main checkout opens the real records', async t => {
   const main = join(folder(t), 'main'), linked = join(folder(t), 'linked'), git = (...args) => execFileSync('git', args, {cwd: main, stdio: 'ignore'});
   mkdirSync(main); git('init', '-q'); git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-q', '--no-verify', '--allow-empty', '-m', 'x'); git('worktree', 'add', '-q', linked);
-  assert.deepEqual([keepsRecords(main, {}), keepsRecords(linked, {}), keepsRecords(linked, {MSME_PRIVATE_ROOT: '/x'})], [true, false, true]);
+  assert.deepEqual([await keepsRecords(main, {}), await keepsRecords(linked, {}), await keepsRecords(linked, {MSME_PRIVATE_ROOT: '/x'})], [true, false, true]);
 });
 
 test('a default run keeps chat and deal records privately, and writes no deal until one is saved', async t => {
-  const dir = folder(t), options = {checkout: root, env: {MSME_PRIVATE_ROOT: dir}}, paths = privatePaths(options.env);
+  const dir = folder(t), options = {checkout: root, env: {MSME_PRIVATE_ROOT: dir}}, paths = await privatePaths(options.env);
   const first = await openRecords({}, options);
   assert.deepEqual([paths.root, paths.folder, paths.chat, paths.deals].map(mode), [0o700, 0o700, 0o700, 0o700]);
   assert.equal(existsSync(paths.deal), false);
@@ -39,7 +39,7 @@ test('a default run keeps chat and deal records privately, and writes no deal un
 });
 
 test('a damaged default deal is reported and never replaced, and --unsaved writes nothing', async t => {
-  const dir = folder(t), options = {checkout: root, env: {MSME_PRIVATE_ROOT: dir}}, paths = privatePaths(options.env);
+  const dir = folder(t), options = {checkout: root, env: {MSME_PRIVATE_ROOT: dir}}, paths = await privatePaths(options.env);
   const none = await openRecords({unsaved: true}, options);
   assert.deepEqual([none.saved, none.dossier, readdirSync(dir)], [null, null, []]);
   mkdirSync(paths.deals, {recursive: true}); writeFileSync(paths.deal, '{');

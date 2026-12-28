@@ -270,9 +270,9 @@ Pin each owner by commit in `owners.json` and load the routing module and networ
 | Owner | Responsibility for W1–W6 | State on 25 December 2026 |
 |---|---|---|
 | Agentic Gateway | Verify and record each message once, build native WhatsApp replies, and enforce the reply window, opt-out, handoff and free monthly allowance. | F6 is built offline. Its joined document records the checks and the pinned release. |
-| MSME Launch | Turn a message into a place question, answer it from the pinned edition, and own the wording and the curator queue. | Built: `src/place-agent.mjs`, `src/places.mjs`, the rehearsal and `src/message-store.mjs`, which keeps receipts and the queue on one computer. |
+| MSME Launch | Turn a message into a place question, answer it from the pinned edition, and own the wording and the curator queue. | Built: `src/place-agent.mjs`, `src/places.mjs`, and the rehearsal. |
 | Agentic Geo and Agentic Data | Supply planning areas, distances, routes and place editions. | In use for the fictional sample and private review. |
-| Agentic Database | None for now. It could take over the store file once it is published. | Its contract changes one record per call, and it has no public copy for CI to pin (A11). |
+| Agentic Database | Keep receipts and the queue on one computer, and own the private folder and the deal's file handling. | Built: `src/message-store.mjs`, `src/private-folder.mjs` and `src/revision-file.mjs`, pinned in `owners.json` (A11). |
 
 ```mermaid
 flowchart LR
@@ -292,7 +292,7 @@ flowchart LR
 
 **Reply limits.** Keep a choice title within 24 characters and a button within 20. Send one message per question. When the window has closed or the allowance is used, send nothing and keep the question for the curator. The curator can also reply only inside the window, so the queue shows the time left. An answer whose result is unknown shows as “Tried, not confirmed”. The Gateway document holds the dated provider rules and their sources.
 
-**Durable records.** `npm run dev` keeps receipts, conversation state, the monthly count and the curator queue in one SQLite file, using Node's built-in module, in `~/.agentic/private/msme-launch/chat-log`. `--store=` names another folder. A linked worktree or `--unsaved` keeps them in memory. `src/message-store.mjs` implements the Gateway's `MessageTurnStore` contract:
+**Durable records.** `npm run dev` keeps receipts, conversation state, the monthly count and the curator queue in one SQLite file, using Node's built-in module, in `~/.agentic/private/msme-launch/chat-log`. `--store=` names another folder. A linked worktree or `--unsaved` keeps them in memory. Agentic Database's `src/message-store.mjs` implements the Gateway's `MessageTurnStore` contract:
 
 | Need | Behavior |
 |---|---|
@@ -374,7 +374,7 @@ flowchart LR
 | A8 · Build directory and routing features from owned parts | Existing repositories already own the data, geometry, controls and records. Public products may inform generic requirements only. The product contains no copied material and calls no reference product. Revisit only with operator approval of a licensed dependency. |
 | A9 · Make chat another reader of the same places | People get the answer in the app they already use, and the map, list, MCP and chat stay consistent. A separate bot with its own data would drift. Revisit if testers finish place questions faster on the web view. |
 | A10 · Answer with rules before models | Place facts need exact IDs, dates and distances. Fixed replies cost nothing, work offline in rehearsal and keep the service to one task, which the provider's assistant rules favour. Revisit if more than one in five test messages needs the clarifying question. |
-| A11 · Keep chat records in one local SQLite file owned by the host | The Gateway contract changes a turn, its conversation and the monthly count together, and a crash between them could lose a stop or miscount a send. Agentic Database changes one record per call, so it cannot do this yet. Node's SQLite module adds no dependency or cost, though Node 22 still marks it experimental. Revisit before running on more than one computer or on a Worker, or when Agentic Database is published with a batch write. |
+| A11 · Keep chat records in one local SQLite file owned by the host | The Gateway contract changes a turn, its conversation and the monthly count together, and a crash between them could lose a stop or miscount a send. Agentic Database's record API changes one record per call, so it holds this store as a separate file with its own transactions. Node's SQLite module adds no dependency or cost, though Node 22 still marks it experimental. Revisit before running on more than one computer or on a Worker. |
 | A12 · Keep each deal in one private file | A buyer can see, move and delete one file. Checked fields and a new revision per change make each result repeatable without a database. Two programs cannot overwrite each other, because a save checks the revision under a lock. Revisit when several people must edit one deal, or when attachments are needed. |
 | A13 · Keep one edition and put status on each record | Separate editions let the map and the agents disagree, and each needs its own build, layout and tests. Relabelling the three was rejected because agents would still miss real places. Cost: one breaking change to the agent tools. Undo by reverting the change, since source data and launch records are untouched. Revisit if a second product needs a different selection of the same records. |
 | A14 · Publish by filter and default to local | One rule decides what leaves the computer, and forgetting to set it publishes nothing. Publishing every openly licensed record was rejected: open data terms do not settle consent, OpenStreetMap share-alike duties or personal names in registrations. Revisit per source after a rights and privacy review. |

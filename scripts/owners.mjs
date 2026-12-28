@@ -57,6 +57,11 @@ export function prepareOwners() {
   }
 }
 export const ownerImport = (owner,path) => import(pathToFileURL(ownerFile(owner,path)));
+/** Private folders, the revisioned file and the message store. Only a local run with chat or a deal needs them, so no build does. */
+export async function databaseModule(name) {
+  extractAsset('agentic-database','src/'+name+'.mjs');
+  return ownerImport('agentic-database','src/'+name+'.mjs');
+}
 
 export function prepareVenueOwners(includePlanning=true) {
   if (includePlanning) for (const path of planningAssets) extractAsset('agentic-geo',path);

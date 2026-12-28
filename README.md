@@ -14,7 +14,7 @@ The [source ledger](docs/data-sources.md) records reviewed inputs, source licenc
 
 ## Run locally
 
-Use Node 22.22 or later and npm. Place the seven owner repositories named in `owners.json` alongside the primary product checkout, or set `MSME_OWNER_ROOT` to their parent. Each clone must contain its pinned Git object. The build extracts the selected bytes with `git show` and leaves owner checkouts untouched. The lifecycle harness and all third-party tools are pinned in the npm lock.
+Use Node 22.22 or later and npm. Place the eight owner repositories named in `owners.json` alongside the primary product checkout, or set `MSME_OWNER_ROOT` to their parent. Each clone must contain its pinned Git object. The build extracts the selected bytes with `git show` and leaves owner checkouts untouched. The lifecycle harness and all third-party tools are pinned in the npm lock.
 
 ```sh
 npm ci
@@ -129,7 +129,7 @@ The file is readable only by your user account and is not encrypted. It keeps th
 
 ### Where private records are kept
 
-`npm run dev` keeps chat records and your deal in `~/.agentic/private/msme-launch/`, in `chat-log/` and `deals/deal.json`. Only your user account can read the folder. It is outside every repository and is not encrypted.
+`npm run dev` keeps chat records and your deal in `~/.agentic/private/msme-launch/`, in `chat-log/` and `deals/deal.json`. Only your user account can read the folder. It is outside every repository and is not encrypted. `agentic-database` owns the folder and the file handling.
 
 - A linked worktree previews unfinished code, so it keeps nothing and says so when it starts.
 - `npm run dev -- --unsaved` keeps nothing for that run. `MSME_PRIVATE_ROOT=/absolute/folder` moves the whole folder.

@@ -1,13 +1,12 @@
 // The buyer's private deal review over one dossier file: the panel's Deal tab in npm run dev, and an optional MCP server. Nothing leaves the computer.
 import {randomUUID} from 'node:crypto';
-import {existsSync, readFileSync, realpathSync} from 'node:fs';
-import {open, readFile, rename, rm} from 'node:fs/promises';
-import {dirname, isAbsolute, join, relative, resolve} from 'node:path';
+import {readFileSync} from 'node:fs';
+import {join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {brief, changeDeal, compareOptions, dealTools, readDeal, readTool, reprice, reviewEvidence} from '../src/deal-review.mjs';
 import {CONDITIONS, ISSUERS, KINDS, assess} from '../src/deal-evidence.mjs';
 import {modelEconomics} from '../src/deal-model.mjs';
-import {root} from './owners.mjs';
+import {databaseModule, root} from './owners.mjs';
 
 const KEEP = 20, MAX_BODY = 262_144;
 const today = () => new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Singapore'});
@@ -19,48 +18,27 @@ export function blankDeal() {
     channels: [{...deal.channels[0], id: 'main', name: 'Main channel', priceCents: 0, unitCostCents: 0, feeBp: 0, unitsPerDay: units}], fixed: [{id: 'rent', name: 'Rent', monthlyCents: 0, steps: []}]});
 }
 
-function dossierPath(filename) {
-  if (typeof filename !== 'string' || !isAbsolute(filename) || !filename.endsWith('.json')) fail('dossier-path', 'Give the dossier an absolute path ending in .json.');
-  const folder = dirname(filename);
-  if (!existsSync(folder)) fail('dossier-path', 'The folder for the dossier does not exist.');
-  const full = join(realpathSync(folder), filename.slice(folder.length).replace(/^[/\\]+/, '')), inside = relative(realpathSync(root), full);
-  if (!inside.startsWith('..') && !isAbsolute(inside)) fail('dossier-path', 'Keep the dossier outside this repository, so it cannot be committed.');
-  return full;
-}
-async function writePrivate(filename, value, flags = 'wx') {
-  const file = await open(filename, flags, 0o600);
-  try { await file.writeFile(JSON.stringify(value, null, 1) + '\n'); await file.sync(); } finally { await file.close(); }
-}
+// The shared file reports what went wrong. The buyer reads it in the words of a dossier.
+const DOSSIER_ERRORS = {
+  'revision-file-path': () => ['dossier-path', 'Give the dossier an absolute path ending in .json.'],
+  'revision-file-folder': () => ['dossier-path', 'The folder for the dossier does not exist.'],
+  'revision-file-inside': () => ['dossier-path', 'Keep the dossier outside this repository, so it cannot be committed.'],
+  'revision-file-damaged': () => ['dossier-damaged', 'The dossier file could not be read. It has not been changed.'],
+  'revision-file-foreign': () => ['dossier-damaged', 'This is not a deal dossier. It has not been changed.'],
+  'revision-file-busy': error => ['dossier-busy', 'Another window is saving this dossier. If none is open, delete ' + error.lock + '.'],
+  'stale-revision': error => ['stale-revision', 'This deal is now at revision ' + error.revision + '.'],
+};
+const inWords = run => async (...args) => {
+  try { return await run(...args); }
+  catch (error) { if (Object.hasOwn(DOSSIER_ERRORS, error.code)) fail(...DOSSIER_ERRORS[error.code](error)); throw error; }
+};
 
 /** One file holds the current revision and up to twenty earlier ones. Without a path the review stays in memory. create: false leaves the file out until the first save. */
 export async function openDossier(filename = null, {start = blankDeal, create = true} = {}) {
-  if (filename === null) {
-    let kept = {current: start(), earlier: []};
-    return {saved: false, read: async () => kept, write: async (deal, before) => { kept = {current: deal, earlier: [...kept.earlier, before].slice(-KEEP)}; return kept; }};
-  }
-  const path = dossierPath(filename);
-  let unwritten = !create && !existsSync(path) ? {current: start(), earlier: []} : null;
-  const read = async () => {
-    if (unwritten && !existsSync(path)) return unwritten;
-    let value;
-    try { value = JSON.parse(await readFile(path, 'utf8')); } catch (error) { if (error.code === 'ENOENT') throw error; fail('dossier-damaged', 'The dossier file could not be read. It has not been changed.'); }
-    if (!value || !Array.isArray(value.earlier) || Object.keys(value).sort().join() !== 'current,earlier') fail('dossier-damaged', 'This is not a deal dossier. It has not been changed.');
-    return {current: readDeal(value.current), earlier: value.earlier.map(readDeal)};
-  };
-  if (create && !existsSync(path)) await writePrivate(path, {current: start(), earlier: []});
-  await read();
-  return {saved: true, read, async write(deal, before) {
-    // The lock file makes the check and the replacement one step for every process that uses this dossier.
-    const lock = path + '.lock', next = path + '.' + randomUUID() + '.tmp';
-    const held = await open(lock, 'wx', 0o600).catch(error => error.code === 'EEXIST' ? fail('dossier-busy', 'Another window is saving this dossier. If none is open, delete ' + lock + '.') : Promise.reject(error));
-    try {
-      const now = await read();
-      if (now.current.revision !== before.revision) fail('stale-revision', 'This deal is now at revision ' + now.current.revision + '.');
-      const value = {current: deal, earlier: [...now.earlier, before].slice(-KEEP)};
-      await writePrivate(next, value); await rename(next, path); unwritten = null;
-      return value;
-    } finally { await held.close(); await rm(next, {force: true}); await rm(lock, {force: true}); }
-  }};
+  const {createRevisionMemory, openRevisionFile} = await databaseModule('revision-file');
+  const kept = filename === null ? createRevisionMemory({start, keep: KEEP})
+    : await inWords(openRevisionFile)(filename, {start, parse: readDeal, keep: KEEP, create, outside: [root]});
+  return {saved: kept.saved, read: inWords(kept.read), write: inWords(kept.write)};
 }
 
 /** Stands in for a dossier that could not be opened, so the tab gives the reason and never an empty deal. */
