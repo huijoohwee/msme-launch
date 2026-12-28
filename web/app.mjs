@@ -28,8 +28,9 @@ if (snapshot.mapPlaces) rows.push(...readMalaysiaSelections().filter((row, i, al
 const hasUnits = rows.some(row => row.units), hasDates = rows.some(row => row.day), hasCoordinates = rows.some(row => row.coords);
 const landing = location.hash ? null : rows.find(row => row.id === snapshot.landing);
 mountInfoPanel(snapshot);
-// A server that answers chat, the agent tools and the deal review says so in the build data. On a phone the panel covers the map, so a map link closes it.
-if (snapshot.services) addServiceTabs($('shortlist'), {onMap: () => { if (phone.matches) listingView.closePanel(); }});
+// A server that answers chat, social posts, the agent tools and the deal review says so in the build data. On a phone the panel covers the map, so a map link closes it.
+const serviceTabs = snapshot.services ? addServiceTabs($('shortlist'), {onMap: () => { if (phone.matches) listingView.closePanel(); },
+  place: () => rows.find(row => row.id === listingView.currentId) ?? rows.find(row => row.id === state.selected)}) : null;
 const reachPanel = Object.assign(el('div', 'Loading travel-time controls…', 'transit-filter'), {hidden: true});
 let reachView, routeRevision = 0, sinceDay = '', groupIds = null, panelShown = false;
 $('filters').after(reachPanel);
@@ -122,6 +123,7 @@ function currentBrowseHash() {
     walk: walk ? reach.origin : undefined, radius: walk ? reach.radius : undefined});
 }
 function syncBrowseUrl(push = false) {
+  serviceTabs?.placeChanged();
   if (location.hash.startsWith('#listing/') || state.daily || !state.mapMode) return;
   const hash = currentBrowseHash();
   if (location.hash === hash) return;

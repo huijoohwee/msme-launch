@@ -23,7 +23,7 @@ export function editionPolicy(local) {
   return `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'${tiles}; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`;
 }
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-/** The public output: the given edition or today's launches, always through the publication filter. local: a composed local edition, for this computer only. services: the server also answers /chat/, /deal/ and /mcp, so the panel gets their tabs. */
+/** The public output: the given edition or today's launches, always through the publication filter. local: a composed local edition, for this computer only. services: the server also answers /chat/, /deal/, /social/ and /mcp, so the panel gets their tabs. */
 export async function buildEdition({edition=null, local=null, dev=false, services=false}={}) {
   if (edition && local) throw Error('conflicting-editions');
   if (local && local.scope!=='local') throw Error('Expected a local edition');
@@ -92,7 +92,8 @@ export async function buildEdition({edition=null, local=null, dev=false, service
         } : {}),
         ...(services ? {'chat-panel':join(root,'web/place-chat.mjs'),'chat-theme':join(root,'web/place-chat.css'),
           'tools-panel':join(root,'web/agent-tools.mjs'),'tools-theme':join(root,'web/agent-tools.css'),
-          'deal-panel':join(root,'web/deal-review.mjs'),'deal-theme':join(root,'web/deal-review.css')} : {}),
+          'deal-panel':join(root,'web/deal-review.mjs'),'deal-theme':join(root,'web/deal-review.css'),
+          'social-panel':join(root,'web/social-posts.mjs'),'social-theme':join(root,'web/social-posts.css')} : {}),
         'map-engine':join(mapRoot,'src/index.ts'),'map-style':join(mapRoot,'dist/maplibre-gl.css'),
         'calendar-owner':ownerFile('agentic-design-system','site/calendar.mjs'),
         'dropdown-owner':ownerFile('agentic-design-system','site/native-select.js'),
@@ -120,10 +121,10 @@ export async function buildEdition({edition=null, local=null, dev=false, service
           .map(([key,file])=>[key,ownerFile('agentic-design-system','site/'+file+'.css')]))},
       plugins:[{name:'owner-inputs',setup(ctx){
         // An output without rail data or local services carries none of their code.
-        const absent=[...(transit ? [] : ['transit-preview','transit-theme']),...(services ? [] : ['chat-panel','chat-theme','tools-panel','tools-theme','deal-panel','deal-theme'])];
-        ctx.onResolve({filter:/^(transit-preview|transit-theme|(chat|tools|deal)-(panel|theme))$/},args=>absent.includes(args.path) ? {path:args.path,namespace:'disabled'} : undefined);
+        const absent=[...(transit ? [] : ['transit-preview','transit-theme']),...(services ? [] : ['chat-panel','chat-theme','tools-panel','tools-theme','deal-panel','deal-theme','social-panel','social-theme'])];
+        ctx.onResolve({filter:/^(transit-preview|transit-theme|(chat|tools|deal|social)-(panel|theme))$/},args=>absent.includes(args.path) ? {path:args.path,namespace:'disabled'} : undefined);
         ctx.onLoad({filter:/.*/,namespace:'disabled'},args=>args.path.endsWith('-theme')
-          ? {loader:'css',contents:''} : {loader:'js',contents:'export const createRailReach=()=>{throw Error("Not in this output")},mountChatPanel=createRailReach,mountToolsPanel=createRailReach,mountDealPanel=createRailReach'} );
+          ? {loader:'css',contents:''} : {loader:'js',contents:'export const createRailReach=()=>{throw Error("Not in this output")},mountChatPanel=createRailReach,mountToolsPanel=createRailReach,mountDealPanel=createRailReach,mountSocialPanel=createRailReach'} );
         const generated={'transit-network':transit,'edition-data':{...snapshot,reviewCodes},'edition-walks':paths,'edition-streets':streets,'route-identity':identity,'singapore-directory':directory,'malaysia-area-data':malaysiaAreas};
         ctx.onResolve({filter:/^(transit-network|edition-data|edition-walks|edition-streets|singapore-directory|malaysia-area-data|route-identity)$/},args=>({path:args.path,namespace:'generated'}));
         ctx.onLoad({filter:/.*/,namespace:'generated'},args=>({loader:'json',contents:JSON.stringify(generated[args.path])}));

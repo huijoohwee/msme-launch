@@ -150,6 +150,7 @@ export function createListingView({snapshot, shortlist, profileLink, showOnMap, 
     showVenues(focus = true, id = null) { return drawer?.showVenues(focus, id); },
     reconcile() { drawer?.reconcile(); },
     closePanel() { drawer?.close(false); },
+    get currentId() { return drawer?.currentId ?? null; },
     show(id) {
       if (drawer?.currentId !== id) return drawer?.open(id);
     },

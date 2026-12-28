@@ -59,7 +59,7 @@ export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profil
           syncPanelTriggers(open, key);
           if (!open) { revision++; currentId = null; clearGroupOpener(); park(); if (!closing) onDismiss?.(); }
           else {
-            host.querySelector('[role="dialog"]')?.setAttribute('aria-label', {shortlist: 'Shortlist', chat: 'Chat', 'agent-tools': 'Agent tools', deal: 'Deal review'}[key] ?? 'Listings');
+            host.querySelector('[role="dialog"]')?.setAttribute('aria-label', {shortlist: 'Shortlist', chat: 'Chat', 'agent-tools': 'Agent tools', social: 'Social posts', deal: 'Deal review'}[key] ?? 'Listings');
             host.querySelector('[data-panel-tab="' + key + '"]')?.dispatchEvent(new Event('panelshow'));
           }
           syncTriggers();
@@ -239,6 +239,9 @@ export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profil
     }
     if (row.day) actions.append(share);
     if (row.coords) actions.append(button('Reachable venues', 'agentic-toolbar-item touch-action', () => { close(false); showReachable(row); }));
+    if (snapshot.services) actions.append(button('Social posts', 'agentic-toolbar-item touch-action', () => {
+      document.getElementById('social').dataset.place = row.id; shared.open('social');
+    }));
     body.append(alone, dates, actions, shareStatus);
     if (row.units) body.append(unitRoster(row, profileLink, {expanded:true, query:document.getElementById('search')?.value ?? ''}));
     if (row.founderNote) body.append(el('h3', 'From the founder'), el('p', row.founderNote));
