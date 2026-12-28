@@ -13,7 +13,7 @@ const IMPORT = ['scripts/import-venues.mjs', 'scripts/transit.mjs'];
 const DEMO = /if \(process\.argv\.includes\('--script'\)\) \{\s*const \{fixtureEdition\} = await import\('\.\.\/test\/fixtures\/edition\.mjs'\);/;
 
 // What the page may ask of an edition: data, or a plain statement of what it holds. A new field needs a reason to be here.
-const HELD = new Set(['listings', 'day', 'digest', 'label', 'credits', 'landing', 'mapPlaces', 'planningAreas', 'privateFiles', 'reviewCodes', 'transit']);
+const HELD = new Set(['chat', 'listings', 'day', 'digest', 'label', 'credits', 'landing', 'mapPlaces', 'planningAreas', 'privateFiles', 'reviewCodes', 'transit']);
 const ASKS = [/\b(?:scope|fictional|sample|review|venues|edition|isLocal|isPublic|isReview|isSample)\s*(?:===|!==)/g,
   /\blabel\s*(?:===|!==)\s*['"](?:Local|Public|Sample)/g, /(['"`])(?:Local|Public|Sample) (?:edition|venue (?:file|review))\1/gi,
   /\b(?:venue-workspace|map-workspace|phone-bar|phone-sheet|board-discovery|browse-discovery|full-map)\b/g];

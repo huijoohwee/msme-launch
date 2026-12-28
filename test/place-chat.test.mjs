@@ -5,7 +5,8 @@ import net from 'node:net';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fixtureEdition} from './fixtures/edition.mjs';
-import {DEMO_PIN, createRehearsal, loadChannel, openSavedChat, playDemo, servePlaceChat, shown} from '../scripts/place-chat.mjs';
+import {DEMO_PIN, createRehearsal, loadChannel, openSavedChat, playDemo, shown} from '../scripts/place-chat.mjs';
+import {serveChat} from './fixtures/chat-server.mjs';
 import {prepareOwners} from '../scripts/owners.mjs';
 
 prepareOwners();
@@ -144,17 +145,17 @@ check('a field note is kept only after a tap, for its sender, within the window'
   assert.deepEqual([queued(chat), chat.drafts.size], [[], 0]);
 });
 
-check('the page serves this computer only and refuses unusable input', async () => {
-  const {server, url} = await servePlaceChat(await start(), {port: 0});
+check('the chat serves this computer only and refuses unusable input', async () => {
+  const {server, url} = await serveChat(await start());
   const post = (path, body, headers = {}) => fetch(url + path, {method: 'POST', headers: {'Content-Type': 'application/json', ...headers}, body});
   try {
-    assert.match((await fetch(url)).headers.get('content-security-policy'), /default-src 'none'/);
-    assert.equal((await post('/send', '{"kind":"text","text":"kopi"}', {Origin: 'http://127.0.0.1:1'})).status, 403);
-    assert.equal((await post('/send', 'a=b', {'Content-Type': 'application/x-www-form-urlencoded'})).status, 415);
-    for (const body of ['{}', 'nope', '{"kind":"text","text":" "}', '{"kind":"location","latitude":"x"}']) assert.equal((await post('/send', body)).status, 400, body);
-    assert.equal((await post('/send', JSON.stringify({kind: 'text', text: 'x'.repeat(20_000)}))).status, 413);
-    assert.equal((await fetch(url + '/constructor', {method: 'POST'})).status, 404);
-    const state = await (await post('/send', '{"kind":"text","text":"kopi"}')).json();
+    assert.match((await (await fetch(url + '/chat/state')).json()).edition, /^Fictional places$/);
+    assert.equal((await post('/chat/send', '{"kind":"text","text":"kopi"}', {Origin: 'http://127.0.0.1:1'})).status, 403);
+    assert.equal((await post('/chat/send', 'a=b', {'Content-Type': 'application/x-www-form-urlencoded'})).status, 415);
+    for (const body of ['{}', 'nope', '{"kind":"text","text":" "}', '{"kind":"location","latitude":"x"}']) assert.equal((await post('/chat/send', body)).status, 400, body);
+    assert.equal((await post('/chat/send', JSON.stringify({kind: 'text', text: 'x'.repeat(20_000)}))).status, 413);
+    assert.equal((await fetch(url + '/chat/constructor', {method: 'POST'})).status, 404);
+    const state = await (await post('/chat/send', '{"kind":"text","text":"kopi"}')).json();
     assert.deepEqual([state.chat.length, state.turns.length, state.outgoing.length], [2, 1, 1]);
   } finally { server.close(); server.closeAllConnections(); }
 });

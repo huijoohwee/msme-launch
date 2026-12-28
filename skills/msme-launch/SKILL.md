@@ -47,7 +47,7 @@ Use the deterministic read-only MCP, WebMCP, or CLI tools so agent answers match
 - **Places (`search_pois`, `get_poi`, `compare_pois`, `inspect_coverage`):** Rank up to ten places
   from a `point`, read one place, line up two to four, or inspect coverage. State the distance
   basis, source, date and verification status. Never turn a comparison into a score, and say when a
-  point is outside coverage. `npm run place-chat` rehearses the same reads as a chat, offline.
+  point is outside coverage. The Chat tab of `npm run dev` rehearses the same reads as a chat, offline.
 - **Kinds of place:** A `launch` is approved by a curator. A `hawker-centre` is listed by NEA. A
   `stall-registration` is an address record, not proof of trading. A `map-place` is an unverified
   OpenStreetMap contribution in Malaysia. Only a launch may be called approved. Name a state such

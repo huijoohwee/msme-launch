@@ -7,15 +7,19 @@ import {VENUE_FILE_REMOVED, refuseRemoved} from './removed-switches.mjs';
 /** inputs is null when the command names nothing, so the saved setting applies. */
 export function parseDevArgs(args, cwd = process.cwd()) {
   refuseRemoved(args);
-  const configure = args[0] === '--configure', given = configure ? args.slice(1) : args;
+  const stores = args.filter(arg => /^--store(?:=|$)/.test(arg));
+  if (stores.length > 1 || stores.some(arg => arg.length <= 8)) throw Error('Use one --store=/absolute/private/folder to keep the chat records.');
+  // Only this run uses the chat folder. --configure does not remember it.
+  const store = stores.length ? {store: stores[0].slice(8)} : {}, named = args.filter(arg => !stores.includes(arg));
+  const configure = named[0] === '--configure', given = configure ? named.slice(1) : named;
   const streets = given.filter(arg => arg.startsWith('--streets='));
   if (streets.length > 1 || streets[0] === '--streets=') throw Error('Use one --streets=compiled-network.json.');
   const file = given.find(arg => !arg.startsWith('--'));
   if (file) throw Error(file + ' was not opened. ' + VENUE_FILE_REMOVED);
   const unknown = given.find(arg => arg !== '--shared' && !arg.startsWith('--streets='));
-  if (unknown) throw Error('Unknown option ' + unknown + '. Use --streets=compiled-network.json, or no option.');
-  if (!given.length && !configure) return {inputs: null, configure};
-  return {inputs: streets.length ? {streets: resolve(cwd, streets[0].slice(10))} : {}, configure};
+  if (unknown) throw Error('Unknown option ' + unknown + '. Use --streets=compiled-network.json, --store=/absolute/private/folder, or no option.');
+  if (!given.length && !configure) return {inputs: null, configure, ...store};
+  return {inputs: streets.length ? {streets: resolve(cwd, streets[0].slice(10))} : {}, configure, ...store};
 }
 
 export function devConfigPath(root) {

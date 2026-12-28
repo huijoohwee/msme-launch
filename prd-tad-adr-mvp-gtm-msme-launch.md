@@ -229,9 +229,9 @@ flowchart LR
 
 | Command | After the change |
 |---|---|
-| `npm run dev` | Serves the one local edition on port 4179 from committed pins. `--configure` saves a private street file and nothing else. A custom venue file is refused, because chat and the agent tools could not match that map. |
+| `npm run dev` | Serves the one local edition on port 4179 from committed pins, with the Chat tab in the panel and the agent tools at `/mcp`. The public output has neither. `--configure` saves a private street file and nothing else. A custom venue file is refused, because chat and the agent tools could not match that map. |
 | `npm run build`, `npm run preview` | Build and serve the public output. |
-| `npm run place-chat` | Reads the local edition and links to port 4179. It no longer starts a second site on a random port. |
+| `npm run place-chat -- --script` | Plays the chat demo in the terminal on fictional places. The chat page itself is the Chat tab on port 4179 and has no server of its own. |
 | `npm run mcp`, `npm run query` | Read the local edition. `--live`, `--sample`, `--edition`, `MSME_EDITION` and the `edition` input are refused with the reason. This is a breaking change to the tools, so raise the version to 0.3.0. |
 | `npm run import:venues` | Stays as the curator’s import. Its output goes to Agentic Data. |
 | `dev -- --sample`, `build -- --sample` | Removed. Each is refused with the reason. |
@@ -284,7 +284,7 @@ flowchart LR
   H -->|ask a person or field note| C[Curator queue]
 ```
 
-**Handler.** `src/place-agent.mjs` takes a turn and the edition and returns a reply draft. `npm run place-chat` rehearses it on one computer. Each button or list choice carries the action, place ID and edition digest, so a tap needs no stored conversation. If the edition has changed, the reply says so and offers the current list. Every ID is checked against the edition before answering. An unsaved field note is the one item kept between messages. It stays in memory, belongs to its sender and expires after 24 hours.
+**Handler.** `src/place-agent.mjs` takes a turn and the edition and returns a reply draft. The Chat tab of `npm run dev` rehearses it on one computer. Each button or list choice carries the action, place ID and edition digest, so a tap needs no stored conversation. If the edition has changed, the reply says so and offers the current list. Every ID is checked against the edition before answering. An unsaved field note is the one item kept between messages. It stays in memory, belongs to its sender and expires after 24 hours.
 
 **Words and facts.** Use fixed wording and the existing phrase filters. Everyday words such as “kopi” widen to a category only after an exact search finds nothing, and the reply says so. The agent must work with no model. A later local model may map a phrase to one listed action. It may not write facts, times or place names.
 
@@ -292,7 +292,7 @@ flowchart LR
 
 **Reply limits.** Keep a choice title within 24 characters and a button within 20. Send one message per question. When the window has closed or the allowance is used, send nothing and keep the question for the curator. The curator can also reply only inside the window, so the queue shows the time left. An answer whose result is unknown shows as “Tried, not confirmed”. The Gateway document holds the dated provider rules and their sources.
 
-**Durable records.** `npm run place-chat -- --store=<private folder>` keeps receipts, conversation state, the monthly count and the curator queue in one SQLite file, using Node's built-in module. Without the option, records stay in memory. `src/message-store.mjs` implements the Gateway's `MessageTurnStore` contract:
+**Durable records.** `npm run dev -- --store=<private folder>` keeps receipts, conversation state, the monthly count and the curator queue in one SQLite file, using Node's built-in module. Without the option, records stay in memory. `src/message-store.mjs` implements the Gateway's `MessageTurnStore` contract:
 
 | Need | Behavior |
 |---|---|
@@ -390,7 +390,7 @@ flowchart LR
 | R3 · Repeat | Evaluate a contrasting online or hybrid deal after R2 passes. Test a buyer working with an agent or broker where available. | Verify that digital gates catch prohibited transfer, premises-free cases can reach a condition status, and hybrid sales are counted once. Verify the buyer can share a brief without exposing restricted broker material. |
 | R-MY · Malaysian pilot | After source review, select one bounded locality and a small category sample. Reuse the shared edition and existing map/list path. Cap import size and record excluded or ambiguous matches. | Verify map, offline list and MCP agree on IDs, attribution and unverified status. Check sampled locations and document coverage gaps. Hold public commercial listings until rights and independent evidence are reviewed. |
 | R-RT · Street journeys | One Singapore locality, walking only, up to five reviewed venues and one network file under 500,000 bytes. Obtain the extract only after its source and rights are reviewed. | V5 passes. Three routes are walked and compared with the computed line and time. Record mismatches before wider coverage. |
-| R-WA · Place chat | Offline first. Up to two local build days, three authored modules, fictional places and no provider call. Built on 25 December 2026. Invited testing on a test number needs separate approval. | V6 passes offline and the demo below runs from `npm run place-chat`. |
+| R-WA · Place chat | Offline first. Up to two local build days, three authored modules, fictional places and no provider call. Built on 25 December 2026. Invited testing on a test number needs separate approval. | V6 passes offline and the demo below runs in the Chat tab of `npm run dev`. |
 | R-ED · One edition | Five steps in order, each landing separately, at $0 and with no publication of new records. See [the steps](#one-edition--steps). | V7 passes. The public site still shows approved launches only. |
 | R4 · Future community contributions | Defer until private reviews show that field checks produce useful, verifiable findings and a curator can handle permissions, review and disputes. Start with invited contributors checking a narrowly defined public POI fact. | Trial evidence must show dated observations with known scope, screened for duplication and source relationships, correctable by the affected party and retractable. Reassess capacity and privacy before expanding collection or visibility. |
 
@@ -437,7 +437,7 @@ flowchart LR
 
 ### Place chat demo · 3 minutes
 
-Run `npm run place-chat`. The screen shows the chat beside the recorded turns, outgoing requests and curator queue. `npm run place-chat -- --script` plays the same beats in the terminal, recomputes every figure from the place reads and stops at the first difference. These beats use fictional places. After R-ED, only the terminal version keeps them. `npm run place-chat` then opens real local records, and W4 answers only where a reviewed or private street network covers the place.
+Run `npm run dev`, open Listings and choose Chat. The tab shows the chat, with the curator queue, recorded turns and outgoing requests under Curator and records. `npm run place-chat -- --script` plays the same beats in the terminal, recomputes every figure from the place reads and stops at the first difference. These beats use fictional places. After R-ED, only the terminal version keeps them. The Chat tab opens real local records, and W4 answers only where a reviewed or private street network covers the place.
 
 | Beat | Person | Agent reply | What it proves |
 |---|---|---|---|

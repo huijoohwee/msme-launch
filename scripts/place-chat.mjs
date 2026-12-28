@@ -1,19 +1,17 @@
-// One-command local rehearsal of the place chat (V6) on the one edition. Throwaway secret, no provider call.
-//   npm run place-chat              open the chat beside its turns, outgoing requests and curator queue
+// Local rehearsal of the place chat (V6) on the one edition. Throwaway secret, no provider call.
+//   npm run dev                     the Chat tab, beside the map it links to
+//   npm run dev -- --store=/absolute/private/folder   keep the records there, so a restart carries on
 //   npm run place-chat -- --script  play the demo on fictional places and check it against the place reads
-//   npm run place-chat -- --store=/absolute/private/folder   keep the records there, so a restart carries on
 import {stopIfRemoved} from '../src/removed-switches.mjs';
 import {createHmac, randomBytes} from 'node:crypto';
 import {chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync} from 'node:fs';
-import {createServer} from 'node:http';
 import {isAbsolute, join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {shortDigest} from '../src/edition-name.mjs';
 import {createPlaceAgent} from '../src/place-agent.mjs';
 import {createSelectionLinks} from '../web/selection-link.mjs';
 import {bindDirectory} from './gateway.mjs';
-import {extractAsset, ownerImport, prepareOwners, root} from './owners.mjs';
-import {localEdition} from './edition.mjs';
+import {extractAsset, ownerImport, prepareOwners} from './owners.mjs';
 
 const SENDER = '6500000001', NUMBER = '100000000000001', ACCOUNT = '200000000000002', PERSON_MS = 24 * 3600_000, QUESTION_MS = 8 * PERSON_MS;
 // What the curator sees of a message that got no automatic reply. A shared pin is named but its coordinates are not kept.
@@ -169,6 +167,8 @@ export function shown({body}) {
 }
 const WITHHELD = Object.freeze({paused: 'A person is handling this chat.', stopped: 'Automatic answers are off.',
   window_closed: 'The 24-hour reply window has closed.', cap_reached: 'The monthly allowance is used up.'});
+/** Why saved records did not open, in words for the person who named the folder. */
+export const savedChatError = error => 'Could not open the saved chat: ' + (REFUSED[error.code] ?? error.message);
 const REFUSED = Object.freeze({'message-store-in-use': 'another process is using that folder. Stop it first.',
   'message-store-unsupported': 'messages.sqlite was made by another program or a newer version. It was not changed.',
   'message-store-damaged': 'messages.sqlite is damaged. Restore a backup of the folder, or choose a new one.'});
@@ -233,11 +233,10 @@ async function view(chat, log, status) {
     outgoing: chat.outgoing.map(request => ({summary: shown(request).kind + ' · ' + shown(request).text.split('\n')[0].slice(0, 60), body: request.body}))};
 }
 
-/** Loopback page. It accepts only its own origin and JSON bodies under 16 KB. */
-export async function servePlaceChat(chat, {port = 4190} = {}) {
+/** The chat behind the panel's Chat tab, under /chat/. It accepts only the page's own origin and JSON bodies under 16 KB. */
+export function chatRoutes(chat) {
   const {day, digest, sample} = chat.edition;
-  const page = readFileSync(join(root, 'scripts', 'place-chat.html'), 'utf8')
-    .replace('EDITION_LABEL', sample ? 'Fictional places' : 'Local edition ' + day + ' · ' + shortDigest(digest));
+  const edition = sample ? 'Fictional places' : 'Local edition ' + day + ' · ' + shortDigest(digest);
   const log = [];
   const record = (result, person = true) => {
     if (person) log.push({from: 'person', text: said(result.message)});
@@ -245,14 +244,14 @@ export async function servePlaceChat(chat, {port = 4190} = {}) {
     if (!result.replies.length) log.push({from: 'note', text: result.replayed ? 'Repeated message recognised. No second reply.' : 'No reply sent. ' + (WITHHELD[result.reason] ?? result.reason ?? '')});
   };
   const actions = {
-    '/send': async message => {
+    '/chat/send': async message => {
       if (!sendable(message)) throw Error('that message has no usable content.');
       record(await chat.send(message)); return 'Last message at ' + clockText() + '.';
     },
-    '/repeat': async () => { const result = await chat.repeat(); if (result) record(result, false); return 'The same signed message was delivered twice.'; },
-    '/later': async () => { chat.advance(25 * 3600_000); return 'The clock is now ' + clockText() + '.'; },
-    '/resume': async () => { await chat.resume(); return 'Automatic answers are back on.'; },
-    '/answer': async ({id, text}) => {
+    '/chat/repeat': async () => { const result = await chat.repeat(); if (result) record(result, false); return 'The same signed message was delivered twice.'; },
+    '/chat/later': async () => { chat.advance(25 * 3600_000); return 'The clock is now ' + clockText() + '.'; },
+    '/chat/resume': async () => { await chat.resume(); return 'Automatic answers are back on.'; },
+    '/chat/answer': async ({id, text}) => {
       if (!filled(text, 4096)) throw Error('that answer is empty or too long.');
       const before = chat.outgoing.length, result = await chat.answer(id, text);
       for (const reply of chat.outgoing.slice(before)) log.push({from: 'agent', ...shown(reply), footer: 'Answered by a curator'});
@@ -262,15 +261,12 @@ export async function servePlaceChat(chat, {port = 4190} = {}) {
   const clockText = () => new Date(chat.time()).toLocaleString('en-SG', {timeZone: 'Asia/Singapore', dateStyle: 'medium', timeStyle: 'short'});
   const {turns, questions} = chat.restored;
   let status = turns || questions ? 'Restored ' + turns + ' message record' + (turns === 1 ? '' : 's') + ' and ' + questions + ' open question' + (questions === 1 ? '' : 's') + '. Message text is not kept, so the chat starts empty.' : 'Send a message to start.', work = Promise.resolve();
-  const server = createServer(async (req, res) => {
-    const origin = 'http://127.0.0.1:' + server.address().port;
+  const state = async () => ({edition, ...await view(chat, log, status)});
+  return async (req, res) => {
     const answer = (code, value) => res.writeHead(code, {'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}).end(JSON.stringify(value));
+    const origin = 'http://127.0.0.1:' + req.socket.localPort;
     if (req.headers.host !== origin.slice(7) || (req.headers.origin && req.headers.origin !== origin)) return res.writeHead(403).end();
-    if (req.method === 'GET' && req.url === '/') {
-      return res.writeHead(200, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
-        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"}).end(page);
-    }
-    if (req.method === 'GET' && req.url === '/state') return answer(200, await view(chat, log, status));
+    if (req.method === 'GET' && req.url === '/chat/state') return answer(200, await state());
     if (req.method !== 'POST' || !Object.hasOwn(actions, req.url)) return res.writeHead(404).end();
     if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) return answer(415, {error: 'Send JSON.'});
     try {
@@ -280,30 +276,21 @@ export async function servePlaceChat(chat, {port = 4190} = {}) {
       const run = work.then(() => actions[req.url](input));
       work = run.catch(() => {});
       status = await run;
-      return answer(200, await view(chat, log, status));
+      return answer(200, await state());
     } catch (error) { return answer(400, {error: 'That did not work: ' + error.message}); }
-  });
-  await new Promise((done, fail) => { server.once('error', fail); server.listen(port, '127.0.0.1', done); });
-  return {server, url: 'http://127.0.0.1:' + server.address().port};
+  };
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   stopIfRemoved();
-  const flag = name => process.argv.find(arg => arg.startsWith('--' + name + '='))?.slice(name.length + 3);
-  prepareOwners();
-  const channel = await loadChannel();
   if (process.argv.includes('--script')) {
     const {fixtureEdition} = await import('../test/fixtures/edition.mjs');
+    prepareOwners();
+    const channel = await loadChannel();
     const result = await playDemo(await createRehearsal({channel, edition: await fixtureEdition(), mapBase: MAP}), console.log);
     console.log('\n' + result.replies + ' replies recorded, 0 sent to WhatsApp or any other service.');
   } else {
-    const kept = process.argv.some(arg => arg === '--store' || arg.startsWith('--store='));
-    const saved = kept ? await openSavedChat(flag('store')).catch(error => { console.error('Could not open the saved chat: ' + (REFUSED[error.code] ?? error.message)); process.exit(1); }) : null;
-    const edition = await localEdition().catch(error => { console.error(error.message); process.exit(1); });
-    const chat = await createRehearsal({channel, edition, mapBase: MAP, saved});
-    const {url} = await servePlaceChat(chat, {port: Number(flag('port') ?? process.env.PORT ?? 4190)});
-    console.log(url + ' · Place chat rehearsal · edition ' + edition.day + ' ' + shortDigest(edition.digest) + ' · nothing is sent · map links open ' + MAP + (saved ? ' · records kept in ' + flag('store') : ''));
-    setInterval(() => chat.upkeep().catch(error => console.error('Upkeep failed: ' + error.message)), 60_000).unref();
-    for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, async () => { await chat.close(); process.exit(0); });
+    console.error('The chat is now the Chat tab of the local site. Run npm run dev, then open Listings and choose Chat. To keep its records, run npm run dev -- --store=/absolute/private/folder. To play the demo here, add --script.');
+    process.exit(1);
   }
 }

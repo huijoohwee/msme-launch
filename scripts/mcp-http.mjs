@@ -100,11 +100,11 @@ function readBoundedBody(req, maxBytes = MAX_WIRE_BYTES) {
   });
 }
 
-export async function startMcpHttpServer({dispatcher, snapshot, profile = 'all', host = '127.0.0.1', port = 4180} = {}) {
-  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new RangeError('Invalid HTTP port');
+/** Answers POST /mcp and GET /healthz on any server. npm run dev mounts it beside the site. */
+export function createMcpHandler({dispatcher, snapshot, profile = 'all', host = '127.0.0.1'}) {
   const allowedHosts = allowedHostSet(host);
 
-  const server = createServer(async (req, res) => {
+  return async (req, res) => {
     const guard = checkRebindingAndOrigin(req, allowedHosts);
     if (!guard.ok) {
       writeJson(res, 403, {jsonrpc: '2.0', id: null, error: {code: -32600, message: guard.reason}});
@@ -224,7 +224,13 @@ export async function startMcpHttpServer({dispatcher, snapshot, profile = 'all',
       return;
     }
     writeJson(res, 200, reply, corsHeaders);
-  });
+  };
+}
+
+/** The agent tools alone on their own port. */
+export async function startMcpHttpServer({dispatcher, snapshot, profile = 'all', host = '127.0.0.1', port} = {}) {
+  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new RangeError('Invalid HTTP port');
+  const server = createServer(createMcpHandler({dispatcher, snapshot, profile, host}));
 
   await new Promise((resolve, reject) => {
     server.once('error', reject);
