@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fixtureEdition} from './fixtures/edition.mjs';
 import {DEMO_PIN, createRehearsal, loadChannel, openSavedChat, playDemo, shown} from '../scripts/place-chat.mjs';
-import {serveChat} from './fixtures/chat-server.mjs';
+import {serveChat} from './fixtures/routes-server.mjs';
 import {prepareOwners} from '../scripts/owners.mjs';
 
 prepareOwners();

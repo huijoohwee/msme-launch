@@ -229,7 +229,7 @@ flowchart LR
 
 | Command | After the change |
 |---|---|
-| `npm run dev` | Serves the one local edition on port 4179 from committed pins, with the Chat and Tools tabs in the panel and the agent tools at `/mcp`. The public output has neither. `--configure` saves a private street file and nothing else. A custom venue file is refused, because chat and the agent tools could not match that map. |
+| `npm run dev` | Serves the one local edition on port 4179 from committed pins, with the Chat, Tools and Deal tabs in the panel and the agent tools at `/mcp`. The public output has none of them. `--configure` saves a private street file and nothing else. A custom venue file is refused, because chat and the agent tools could not match that map. |
 | `npm run build`, `npm run preview` | Build and serve the public output. |
 | `npm run place-chat -- --script` | Plays the chat demo in the terminal on fictional places. The chat page itself is the Chat tab on port 4179 and has no server of its own. |
 | `npm run mcp`, `npm run query` | Read the local edition. `--live`, `--sample`, `--edition`, `MSME_EDITION` and the `edition` input are refused with the reason. This is a breaking change to the tools, so raise the version to 0.3.0. |
@@ -306,14 +306,14 @@ A charged-message stop also survives a restart. An operator reopens sending with
 
 ### Private deal review · R1 built
 
-`npm run deal-review` opens the buyer's form on the same computer. It covers the arithmetic and hard gates of P1 to P6 and is separate from the public directory and its MCP profiles.
+The Deal tab of `npm run dev` is the buyer's form on the same computer. `--dossier=` opens a saved deal. It covers the arithmetic and hard gates of P1 to P6. The public output has no such tab, and the chat and the directory's MCP profiles cannot read the deal.
 
 | Part | Behavior |
 |---|---|
 | `src/deal-model.mjs` | Recomputes low, base and high results, break-even, payback, the ceiling if the inputs hold and the largest exposures. Handles several channels, returns, downtime, capacity, rent steps and a fixed term. |
 | `src/deal-evidence.mjs` | Holds the conditions and who can settle each one. A document counts only when confirmed with its issuer. A verbal assurance, a visit or a disputed record leaves a lease or licence open. Conflicting records stay side by side. |
 | `src/deal-review.mjs` | Checks every field of the dossier, applies a change as a new revision, reprices before and after, and serves the four reads and the brief. |
-| `scripts/deal-review.mjs` and its page | The form, the dossier file and an MCP server on standard input and output. All use the same functions. |
+| `scripts/deal-review.mjs` and `web/deal-review.mjs` | The form, the dossier file and an MCP server on standard input and output. All use the same functions. |
 
 The dossier is one JSON file outside the repository, readable only by its owner and not encrypted. It keeps the last twenty revisions. A form left open on an older revision is refused. An assistant can read the deal and try draft inputs. Only the buyer can save, in the form. Private notes, references, visit times, counts and relationships are withheld from the MCP reads and the brief, which name the withheld fields or say that details are private.
 

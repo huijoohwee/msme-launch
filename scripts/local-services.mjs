@@ -1,9 +1,9 @@
-// What npm run dev adds to the site on the same port: the place chat under /chat/ and the agent tools at /mcp.
-// The public output has neither. Each starts on its first request, so the map never waits for them.
+// What npm run dev adds to the site on the same port: the place chat under /chat/, the private deal review under /deal/
+// and the agent tools at /mcp, which never read the deal. The public output has none of them. Each starts on its first request, so the map never waits for them.
 const once = start => { let ready = null; return () => ready ??= start().catch(error => { ready = null; throw error; }); };
 
-/** edition: the composed edition the site shows. saved: the result of openSavedChat, to keep chat records between runs. */
-export function localServices(edition, {saved = null} = {}) {
+/** edition: the composed edition the site shows. saved: the result of openSavedChat, to keep chat records between runs. dossier: the result of openDossier, for a deal kept in a file. */
+export function localServices(edition, {saved = null, dossier = null} = {}) {
   let base = '', opened = null, upkeep = null;
   const chat = once(async () => {
     const {chatRoutes, createRehearsal, loadChannel} = await import('./place-chat.mjs');
@@ -15,13 +15,17 @@ export function localServices(edition, {saved = null} = {}) {
     const [{createMcpRuntime}, {createMcpHandler}] = await Promise.all([import('./mcp.mjs'), import('./mcp-http.mjs')]);
     return createMcpHandler(await createMcpRuntime({compose: async () => edition}));
   });
+  const deal = once(async () => {
+    const {dealRoutes, openDossier} = await import('./deal-review.mjs');
+    return dealRoutes(dossier ?? await openDossier());
+  });
   return {
     /** Saved records open at once, because old questions are deleted on a clock and not on a visit. */
     async listen(url) { base = url; if (saved) await chat(); },
-    /** True when the request was for the chat or the agent tools. Every other request belongs to the site. */
+    /** True when the request was for one of these. Every other request belongs to the site. */
     async handle(req, res) {
       const {pathname} = new URL(req.url, 'http://localhost');
-      const service = pathname.startsWith('/chat/') ? chat : pathname === '/mcp' ? tools : null;
+      const service = pathname.startsWith('/chat/') ? chat : pathname.startsWith('/deal/') ? deal : pathname === '/mcp' ? tools : null;
       if (!service) return false;
       let answer;
       try { answer = await service(); } catch (error) {

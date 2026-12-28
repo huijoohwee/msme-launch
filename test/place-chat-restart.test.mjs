@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fixtureEdition} from './fixtures/edition.mjs';
 import {createRehearsal, loadChannel, openSavedChat, shown} from '../scripts/place-chat.mjs';
-import {serveChat} from './fixtures/chat-server.mjs';
+import {serveChat} from './fixtures/routes-server.mjs';
 
 const channel = await loadChannel(), DAY = 24 * 3600_000, text = value => ({kind: 'text', text: value});
 function place(t) { const folder = mkdtempSync(join(tmpdir(), 'place-restart-')); t.after(() => rmSync(folder, {recursive: true, force: true})); return folder; }

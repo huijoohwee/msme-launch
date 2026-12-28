@@ -110,6 +110,10 @@ async function checkDev(edition) {
     assert.ok(chat.edition.endsWith(edition.digest.slice(0, 12)), 'Chat reads the same digest');
     const call = {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({jsonrpc: '2.0', id: 1, method: 'tools/call', params: {name: 'get_poi', arguments: {id: CENTRE}}})};
     assert.equal((await (await fetch(url + '/mcp', call)).json()).result.structuredContent.edition.digest, edition.digest);
+    // The private deal has its own routes. The agent tools on this port do not offer it.
+    assert.equal((await (await fetch(url + '/deal/state')).json()).saved, false);
+    const offered = await (await fetch(url + '/mcp', {...call, body: JSON.stringify({jsonrpc: '2.0', id: 2, method: 'tools/list', params: {}})})).json();
+    assert.ok(offered.result.tools.length === 8 && !JSON.stringify(offered).includes('deal'), 'No agent tool reads the deal');
     assert.equal((await fetch(url + '/', {method: 'POST'})).status, 405, 'The site itself stays read-only');
     assert.equal((await fetch(url + '/chat/send', {...call, headers: {...call.headers, Origin: 'http://127.0.0.1:1'}})).status, 403);
   } finally { child.removeAllListeners('exit'); child.kill('SIGTERM'); }
