@@ -1,23 +1,17 @@
-// Where npm run dev keeps the chat records and the deal: named folders under one private root, outside every repository.
-// The layout holds one folder for each product, so a shared owner can take this over without moving anyone's files.
-import {execFileSync} from 'node:child_process';
-import {chmodSync, mkdirSync} from 'node:fs';
-import {homedir} from 'node:os';
-import {isAbsolute, join} from 'node:path';
+// Which private files npm run dev opens for the chat records and the deal. Agentic Database owns the folders and how files are kept.
+import {join} from 'node:path';
+import {databaseModule} from './owners.mjs';
 
-const PRODUCT = 'msme-launch';
-export function privatePaths(env = process.env, home = homedir()) {
-  const root = env.MSME_PRIVATE_ROOT || join(home, '.agentic', 'private');
-  if (!isAbsolute(root)) throw Error('MSME_PRIVATE_ROOT must be an absolute folder.');
-  const folder = join(root, PRODUCT);
-  return {root, folder, chat: join(folder, 'chat-log'), deals: join(folder, 'deals'), deal: join(folder, 'deals', 'deal.json')};
+const PRODUCT = 'msme-launch', FOLDERS = ['chat-log', 'deals'];
+const located = ({root, folder, folders}) => ({root, folder, chat: folders['chat-log'], deals: folders.deals, deal: join(folders.deals, 'deal.json')});
+export async function privatePaths(env = process.env, home) {
+  const shared = await databaseModule('private-folder');
+  return located(shared.privatePaths(PRODUCT, FOLDERS, {root: env.MSME_PRIVATE_ROOT, home}));
 }
 
 /** A linked worktree previews unfinished code, so it never opens the real records unless a private root is named for it. */
-export function keepsRecords(checkout, env = process.env) {
-  if (env.MSME_PRIVATE_ROOT) return true;
-  const [own, shared] = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir'], {cwd: checkout, encoding: 'utf8'}).trim().split('\n');
-  return own === shared;
+export async function keepsRecords(checkout, env = process.env) {
+  return Boolean(env.MSME_PRIVATE_ROOT) || !(await databaseModule('private-folder')).isLinkedWorktree(checkout);
 }
 
 /**
@@ -25,8 +19,8 @@ export function keepsRecords(checkout, env = process.env) {
  * the chat runs unsaved and says so, and the deal tab shows the reason instead of an empty deal.
  */
 export async function openRecords({store, dossier, unsaved = false} = {}, {checkout, env = process.env} = {}) {
-  const standard = !unsaved && (!store || !dossier) && keepsRecords(checkout, env) ? privatePaths(env) : null;
-  if (standard) for (const path of [standard.root, standard.folder, standard.chat, standard.deals]) { mkdirSync(path, {recursive: true, mode: 0o700}); chmodSync(path, 0o700); }
+  const {openPrivateFolders} = await databaseModule('private-folder');
+  const standard = !unsaved && (!store || !dossier) && await keepsRecords(checkout, env) ? located(openPrivateFolders(PRODUCT, FOLDERS, {root: env.MSME_PRIVATE_ROOT})) : null;
   const {openSavedChat, savedChatError} = await import('./place-chat.mjs');
   const {closedDossier, openDossier} = await import('./deal-review.mjs');
   const records = {saved: null, dossier: null, chatNote: null, lines: []};
