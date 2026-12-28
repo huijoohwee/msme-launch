@@ -59,7 +59,7 @@ export function mountDetailDrawer(host, {snapshot, shortlist, comparison, profil
           syncPanelTriggers(open, key);
           if (!open) { revision++; currentId = null; clearGroupOpener(); park(); if (!closing) onDismiss?.(); }
           else {
-            host.querySelector('[role="dialog"]')?.setAttribute('aria-label', {shortlist: 'Shortlist', chat: 'Chat'}[key] ?? 'Listings');
+            host.querySelector('[role="dialog"]')?.setAttribute('aria-label', {shortlist: 'Shortlist', chat: 'Chat', 'agent-tools': 'Agent tools'}[key] ?? 'Listings');
             host.querySelector('[data-panel-tab="' + key + '"]')?.dispatchEvent(new Event('panelshow'));
           }
           syncTriggers();

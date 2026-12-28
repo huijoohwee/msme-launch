@@ -1,0 +1,26 @@
+import {el} from './dom.mjs';
+
+/** Adds one tab after another tab of the panel. Its content loads when the tab first opens, and is asked to refresh each time. */
+function addTab(previous, {key, label, icon, cls, load}) {
+  const page = el('section', undefined, 'agentic-panel-tab-layout ' + cls);
+  page.id = key; page.hidden = true;
+  Object.assign(page.dataset, {panelTab: key, panelLabel: label, panelIcon: icon});
+  previous.after(page);
+  let loading = null;
+  page.addEventListener('panelshow', () => {
+    loading ??= load(page);
+    loading.then(content => content.refresh()).catch(error => {
+      loading = null; console.error(label + ' unavailable', error);
+      page.replaceChildren(el('p', label + ' could not open. Choose another tab, then ' + label + ', to try again.'));
+    });
+  });
+  return page;
+}
+
+/** The tabs for what npm run dev serves beside the site: the place chat and the agent tools. */
+export function addServiceTabs(previous, options) {
+  const chat = addTab(previous, {key: 'chat', label: 'Chat', icon: 'MessageCircle', cls: 'place-chat',
+    load: page => import('chat-panel').then(({mountChatPanel}) => mountChatPanel(page, options))});
+  addTab(chat, {key: 'agent-tools', label: 'Tools', icon: 'Plug', cls: 'agent-tools',
+    load: page => import('tools-panel').then(({mountToolsPanel}) => mountToolsPanel(page))});
+}

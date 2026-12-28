@@ -1,0 +1,18 @@
+.agent-tools { gap:var(--agentic-menu-gap); padding-block:10px; line-height:1.45 }
+.agent-tools p { margin:0; overflow-wrap:anywhere }
+.agent-tools .tools-soft { color:var(--kg-text-secondary); font-size:var(--kg-text-xs) }
+.agent-tools code { font-size:var(--kg-text-xs); overflow-wrap:anywhere }
+.agent-tools .agentic-toolbar-item { min-block-size:var(--agentic-control-height-touch) }
+.tools-address { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px }
+.tools-list > details { border-block-start:var(--kg-surface-border) }
+.tools-list > details[open] { padding-block-end:10px }
+.tools-list summary { display:grid; gap:2px; align-content:center; min-block-size:var(--agentic-control-height-touch); padding-block:6px; cursor:pointer }
+.tools-list summary:hover { background:var(--agentic-control-hover-background) }
+.tools-list summary code { color:var(--kg-text-secondary) }
+.tools-list details > p { font-size:var(--kg-text-sm) }
+.tools-list form { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; margin-block:10px }
+.tools-list label { display:grid; gap:3px; font-size:var(--kg-text-sm) }
+.tools-list :is(input, select) { box-sizing:border-box; inline-size:100%; min-block-size:var(--agentic-control-height-touch); padding-inline:12px; border:var(--agentic-control-border); border-radius:var(--agentic-control-radius); background:var(--kg-surface-bg); color:var(--kg-text-primary); font:inherit }
+.tools-list input[type="checkbox"] { inline-size:20px; block-size:20px; min-block-size:0 }
+.tools-list form button { justify-self:start }
+.tools-list pre { margin:6px 0 0; padding:10px; max-block-size:20rem; overflow:auto; border-radius:var(--agentic-control-radius); background:var(--kg-app-bg); font-size:var(--kg-text-xs); white-space:pre-wrap; overflow-wrap:anywhere }

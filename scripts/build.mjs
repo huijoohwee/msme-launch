@@ -23,8 +23,8 @@ export function editionPolicy(local) {
   return `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'${tiles}; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`;
 }
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-/** The public output: the given edition or today's launches, always through the publication filter. local: a composed local edition, for this computer only. chat: the server also answers /chat/, so the panel gets its tab. */
-export async function buildEdition({edition=null, local=null, dev=false, chat=false}={}) {
+/** The public output: the given edition or today's launches, always through the publication filter. local: a composed local edition, for this computer only. services: the server also answers /chat/ and /mcp, so the panel gets their tabs. */
+export async function buildEdition({edition=null, local=null, dev=false, services=false}={}) {
   if (edition && local) throw Error('conflicting-editions');
   if (local && local.scope!=='local') throw Error('Expected a local edition');
   prepareOwners();
@@ -40,7 +40,7 @@ export async function buildEdition({edition=null, local=null, dev=false, chat=fa
       note:'Malaysian locations are indicative. Zoom in to reveal more POIs.',changes:map.changes});
   }
   // The page gets its name, credits, areas and opening view as data. The browser code shows what it finds and never asks which edition it is in (E4).
-  snapshot={...snapshot,...(chat?{chat:true}:{}),label:editionLabel(snapshot),credits,
+  snapshot={...snapshot,...(services?{services:true}:{}),label:editionLabel(snapshot),credits,
     planningAreas:areas.features.map(({properties:{name,region}})=>({name,region})),
     landing:snapshot.listings.find(row=>row.coords && row.name.startsWith('Maxwell Food Centre'))?.id};
   const transit=staged?.network;
@@ -74,7 +74,7 @@ export async function buildEdition({edition=null, local=null, dev=false, chat=fa
   const bounds=geographicBounds([...singapore.land.geometry.coordinates.flat(1),...malaysia.geometry.coordinates.flat(2)]);
   const directory={...singapore,land,areas,bounds};
   const editionPath=local ? ['local',snapshot.digest] : edition ? ['fixture',snapshot.digest] : ['live'];
-  if (chat) editionPath.push('with-chat');
+  if (services) editionPath.push('with-services');
   const dist=join(root,dev?'.cache/dev':local||edition?'.cache':'dist',...editionPath);
   await mkdir(join(dist,'assets'),{recursive:true});
   const tmp=await mkdtemp(join(dist,'assets','.building-'));
@@ -90,7 +90,8 @@ export async function buildEdition({edition=null, local=null, dev=false, chat=fa
           'transit-controls':staged.paths['transit-control.mjs'],
           'transit-controls-style':staged.paths['transit-control.css'],
         } : {}),
-        ...(chat ? {'chat-panel':join(root,'web/place-chat.mjs'),'chat-theme':join(root,'web/place-chat.css')} : {}),
+        ...(services ? {'chat-panel':join(root,'web/place-chat.mjs'),'chat-theme':join(root,'web/place-chat.css'),
+          'tools-panel':join(root,'web/agent-tools.mjs'),'tools-theme':join(root,'web/agent-tools.css')} : {}),
         'map-engine':join(mapRoot,'src/index.ts'),'map-style':join(mapRoot,'dist/maplibre-gl.css'),
         'calendar-owner':ownerFile('agentic-design-system','site/calendar.mjs'),
         'dropdown-owner':ownerFile('agentic-design-system','site/native-select.js'),
@@ -117,11 +118,11 @@ export async function buildEdition({edition=null, local=null, dev=false, chat=fa
         ...Object.fromEntries(Object.entries({'shared-profile':'vendor/shared-ui-profile','shared-type':'vendor/typography','graph-profile':'vendor/graph-profile','base-profile':'vendor/base-profile','shared-collection':'collection-layout','shared-panel':'floating-panel','shared-section':'panel-section','shared-panel-tabs':'skills-commands','shared-calendar':'calendar'})
           .map(([key,file])=>[key,ownerFile('agentic-design-system','site/'+file+'.css')]))},
       plugins:[{name:'owner-inputs',setup(ctx){
-        // An output without rail data or a chat server carries none of their code.
-        const absent=[...(transit ? [] : ['transit-preview','transit-theme']),...(chat ? [] : ['chat-panel','chat-theme'])];
-        ctx.onResolve({filter:/^(transit-preview|transit-theme|chat-panel|chat-theme)$/},args=>absent.includes(args.path) ? {path:args.path,namespace:'disabled'} : undefined);
+        // An output without rail data or local services carries none of their code.
+        const absent=[...(transit ? [] : ['transit-preview','transit-theme']),...(services ? [] : ['chat-panel','chat-theme','tools-panel','tools-theme'])];
+        ctx.onResolve({filter:/^(transit-preview|transit-theme|(chat|tools)-(panel|theme))$/},args=>absent.includes(args.path) ? {path:args.path,namespace:'disabled'} : undefined);
         ctx.onLoad({filter:/.*/,namespace:'disabled'},args=>args.path.endsWith('-theme')
-          ? {loader:'css',contents:''} : {loader:'js',contents:'export const createRailReach=()=>{throw Error("Not in this output")},mountChatPanel=createRailReach'} );
+          ? {loader:'css',contents:''} : {loader:'js',contents:'export const createRailReach=()=>{throw Error("Not in this output")},mountChatPanel=createRailReach,mountToolsPanel=createRailReach'} );
         const generated={'transit-network':transit,'edition-data':{...snapshot,reviewCodes},'edition-walks':paths,'edition-streets':streets,'route-identity':identity,'singapore-directory':directory,'malaysia-area-data':malaysiaAreas};
         ctx.onResolve({filter:/^(transit-network|edition-data|edition-walks|edition-streets|singapore-directory|malaysia-area-data|route-identity)$/},args=>({path:args.path,namespace:'generated'}));
         ctx.onLoad({filter:/.*/,namespace:'generated'},args=>({loader:'json',contents:JSON.stringify(generated[args.path])}));

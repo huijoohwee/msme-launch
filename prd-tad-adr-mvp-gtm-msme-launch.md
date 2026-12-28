@@ -229,7 +229,7 @@ flowchart LR
 
 | Command | After the change |
 |---|---|
-| `npm run dev` | Serves the one local edition on port 4179 from committed pins, with the Chat tab in the panel and the agent tools at `/mcp`. The public output has neither. `--configure` saves a private street file and nothing else. A custom venue file is refused, because chat and the agent tools could not match that map. |
+| `npm run dev` | Serves the one local edition on port 4179 from committed pins, with the Chat and Tools tabs in the panel and the agent tools at `/mcp`. The public output has neither. `--configure` saves a private street file and nothing else. A custom venue file is refused, because chat and the agent tools could not match that map. |
 | `npm run build`, `npm run preview` | Build and serve the public output. |
 | `npm run place-chat -- --script` | Plays the chat demo in the terminal on fictional places. The chat page itself is the Chat tab on port 4179 and has no server of its own. |
 | `npm run mcp`, `npm run query` | Read the local edition. `--live`, `--sample`, `--edition`, `MSME_EDITION` and the `edition` input are refused with the reason. This is a breaking change to the tools, so raise the version to 0.3.0. |
