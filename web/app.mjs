@@ -4,7 +4,7 @@ import {SELECTION_TARGET_ATTRIBUTE} from 'annotation-targets-owner';
 import {createCalendarNavigator} from 'calendar-owner';
 import {mountBoardDates} from './board-dates.mjs';
 import {mountInfoPanel} from './info-panel.mjs';
-import {addChatTab} from './chat-tab.mjs';
+import {addServiceTabs} from './service-tabs.mjs';
 import {mountBrowseFilters, setMapOptionChecked} from './toolbar-controls.mjs';
 import {board, sortListings, validDay} from '../src/launches.mjs';
 import {readFilter, setFilter, removeFilter, filterWithSelections} from './filter-values.mjs';
@@ -28,8 +28,8 @@ if (snapshot.mapPlaces) rows.push(...readMalaysiaSelections().filter((row, i, al
 const hasUnits = rows.some(row => row.units), hasDates = rows.some(row => row.day), hasCoordinates = rows.some(row => row.coords);
 const landing = location.hash ? null : rows.find(row => row.id === snapshot.landing);
 mountInfoPanel(snapshot);
-// A server that answers chat says so in the build data. On a phone the panel covers the map, so a map link closes it.
-if (snapshot.chat) addChatTab($('shortlist'), {onMap: () => { if (phone.matches) listingView.closePanel(); }});
+// A server that answers chat and the agent tools says so in the build data. On a phone the panel covers the map, so a map link closes it.
+if (snapshot.services) addServiceTabs($('shortlist'), {onMap: () => { if (phone.matches) listingView.closePanel(); }});
 const reachPanel = Object.assign(el('div', 'Loading travel-time controls…', 'transit-filter'), {hidden: true});
 let reachView, routeRevision = 0, sinceDay = '', groupIds = null, panelShown = false;
 $('filters').after(reachPanel);

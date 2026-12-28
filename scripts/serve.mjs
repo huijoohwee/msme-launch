@@ -11,7 +11,7 @@ import {buildEdition,editionPolicy} from './build.mjs';
 /** edition: a composed edition to publish, used by tests. local: a composed local edition, served to this computer only. */
 export async function serve({edition=null,port=4179,dev=false,local=null,services=null}={}) {
   const revisionHeaders=previewRevisionHeaders(root);
-  const directory=await buildEdition({edition,local,dev,chat:Boolean(services)});
+  const directory=await buildEdition({edition,local,dev,services:Boolean(services)});
   if (JSON.stringify(revisionHeaders)!==JSON.stringify(previewRevisionHeaders(root))) throw Error('Dev source changed during build');
   const reviewInstance=process.env.AGENTIC_OS_REVIEW_INSTANCE;
   const policy=editionPolicy(local);

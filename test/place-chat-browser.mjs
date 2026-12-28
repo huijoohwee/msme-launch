@@ -21,7 +21,7 @@ try {
     page.on('console', message => { if (message.type() === 'error') problems.push(message.text()); });
     context.on('request', request => { if (/^https?:/.test(request.url()) && !request.url().startsWith(url + '/')) problems.push(request.url()); });
     await visit(page, url);
-    assert.deepEqual(await panel(page).getByRole('tab').allTextContents(), ['Listings', 'Shortlist', 'Chat', 'Info']);
+    assert.deepEqual(await panel(page).getByRole('tab').allTextContents(), ['Listings', 'Shortlist', 'Chat', 'Tools', 'Info']);
     await panel(page).getByRole('tab', {name: 'Chat', exact: true}).click();
     await panel(page).getByRole('dialog', {name: 'Chat'}).waitFor();
     const records = page.locator('#chat-records > summary'); await records.click();
@@ -59,8 +59,28 @@ try {
     await page.waitForFunction(count => document.querySelectorAll('#chat-outgoing details').length === count, sent + 1);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'no sideways scroll at ' + width);
     assert.ok((await page.locator('#chat button:visible, #chat input:visible').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height))).every(height => height >= 44));
+    // The Tools tab shows what an agent connected to the same address would see.
+    await panel(page).getByRole('tab', {name: 'Tools', exact: true}).click();
+    const tools = page.locator('#agent-tools'); await tools.getByText('8 tools. Open one to try it.').waitFor();
+    assert.equal(await tools.locator('.tools-address code').textContent(), url + '/mcp');
+    const poi = tools.locator('.tools-list > details').filter({has: page.locator('summary code', {hasText: /^get_poi$/})}); await poi.locator('summary').click();
+    await poi.getByRole('button', {name: 'Run'}).click();
+    assert.equal(await poi.locator('pre').isVisible(), false, 'a required field stops an empty run');
+    await poi.getByLabel('id (required)').fill('common-loaf'); await poi.getByRole('button', {name: 'Run'}).click();
+    await poi.locator('pre').getByText(/"Common Loaf"/).waitFor();
+    const search = tools.locator('.tools-list > details').filter({has: page.locator('summary code', {hasText: /^search_pois$/})}); await search.locator('summary').click();
+    await search.getByLabel('point').fill('103.83, 1.285'); await search.getByLabel('limit').fill('2'); await search.getByRole('button', {name: 'Run'}).click();
+    await search.getByText('The answer an agent receives:').waitFor();
+    assert.equal(JSON.parse(await search.locator('pre').textContent()).native.places.length, 2);
+    await search.getByLabel('point').fill('here'); await search.getByRole('button', {name: 'Run'}).click();
+    await search.locator('pre').waitFor({state: 'hidden'});
+    await search.getByText('point needs numbers separated by commas.').waitFor();
+    // The answer is still there after a visit to the chat.
+    await panel(page).getByRole('tab', {name: 'Chat', exact: true}).click(); await panel(page).getByRole('tab', {name: 'Tools', exact: true}).click();
+    assert.equal(await poi.locator('pre').isVisible(), true);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'no sideways scroll with the tools open at ' + width);
     assert.deepEqual(problems, []);
     await context.close();
   }));
-  console.log('Place chat demo passed at 360 and 1280 px.');
+  console.log('Place chat demo and agent tools passed at 360 and 1280 px.');
 } finally { await browser.close(); for (const server of servers) { server.close(); server.closeAllConnections(); } }
