@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {mkdirSync,readFileSync,readdirSync,renameSync,writeFileSync} from 'node:fs';
 import {dirname,join} from 'node:path';
@@ -6,8 +7,9 @@ import {ownerFile,root,workspace,extractAsset} from './owners.mjs';
 import {validDay,singaporeDay} from '../src/launches.mjs';
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
-// Content pins allow a private build before the upstream repositories release their modules.
-// The operator may change the checkout location, never the accepted bytes.
+// Files come from pinned commits, so an update to a neighbouring checkout never stops a local run.
+// The operator may name another folder with MSME_TRANSIT_OWNERS, never other bytes.
+const SHEETS = '0e788569f50132a1fda5bc147bf0e198a73d3dac';
 const modules = {
   "agentic-geo/src/transit.mjs": "6dd0292e2a74d3916f8ff91afb19253ef81c6ad9ffecd208f4f7fe767db455c3",
   "agentic-gateway/connectors/open-data-sg-network.mjs": "0a13ea75becfa2ccbd8c96f66240fa34157f3cae4e177390571739759fd80a4d",
@@ -16,6 +18,12 @@ const modules = {
   "agentic-design-system/site/transit-control.mjs": "0405d439f2724678ea48e6531e49b7795425b90c2296b7845e7758791395edf9",
   "agentic-design-system/site/transit-control.css": "4b09db7a602c36b196037440c42f99eab77ac5c8a1e09ed5db697311ba9305a2",
 };
+function moduleBytes(file) {
+  const [owner,...rest]=file.split('/'), path=rest.join('/'), folder=process.env.MSME_TRANSIT_OWNERS;
+  if (folder && owner!=='agentic-design-system') return readFileSync(join(folder,file));
+  if (owner!=='agentic-sheets') { extractAsset(owner,path); return readFileSync(ownerFile(owner,path)); }
+  return execFileSync('git',['-C',join(workspace,owner),'show',SHEETS+':'+path],{maxBuffer:1_000_000});
+}
 function stage() {
   for (const name of ['open-data-sg-rail','open-data-catalog','open-data-http'])
     extractAsset('agentic-gateway','connectors/'+name+'.mjs');
@@ -30,10 +38,7 @@ function stage() {
     paths[name]=path;
   }
   for (const [file,digest] of Object.entries(modules)) {
-    const design = file.startsWith('agentic-design-system/');
-    const ownerPath = file.slice('agentic-design-system/'.length);
-    if (design) extractAsset('agentic-design-system', ownerPath);
-    const bytes=readFileSync(design ? ownerFile('agentic-design-system', ownerPath) : join(process.env.MSME_TRANSIT_OWNERS || workspace,file));
+    const bytes=moduleBytes(file);
     if (sha(bytes)!==digest) throw Error('Transit owner digest mismatch for '+file);
     put(file.split('/').at(-1),bytes);
   }
