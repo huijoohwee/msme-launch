@@ -1,6 +1,6 @@
 // Local rehearsal of the place chat (V6) on the one edition. Throwaway secret, no provider call.
-//   npm run dev                     the Chat tab, beside the map it links to
-//   npm run dev -- --store=/absolute/private/folder   keep the records there, so a restart carries on
+//   npm run dev                     the Chat tab, beside the map it links to. Records are kept, so a restart carries on
+//   npm run dev -- --store=/absolute/private/folder   keep them in another folder
 //   npm run place-chat -- --script  play the demo on fictional places and check it against the place reads
 import {stopIfRemoved} from '../src/removed-switches.mjs';
 import {createHmac, randomBytes} from 'node:crypto';
@@ -234,7 +234,7 @@ async function view(chat, log, status) {
 }
 
 /** The chat behind the panel's Chat tab, under /chat/. It accepts only the page's own origin and JSON bodies under 16 KB. */
-export function chatRoutes(chat) {
+export function chatRoutes(chat, {kept = false, note = null} = {}) {
   const {day, digest, sample} = chat.edition;
   const edition = sample ? 'Fictional places' : 'Local edition ' + day + ' · ' + shortDigest(digest);
   const log = [];
@@ -261,7 +261,7 @@ export function chatRoutes(chat) {
   const clockText = () => new Date(chat.time()).toLocaleString('en-SG', {timeZone: 'Asia/Singapore', dateStyle: 'medium', timeStyle: 'short'});
   const {turns, questions} = chat.restored;
   let status = turns || questions ? 'Restored ' + turns + ' message record' + (turns === 1 ? '' : 's') + ' and ' + questions + ' open question' + (questions === 1 ? '' : 's') + '. Message text is not kept, so the chat starts empty.' : 'Send a message to start.', work = Promise.resolve();
-  const state = async () => ({edition, ...await view(chat, log, status)});
+  const state = async () => ({edition, kept, note, ...await view(chat, log, status)});
   return async (req, res) => {
     const answer = (code, value) => res.writeHead(code, {'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}).end(JSON.stringify(value));
     const origin = 'http://127.0.0.1:' + req.socket.localPort;
@@ -290,7 +290,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     const result = await playDemo(await createRehearsal({channel, edition: await fixtureEdition(), mapBase: MAP}), console.log);
     console.log('\n' + result.replies + ' replies recorded, 0 sent to WhatsApp or any other service.');
   } else {
-    console.error('The chat is now the Chat tab of the local site. Run npm run dev, then open Listings and choose Chat. To keep its records, run npm run dev -- --store=/absolute/private/folder. To play the demo here, add --script.');
+    console.error('The chat is now the Chat tab of the local site. Run npm run dev, then open Listings and choose Chat. To play the demo here, add --script.');
     process.exit(1);
   }
 }

@@ -120,13 +120,13 @@ export function mountDealPanel(page) {
   async function attempt() {
     if (!$('inputs').reportValidity()) return;
     const list = changes(); if (!list.length) return say('Nothing has changed yet.');
-    const data = await post('try', {revision: state.deal.revision, changes: list});
+    const data = await post('try', {example: state.example, revision: state.deal.revision, changes: list});
     if (data) { $('draft').replaceChildren(make('h3', {textContent: 'Draft, not saved'}), difference(data.repriced)); say('Draft worked out. Nothing is saved.'); }
   }
   $('inputs').onsubmit = async event => {
     event.preventDefault();
     const list = changes(); if (!list.length) return say('Nothing has changed yet.');
-    const data = await post('save', {revision: state.deal.revision, changes: list});
+    const data = await post('save', {example: state.example, revision: state.deal.revision, changes: list});
     if (data) { render(data, 'inputs'); say('Saved as revision ' + data.deal.revision + '.'); $('h-last').focus(); }
   };
   function difference({before, after, moved}) {
@@ -158,7 +158,7 @@ export function mountDealPanel(page) {
     $('record').onsubmit = async event => {
       event.preventDefault();
       const seen = typed(form.kind) === 'observation', {deal} = state, id = freeId(typed(form.condition), deal.evidence.map(row => row.id));
-      const data = await post('save', {revision: deal.revision, evidence: [{id, condition: typed(form.condition), kind: typed(form.kind), issuer: typed(form.issuer), finding: typed(form.finding), confirmed: control(form.confirmed).checked, disputed: control(form.disputed).checked, date: typed(form.date),
+      const data = await post('save', {example: state.example, revision: deal.revision, evidence: [{id, condition: typed(form.condition), kind: typed(form.kind), issuer: typed(form.issuer), finding: typed(form.finding), confirmed: control(form.confirmed).checked, disputed: control(form.disputed).checked, date: typed(form.date),
         window: seen ? {from: typed(form.from), to: typed(form.to)} : null, count: seen ? count(form.count) : null, buyers: seen ? count(form.buyers) : null, relationship: typed(form.relationship), reference: typed(form.reference), note: typed(form.note), access: control(form.share).checked ? 'share' : 'private',
         replaces: [...form.replaces.querySelectorAll('label')].filter(label => control(label).checked).map(label => label.dataset.id)}]});
       if (data) { const at = typed(form.condition); render(data, 'record'); say('Added ' + id + '. Saved as revision ' + data.deal.revision + '.'); const shown = $('conditions').querySelector('[data-id="' + at + '"]'); shown.open = true; shown.querySelector('summary').focus(); }
@@ -174,9 +174,9 @@ export function mountDealPanel(page) {
   function render(next, from = null) {
     const open = new Set([...$('conditions').querySelectorAll('details[open]')].map(node => node.dataset.id));
     state = next; delete page.dataset.waiting; const {deal, economics: model, assessment: review} = state, item = id => review.conditions.find(row => row.id === id);
-    $('example').hidden = state.saved || deal.sample || deal.revision !== 1;
+    $('example').hidden = false; $('example').textContent = state.example ? 'Close the example' : 'Open the fictional example';
     $('name').textContent = deal.name;
-    $('about').textContent = (deal.sample ? 'Fictional example. ' : '') + 'Revision ' + deal.revision + '. ' + (state.saved ? 'Saved on this computer.' : 'Not saved to a file. It is lost when npm run dev stops.') + ' Nothing is sent anywhere.';
+    $('about').textContent = (deal.sample ? 'Fictional example. ' : '') + 'Revision ' + deal.revision + '. ' + (state.example ? 'Your own deal is untouched. Changes here are lost when you close the example.' : state.saved ? 'Saved on this computer.' : 'Not saved to a file. It is lost when npm run dev stops.') + ' Nothing is sent anywhere.';
     fill($('decision'), make('p', {className: 'verdict ' + review.decision, textContent: VERDICT[review.decision]}), make('p', {className: 'soft', textContent: 'By your own conditions. You decide whether to proceed.'}),
       make('dl', {}, fact('Asking price', money(deal.askingCents)), fact('Supported ceiling', money(review.ceiling.cents)), fact('Your cap', deal.capCents === null ? 'Not set' : money(deal.capCents))),
       review.ceiling.cents === null ? make('p', {className: 'soft', textContent: 'The ceiling is withheld until these are settled: ' + review.ceiling.withheldBy.map(id => item(id).name).join(', ') + '.'}) : null,
@@ -211,7 +211,11 @@ export function mountDealPanel(page) {
     const url = URL.createObjectURL(new Blob([state.brief], {type: 'text/markdown'})), link = make('a', {href: url, download: state.deal.id + '-r' + state.deal.revision + '-brief.md'});
     link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); say('Brief downloaded. You choose who receives it.');
   };
-  $('example').onclick = async () => { const data = await post('example', {}); if (data) { render(data); say('This is a fictional kiosk. Change anything you like.'); } };
+  $('example').onclick = async () => {
+    if (writing || changes().length) return say('Save or undo what you have typed first.', true);
+    const data = await post('example', {open: !state.example});
+    if (data) { render(data); say(data.example ? 'This is a fictional kiosk. Change anything you like.' : 'This is your own deal.'); }
+  };
   async function refresh() {
     let data;
     try {
@@ -219,7 +223,7 @@ export function mountDealPanel(page) {
       if (!response.ok) throw Error(data.error);
     } catch (error) { return say(error instanceof TypeError ? STOPPED : error.message, true); }
     // Another window may have saved. Inputs not saved here are never replaced.
-    if (!state || data.deal.revision !== state.deal.revision && !writing && !changes().length) render(data);
+    if (!state || (data.example !== state.example || data.deal.revision !== state.deal.revision) && !writing && !changes().length) render(data);
   }
   return {refresh};
 }

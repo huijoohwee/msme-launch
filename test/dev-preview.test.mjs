@@ -28,6 +28,8 @@ test('the preview adds an optional private street file and remembers it', t => {
   assert.deepEqual(parseDevArgs(['--store=/private/chat'], dir), {inputs: null, configure: false, store: '/private/chat'}, 'the chat folder leaves the saved street file in use');
   assert.deepEqual(parseDevArgs(['--configure', '--streets=streets.json', '--store=/private/chat'], dir), {inputs: {streets}, configure: true, store: '/private/chat'});
   assert.deepEqual(parseDevArgs(['--dossier=/private/deal.json', '--store=/private/chat'], dir), {inputs: null, configure: false, store: '/private/chat', dossier: '/private/deal.json'});
+  assert.deepEqual(parseDevArgs(['--unsaved'], dir), {inputs: null, configure: false, unsaved: true});
+  assert.throws(() => parseDevArgs(['--unsaved', '--store=/private/chat'], dir), /Use --unsaved alone/);
   for (const args of [['--dossier'], ['--dossier='], ['--dossier=/a.json', '--dossier=/b.json']]) assert.throws(() => parseDevArgs(args, dir), /one --dossier/, args.join(' '));
   for (const args of [['--store'], ['--store='], ['--store=/a', '--store=/b']]) assert.throws(() => parseDevArgs(args, dir), /one --store/, args.join(' '));
   assert.throws(() => parseDevArgs(['--streets=a.json', '--streets=b.json'], dir), /one --streets/);

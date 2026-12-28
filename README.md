@@ -115,7 +115,7 @@ npm run dev
 npm run dev -- --dossier=/absolute/private/deal.json
 ```
 
-Open **Listings** and choose the **Deal** tab. The first command starts an empty review that is lost when it stops, and can open a fictional kiosk. The second keeps your deal in one file, which must be outside this repository. `--configure` does not remember it. Nothing is sent anywhere. The public site has no Deal tab, and the chat and the agent tools at `/mcp` cannot read the deal.
+Open **Listings** and choose the **Deal** tab. Your deal is kept in [the private folder](#where-private-records-are-kept) from the first save. **Open the fictional example** shows a kiosk beside it and never changes your deal. The second command opens another file, which must be outside this repository. `--configure` does not remember it. Nothing is sent anywhere. The public site has no Deal tab, and the chat and the agent tools at `/mcp` cannot read the deal.
 
 - **Inputs.** Enter the price, sales channels, fixed costs, later rent increases, the term left and quotes for the alternatives. **Try without saving** shows the figures before and after. Saving adds a revision.
 - **Footfall.** A channel’s sales can be entered directly, or estimated from people a day and the share who buy. The tab shows the footfall or conversion that break-even needs. An estimate never releases the supported ceiling.
@@ -126,6 +126,15 @@ Open **Listings** and choose the **Deal** tab. The first command starts an empty
 To let an MCP host read the same deal, use `npm run --silent deal-review -- --mcp --dossier=/absolute/private/deal.json`. It offers `model_business_economics`, `review_business_evidence`, `compare_acquisition_options` and `assess_business_deal`, all read-only. The host's provider may receive what these reads return, including the deal's name and figures. Private notes are withheld. Money is in cents and rates are in basis points.
 
 The file is readable only by your user account and is not encrypted. It keeps the last twenty revisions, so earlier inputs remain in it until then. `npm run check:deal-review` checks the form in a browser.
+
+### Where private records are kept
+
+`npm run dev` keeps chat records and your deal in `~/.agentic/private/msme-launch/`, in `chat-log/` and `deals/deal.json`. Only your user account can read the folder. It is outside every repository and is not encrypted.
+
+- A linked worktree previews unfinished code, so it keeps nothing and says so when it starts.
+- `npm run dev -- --unsaved` keeps nothing for that run. `MSME_PRIVATE_ROOT=/absolute/folder` moves the whole folder.
+- One process can use the chat records at a time. A second one starts without them and gives the reason in the Chat tab.
+- A deal file that cannot be read is never replaced. The Deal tab gives the reason.
 
 ## Publish a concierge listing
 
@@ -192,9 +201,9 @@ The four place reads below live in `src/places.mjs`. Every place carries its kin
 
 Run `npm run dev`, open **Listings** and choose the **Chat** tab. It shows a WhatsApp-style chat, with the curator queue, turns and outgoing requests under **Curator and records**. It reads the one local edition, and its map links open the place on the map beside it. The public site has no Chat tab. Replies are recorded on this computer and nothing is sent to WhatsApp or any other service. `npm run place-chat -- --script` plays the demo on fictional places in the terminal and checks each answer against the place reads.
 
-The [Agentic Gateway](https://github.com/huijoohwee/agentic-gateway) message channel verifies each signed message, answers it once and enforces the reply window, opt-out, handoff and monthly allowance. `src/place-agent.mjs` supplies the wording and facts, without a model. Records last until the command stops.
+The [Agentic Gateway](https://github.com/huijoohwee/agentic-gateway) message channel verifies each signed message, answers it once and enforces the reply window, opt-out, handoff and monthly allowance. `src/place-agent.mjs` supplies the wording and facts, without a model. Records last until the command stops, unless they are kept.
 
-To keep them, name a private folder outside any repository: `npm run dev -- --store=/absolute/private/folder`. `--configure` does not remember this folder. After a restart, handoffs, stops, open questions, saved field notes and the monthly count carry on. The chat itself starts empty, because message text is deleted once answered. Questions for the curator are deleted after eight days; field notes stay. One process can use a folder at a time. `messages.sqlite` holds the records and `rehearsal.json` the key that matches them to senders, so keep both or delete both. To back up, stop the command first and copy the folder. A copy keeps messages that the original later deletes.
+`npm run dev` keeps them in [the private folder](#where-private-records-are-kept). To use another folder outside any repository, add `--store=/absolute/private/folder`. After a restart, handoffs, stops, open questions, saved field notes and the monthly count carry on. The chat itself starts empty, because message text is deleted once answered. Questions for the curator are deleted after eight days; field notes stay. One process can use a folder at a time. `messages.sqlite` holds the records and `rehearsal.json` the key that matches them to senders, so keep both or delete both. To back up, stop the command first and copy the folder. A copy keeps messages that the original later deletes.
 
 Connecting a real number needs separate approval.
 

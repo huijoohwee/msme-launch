@@ -2,6 +2,10 @@
 // The hosted checks cannot read Agentic Data. There this prints “not checked”, which is not a pass.
 import assert from 'node:assert/strict';
 import {execFile, spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {mkdtempSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {promisify} from 'node:util';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -96,7 +100,9 @@ async function checkChat(edition, answers) {
 
 /** The real command, as a person starts it. An import loop once left it waiting forever while every other check passed. */
 async function checkDev(edition) {
-  const child = spawn(process.execPath, ['scripts/dev.mjs'], {cwd: root, env: {...process.env, PORT: '0'}, stdio: ['ignore', 'pipe', 'inherit']});
+  // A private root of its own, so the check never opens this computer's real records.
+  const kept = mkdtempSync(join(tmpdir(), 'msme-private-'));
+  const child = spawn(process.execPath, ['scripts/dev.mjs'], {cwd: root, env: {...process.env, PORT: '0', MSME_PRIVATE_ROOT: kept}, stdio: ['ignore', 'pipe', 'inherit']});
   try {
     const url = await new Promise((done, fail) => {
       let text = '';
@@ -111,12 +117,13 @@ async function checkDev(edition) {
     const call = {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({jsonrpc: '2.0', id: 1, method: 'tools/call', params: {name: 'get_poi', arguments: {id: CENTRE}}})};
     assert.equal((await (await fetch(url + '/mcp', call)).json()).result.structuredContent.edition.digest, edition.digest);
     // The private deal has its own routes. The agent tools on this port do not offer it.
-    assert.equal((await (await fetch(url + '/deal/state')).json()).saved, false);
+    assert.equal((await (await fetch(url + '/deal/state')).json()).saved, true);
+    assert.equal(chat.kept, true, 'Plain npm run dev keeps the chat records');
     const offered = await (await fetch(url + '/mcp', {...call, body: JSON.stringify({jsonrpc: '2.0', id: 2, method: 'tools/list', params: {}})})).json();
     assert.ok(offered.result.tools.length === 8 && !JSON.stringify(offered).includes('deal'), 'No agent tool reads the deal');
     assert.equal((await fetch(url + '/', {method: 'POST'})).status, 405, 'The site itself stays read-only');
     assert.equal((await fetch(url + '/chat/send', {...call, headers: {...call.headers, Origin: 'http://127.0.0.1:1'}})).status, 403);
-  } finally { child.removeAllListeners('exit'); child.kill('SIGTERM'); }
+  } finally { child.removeAllListeners('exit'); child.kill('SIGTERM'); if (child.exitCode === null) await once(child, 'exit'); rmSync(kept, {recursive: true, force: true}); }
 }
 
 if (process.argv[1]?.endsWith('edition-local.mjs')) {

@@ -260,11 +260,13 @@ test('the MCP server answers from the saved file with the form’s own figures, 
   // A form left open on an older revision cannot overwrite the newer one, and other origins are refused.
   assert.equal((await post('/deal/save', {revision: 1, changes: [{input: 'termMonths', value: 1}]})).status, 409);
   assert.equal((await post('/deal/save', {revision: 2, changes: [{input: 'termMonths', value: 1}]}, {Origin: 'https://evil.example'})).status, 403);
-  // The example never replaces a saved deal, or one that already has changes.
-  assert.equal((await post('/deal/example', {})).status, 400);
-  const draftOnly = await openDossier(); assert.equal((await draftOnly.example()).current.sample, true);
-  const {current} = await draftOnly.read(); await draftOnly.write(changeDeal(current, {revision: 1, changes: [{input: 'termMonths', value: 12}]}), current);
-  await assert.rejects(draftOnly.example(), {code: 'deal-started'});
+  // The example is a review of its own. Opening, changing and closing it leaves the saved deal alone.
+  const term = {revision: 1, changes: [{input: 'termMonths', value: 6}]}, open = await (await post('/deal/example', {open: true})).json();
+  assert.deepEqual([open.example, open.saved, open.deal.revision, open.deal.sample], [true, false, 1, true]);
+  assert.equal((await post('/deal/save', term)).status, 409, 'a window still on the saved deal cannot save into the example');
+  assert.equal((await (await post('/deal/save', {...term, example: true})).json()).deal.termMonths, 6);
+  const closed = await (await post('/deal/example', {open: false})).json(); assert.deepEqual([closed.example, closed.saved, closed.deal.revision, closed.deal.termMonths], [false, true, 2, 24]);
+  assert.equal((await post('/deal/save', {...term, revision: 2, example: true})).status, 409);
   assert.equal(readFileSync(file, 'utf8'), kept);
 });
 

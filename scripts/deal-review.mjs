@@ -32,24 +32,24 @@ async function writePrivate(filename, value, flags = 'wx') {
   try { await file.writeFile(JSON.stringify(value, null, 1) + '\n'); await file.sync(); } finally { await file.close(); }
 }
 
-/** One file holds the current revision and up to twenty earlier ones. Without a path the review stays in memory. */
-export async function openDossier(filename = null, {start = blankDeal} = {}) {
+/** One file holds the current revision and up to twenty earlier ones. Without a path the review stays in memory. create: false leaves the file out until the first save. */
+export async function openDossier(filename = null, {start = blankDeal, create = true} = {}) {
   if (filename === null) {
     let kept = {current: start(), earlier: []};
-    // The example only replaces a review nobody has worked on.
-    const example = async () => { if (kept.current.revision !== 1) fail('deal-started', 'This review already has changes.'); kept = {current: sampleDeal(), earlier: []}; return kept; };
-    return {saved: false, example, read: async () => kept, write: async (deal, before) => { kept = {current: deal, earlier: [...kept.earlier, before].slice(-KEEP)}; return kept; }};
+    return {saved: false, read: async () => kept, write: async (deal, before) => { kept = {current: deal, earlier: [...kept.earlier, before].slice(-KEEP)}; return kept; }};
   }
   const path = dossierPath(filename);
+  let unwritten = !create && !existsSync(path) ? {current: start(), earlier: []} : null;
   const read = async () => {
+    if (unwritten && !existsSync(path)) return unwritten;
     let value;
     try { value = JSON.parse(await readFile(path, 'utf8')); } catch (error) { if (error.code === 'ENOENT') throw error; fail('dossier-damaged', 'The dossier file could not be read. It has not been changed.'); }
     if (!value || !Array.isArray(value.earlier) || Object.keys(value).sort().join() !== 'current,earlier') fail('dossier-damaged', 'This is not a deal dossier. It has not been changed.');
     return {current: readDeal(value.current), earlier: value.earlier.map(readDeal)};
   };
-  if (!existsSync(path)) await writePrivate(path, {current: start(), earlier: []});
+  if (create && !existsSync(path)) await writePrivate(path, {current: start(), earlier: []});
   await read();
-  return {saved: true, example: async () => fail('dossier-saved', 'This review is your saved dossier.'), read, async write(deal, before) {
+  return {saved: true, read, async write(deal, before) {
     // The lock file makes the check and the replacement one step for every process that uses this dossier.
     const lock = path + '.lock', next = path + '.' + randomUUID() + '.tmp';
     const held = await open(lock, 'wx', 0o600).catch(error => error.code === 'EEXIST' ? fail('dossier-busy', 'Another window is saving this dossier. If none is open, delete ' + lock + '.') : Promise.reject(error));
@@ -57,11 +57,14 @@ export async function openDossier(filename = null, {start = blankDeal} = {}) {
       const now = await read();
       if (now.current.revision !== before.revision) fail('stale-revision', 'This deal is now at revision ' + now.current.revision + '.');
       const value = {current: deal, earlier: [...now.earlier, before].slice(-KEEP)};
-      await writePrivate(next, value); await rename(next, path);
+      await writePrivate(next, value); await rename(next, path); unwritten = null;
       return value;
     } finally { await held.close(); await rm(next, {force: true}); await rm(lock, {force: true}); }
   }};
 }
+
+/** Stands in for a dossier that could not be opened, so the tab gives the reason and never an empty deal. */
+export const closedDossier = error => { const refuse = async () => { throw error; }; return {saved: true, read: refuse, write: refuse}; };
 
 function view({current: deal, earlier}, saved) {
   return {deal, saved, economics: modelEconomics(deal), assessment: assess(deal), options: compareOptions(deal), evidence: reviewEvidence(deal, {everything: true}).evidence, brief: brief(deal, today()),
@@ -69,11 +72,19 @@ function view({current: deal, earlier}, saved) {
 }
 
 /** The form behind the panel's Deal tab, under /deal/. It accepts only the page's own origin and JSON bodies, and makes no request of its own. */
-export function dealRoutes(dossier) {
+export function dealRoutes(own) {
+  // The example is a separate review in memory. Opening it never touches the deal, and closing it brings the deal back.
+  let example = null;
+  const shown = async () => { const from = example ?? own; return {...view(await from.read(), from.saved), example: Boolean(example)}; };
+  // A window left on the other review must not save into this one.
+  const current = async body => {
+    if (Boolean(body.example) !== Boolean(example)) fail('stale-revision', example ? 'The example is open in another window.' : 'The example has been closed.');
+    return (await (example ?? own).read()).current;
+  };
   const actions = {
-    '/deal/save': async body => { const {current} = await dossier.read(); return view(await dossier.write(changeDeal(current, body), current), dossier.saved); },
-    '/deal/try': async body => { const {current} = await dossier.read(); return {repriced: reprice(current, changeDeal(current, body))}; },
-    '/deal/example': async () => view(await dossier.example(), dossier.saved),
+    '/deal/save': async body => { const deal = await current(body); await (example ?? own).write(changeDeal(deal, body), deal); return shown(); },
+    '/deal/try': async body => { const deal = await current(body); return {repriced: reprice(deal, changeDeal(deal, body))}; },
+    '/deal/example': async ({open}) => { if (!open) example = null; else example ??= await openDossier(null, {start: sampleDeal}); return shown(); },
   };
   let work = Promise.resolve();
   return async (req, res) => {
@@ -81,7 +92,7 @@ export function dealRoutes(dossier) {
     const answer = (code, value) => res.writeHead(code, {'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}).end(JSON.stringify(value));
     if (req.headers.host !== origin.slice(7) || (req.headers.origin && req.headers.origin !== origin)) return res.writeHead(403).end();
     try {
-      if (req.method === 'GET' && req.url === '/deal/state') return answer(200, view(await dossier.read(), dossier.saved));
+      if (req.method === 'GET' && req.url === '/deal/state') return answer(200, await shown());
       if (req.method !== 'POST' || !Object.hasOwn(actions, req.url)) return res.writeHead(404).end();
       if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) return answer(415, {error: 'Send JSON.'});
       const parts = []; let size = 0;
@@ -107,7 +118,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     if (odd) fail('usage', 'Unknown option: ' + odd);
     const sample = process.argv.includes('--sample'), file = flag('dossier') ?? null;
     if (sample && file) fail('usage', 'Use --sample or --dossier, not both.');
-    if (!process.argv.includes('--mcp')) fail('usage', 'Deal review is now the Deal tab of the local site. Run npm run dev, then open Listings and choose Deal. To open your own deal, run npm run dev -- --dossier=/absolute/private/deal.json. To let an MCP host read it, add --mcp here.');
+    if (!process.argv.includes('--mcp')) fail('usage', 'Deal review is now the Deal tab of the local site. Run npm run dev, then open Listings and choose Deal. To let an MCP host read it, add --mcp here.');
     if (!sample && !file) fail('usage', 'Name a dossier with --dossier=/private/deal.json, or use --sample.');
     const dossier = await openDossier(file, {start: sample ? sampleDeal : blankDeal});
     const {StdioServerTransport} = await import('@modelcontextprotocol/sdk/server/stdio.js');
