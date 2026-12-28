@@ -105,6 +105,13 @@ async function checkDev(edition) {
         if (found) { assert.ok(text.includes(edition.digest), 'Dev serves the same digest'); done(found[1]); } });
     });
     assert.equal((await fetch(url + '/')).status, 200);
+    // The chat and the agent tools answer on the same port, for the same edition.
+    const chat = await (await fetch(url + '/chat/state')).json();
+    assert.ok(chat.edition.endsWith(edition.digest.slice(0, 12)), 'Chat reads the same digest');
+    const call = {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({jsonrpc: '2.0', id: 1, method: 'tools/call', params: {name: 'get_poi', arguments: {id: CENTRE}}})};
+    assert.equal((await (await fetch(url + '/mcp', call)).json()).result.structuredContent.edition.digest, edition.digest);
+    assert.equal((await fetch(url + '/', {method: 'POST'})).status, 405, 'The site itself stays read-only');
+    assert.equal((await fetch(url + '/chat/send', {...call, headers: {...call.headers, Origin: 'http://127.0.0.1:1'}})).status, 403);
   } finally { child.removeAllListeners('exit'); child.kill('SIGTERM'); }
 }
 

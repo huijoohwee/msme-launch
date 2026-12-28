@@ -3,15 +3,16 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 import {assertDevCheckout} from 'agentic-os/dev-release';
 import {devConfigPath, parseDevArgs, saveDevConfig} from '../src/dev-config.mjs';
 
-/** Serves the local edition as `npm run dev` does. Tests pass their own composed edition. */
-export async function serveDev({local = null, inputs} = {}, port = 4179) {
-  const {serve} = await import('./serve.mjs');
+/** Serves the local edition as `npm run dev` does, with its chat and agent tools. Tests pass their own composed edition. */
+export async function serveDev({local = null, inputs, saved = null} = {}, port = 4179) {
+  const [{serve}, {localServices}] = await Promise.all([import('./serve.mjs'), import('./local-services.mjs')]);
   if (!local) {
     const [{prepareOwners}, {localEdition}] = await Promise.all([import('./owners.mjs'), import('./edition.mjs')]);
     prepareOwners();
     local = await localEdition(inputs ? {inputs} : {});
   }
-  return serve({local, port, dev: true});
+  const services = localServices(local, {saved});
+  return {...await serve({local, port, dev: true, services}), services};
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
@@ -21,10 +22,18 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   const root = fileURLToPath(new URL('..', import.meta.url));
   const checkout = assertDevCheckout(root);
   console.log('Dev checkout: ' + checkout.path + ' @ ' + checkout.revision + (checkout.dirty ? ' (modified)' : ''));
-  const {url} = await serveDev({inputs: options.inputs}, Number(process.env.PORT ?? 4179)).catch(error => {
+  let saved = null;
+  if (options.store) {
+    const {openSavedChat, savedChatError} = await import('./place-chat.mjs');
+    saved = await openSavedChat(options.store).catch(error => stop(Error(savedChatError(error))));
+  }
+  const {url, services} = await serveDev({inputs: options.inputs, saved}, Number(process.env.PORT ?? 4179)).catch(error => {
     if (error.code !== 'agentic-data-unavailable') throw error;
     stop(error);
   });
   if (options.configure) saveDevConfig(devConfigPath(root), options.inputs);
+  // Let a chat turn in progress finish before the folder is released.
+  if (saved) for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, async () => { await services.close(); process.exit(0); });
+  console.log('Agent tools: ' + url + '/mcp' + (saved ? ' · Chat records kept in ' + options.store : ''));
   console.log('Open venue map: ' + url + '/#map');
 }

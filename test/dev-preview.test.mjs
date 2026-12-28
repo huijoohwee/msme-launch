@@ -25,6 +25,9 @@ test('the preview adds an optional private street file and remembers it', t => {
   assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), {venues: ['--shared', '--streets=' + streets]}, 'the saved format is unchanged');
   saveDevConfig(path, parseDevArgs(['--configure', '--shared'], dir).inputs);
   assert.deepEqual(loadDevConfig(path), {});
+  assert.deepEqual(parseDevArgs(['--store=/private/chat'], dir), {inputs: null, configure: false, store: '/private/chat'}, 'the chat folder leaves the saved street file in use');
+  assert.deepEqual(parseDevArgs(['--configure', '--streets=streets.json', '--store=/private/chat'], dir), {inputs: {streets}, configure: true, store: '/private/chat'});
+  for (const args of [['--store'], ['--store='], ['--store=/a', '--store=/b']]) assert.throws(() => parseDevArgs(args, dir), /one --store/, args.join(' '));
   assert.throws(() => parseDevArgs(['--streets=a.json', '--streets=b.json'], dir), /one --streets/);
   assert.throws(() => parseDevArgs(['--street=a.json'], dir), /Unknown option --street=a\.json/);
 });

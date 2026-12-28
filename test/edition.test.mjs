@@ -52,8 +52,8 @@ test('duplicate IDs, unbound sources and a wrong day are refused', () => {
 test('without Agentic Data the local commands stop with the reason, and the public output still builds', async () => {
   const env = {...process.env, MSME_DATA_ROOT: join(root, 'no-such-folder')};
   const run = (...args) => new Promise(done => execFile(process.execPath, args, {cwd: root, env, timeout: 60_000}, (error, stdout, stderr) => done({code: error?.code ?? 0, stdout, stderr})).stdin.end());
-  const [query, mcp, chat, build] = await Promise.all([run('scripts/query.mjs', '#places'), run('scripts/mcp.mjs'), run('scripts/place-chat.mjs'), run('scripts/build.mjs')]);
-  for (const stopped of [query, mcp, chat]) {
+  const [query, mcp, build] = await Promise.all([run('scripts/query.mjs', '#places'), run('scripts/mcp.mjs'), run('scripts/build.mjs')]);
+  for (const stopped of [query, mcp]) {
     assert.notEqual(stopped.code, 0); assert.match(stopped.stderr, /Agentic Data/); assert.doesNotMatch(stopped.stdout + stopped.stderr, /Common Loaf|fictionalSample/);
   }
   assert.equal(build.code, 0, build.stderr); assert.equal(JSON.parse(build.stdout).edition, 'public');

@@ -200,7 +200,8 @@ test('portable skill and plugin/registry manifests satisfy line, byte, and schem
 
 test('no switch, variable or argument chooses an edition, and each refusal says why', async () => {
   const reason = /There is one edition, so it cannot be chosen/;
-  assert.deepEqual(parseMcpArgs([], {}), {http: false, host: '127.0.0.1', port: 4180, profile: 'all'});
+  assert.deepEqual(parseMcpArgs([], {}), {http: false, host: '127.0.0.1', port: null, profile: 'all'});
+  assert.throws(() => parseMcpArgs(['--http'], {}), /127\.0\.0\.1:4179\/mcp/, 'the agent tools share the port of npm run dev');
   for (const flag of ['--sample', '--live', '--edition=sample', '--edition']) {
     assert.throws(() => parseMcpArgs([flag, 'live'], {}), reason, flag);
     await assert.rejects(runQuery([flag, 'live'], {compose: fixtureEdition}), reason, flag);

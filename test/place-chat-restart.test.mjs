@@ -5,7 +5,8 @@ import {mkdtempSync, readFileSync, rmSync, statSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fixtureEdition} from './fixtures/edition.mjs';
-import {createRehearsal, loadChannel, openSavedChat, servePlaceChat, shown} from '../scripts/place-chat.mjs';
+import {createRehearsal, loadChannel, openSavedChat, shown} from '../scripts/place-chat.mjs';
+import {serveChat} from './fixtures/chat-server.mjs';
 
 const channel = await loadChannel(), DAY = 24 * 3600_000, text = value => ({kind: 'text', text: value});
 function place(t) { const folder = mkdtempSync(join(tmpdir(), 'place-restart-')); t.after(() => rmSync(folder, {recursive: true, force: true})); return folder; }
@@ -44,9 +45,9 @@ test('a stop, the reply count and the time already skipped survive a restart', a
 test('a stop during a handoff survives a restart', async t => {
   const folder = place(t), chat = await start(folder);
   await chat.send(text('ask a person')); const {turnId} = await chat.send(text('Open?')); await chat.send(text('stop')); await chat.close();
-  const again = await start(folder), {server, url} = await servePlaceChat(again, {port: 0});
+  const again = await start(folder), {server, url} = await serveChat(again);
   t.after(async () => { server.close(); server.closeAllConnections(); await again.close(); });
-  const state = await (await fetch(url + '/state')).json();
+  const state = await (await fetch(url + '/chat/state')).json();
   assert.deepEqual([state.canResume, state.queue.map(item => [item.left, item.canAnswer])], [false, [['Chat stopped', false], ['Chat stopped', false]]]);
   assert.equal((await again.answer(turnId, 'Yes')).reason, 'stopped'); assert.equal(again.outgoing.length, 0);
 });
@@ -83,9 +84,9 @@ test('an answer cut off by a crash shows as tried, not as waiting', async t => {
   await chat.store.accept(id, 'd', {turn: {...asked, turnId: id, messageId: null, kind: 'answer', state: 'handled', draft}, address: conversation.address, windowClosesAt: conversation.windowClosesAt});
   await chat.store.reserve(id, {month: '2026-12', cap: 900, at: chat.time()});
   await chat.close();
-  const again = await start(folder), {server, url} = await servePlaceChat(again, {port: 0});
+  const again = await start(folder), {server, url} = await serveChat(again);
   t.after(async () => { server.close(); server.closeAllConnections(); await again.close(); });
-  const state = await (await fetch(url + '/state')).json();
+  const state = await (await fetch(url + '/chat/state')).json();
   assert.equal(state.queue.find(item => item.id === turnId).answered, 'Tried, not confirmed'); assert.match(state.status, /^Restored 3 message records and 1 open question\./);
   assert.equal(again.outgoing.length, 0);
 });

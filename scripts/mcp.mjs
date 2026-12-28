@@ -15,7 +15,7 @@ export function parseMcpArgs(argv = process.argv.slice(2), env = process.env) {
   refuseRemoved(argv, env);
   let http = false;
   let host = env.MSME_MCP_HOST || '127.0.0.1';
-  let port = Number(env.PORT ?? 4180);
+  let port = env.PORT === undefined ? null : Number(env.PORT);
   let profile = env.MSME_MCP_PROFILE || 'all';
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -35,6 +35,8 @@ export function parseMcpArgs(argv = process.argv.slice(2), env = process.env) {
     else if (arg.startsWith('--profile=')) profile = arg.slice(10);
     else throw new Error(`Unknown MCP flag: ${arg}`);
   }
+  // npm run dev already serves the agent tools, so a second address is always a deliberate choice.
+  if (http && port === null) throw new Error('npm run dev serves the agent tools at http://127.0.0.1:4179/mcp. To run them alone, add --port=NUMBER.');
   return {http, host, port, profile};
 }
 

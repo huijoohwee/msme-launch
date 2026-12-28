@@ -9,9 +9,9 @@ import {root} from './owners.mjs';
 import {buildEdition,editionPolicy} from './build.mjs';
 
 /** edition: a composed edition to publish, used by tests. local: a composed local edition, served to this computer only. */
-export async function serve({edition=null,port=4179,dev=false,local=null}={}) {
+export async function serve({edition=null,port=4179,dev=false,local=null,services=null}={}) {
   const revisionHeaders=previewRevisionHeaders(root);
-  const directory=await buildEdition({edition,local,dev});
+  const directory=await buildEdition({edition,local,dev,chat:Boolean(services)});
   if (JSON.stringify(revisionHeaders)!==JSON.stringify(previewRevisionHeaders(root))) throw Error('Dev source changed during build');
   const reviewInstance=process.env.AGENTIC_OS_REVIEW_INSTANCE;
   const policy=editionPolicy(local);
@@ -22,6 +22,7 @@ export async function serve({edition=null,port=4179,dev=false,local=null}={}) {
       if (local && req.headers.host !== '127.0.0.1:' + server.address().port) {
         res.writeHead(403).end(); return;
       }
+      if (services && await services.handle(req,res)) return;
       if(!['GET','HEAD'].includes(req.method)) {res.writeHead(405,{Allow:'GET, HEAD'}).end(); return;}
       const url=new URL(req.url,'http://localhost');
       const name=decodeURIComponent(url.pathname);
@@ -39,6 +40,7 @@ export async function serve({edition=null,port=4179,dev=false,local=null}={}) {
   });
   await new Promise((done,reject)=>{server.once('error',reject); server.listen(port,'127.0.0.1',done);});
   const url='http://127.0.0.1:'+server.address().port;
+  await services?.listen(url);
   console.log(url+' · '+(local?'Local edition':'Public output')+' · CSP '+mode);
   return {server,url};
 }
