@@ -2,10 +2,12 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import {localServices} from '../scripts/local-services.mjs';
+import {prepareOwners} from '../scripts/owners.mjs';
 import {serve} from '../scripts/serve.mjs';
 import {fixtureEdition} from './fixtures/edition.mjs';
 import {panel, selected, visit} from './fixtures/page.mjs';
 
+prepareOwners();
 const edition = await fixtureEdition();
 const browser = await chromium.launch({headless: true, ...(process.env.CHROME_PATH ? {executablePath: process.env.CHROME_PATH} : {channel: 'chrome'})});
 const servers = [];
