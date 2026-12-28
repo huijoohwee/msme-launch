@@ -88,7 +88,7 @@ export function mountChatPanel(page, {onMap}) {
   };
   function render(state, moved) {
     const atEnd = moved || !log.childElementCount;
-    edition.textContent = state.edition + '. A rehearsal: nothing is sent to WhatsApp or any other service.';
+    edition.textContent = state.edition + '. A rehearsal: nothing is sent to WhatsApp or any other service. ' + (state.kept ? 'Questions, notes and stops are kept on this computer. The conversation is not.' : 'Nothing is kept when npm run dev stops.' + (state.note ? ' ' + state.note : ''));
     log.replaceChildren(...state.chat.map(item => item.from === 'person' ? el('div', item.text, 'chat-message chat-mine')
       : item.from === 'note' ? el('div', item.text, 'chat-message chat-note') : reply(item)));
     if (atEnd) log.scrollTop = log.scrollHeight;

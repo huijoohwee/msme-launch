@@ -292,7 +292,7 @@ flowchart LR
 
 **Reply limits.** Keep a choice title within 24 characters and a button within 20. Send one message per question. When the window has closed or the allowance is used, send nothing and keep the question for the curator. The curator can also reply only inside the window, so the queue shows the time left. An answer whose result is unknown shows as “Tried, not confirmed”. The Gateway document holds the dated provider rules and their sources.
 
-**Durable records.** `npm run dev -- --store=<private folder>` keeps receipts, conversation state, the monthly count and the curator queue in one SQLite file, using Node's built-in module. Without the option, records stay in memory. `src/message-store.mjs` implements the Gateway's `MessageTurnStore` contract:
+**Durable records.** `npm run dev` keeps receipts, conversation state, the monthly count and the curator queue in one SQLite file, using Node's built-in module, in `~/.agentic/private/msme-launch/chat-log`. `--store=` names another folder. A linked worktree or `--unsaved` keeps them in memory. `src/message-store.mjs` implements the Gateway's `MessageTurnStore` contract:
 
 | Need | Behavior |
 |---|---|
@@ -306,7 +306,7 @@ A charged-message stop also survives a restart. An operator reopens sending with
 
 ### Private deal review · R1 built
 
-The Deal tab of `npm run dev` is the buyer's form on the same computer. `--dossier=` opens a saved deal. It covers the arithmetic and hard gates of P1 to P6. The public output has no such tab, and the chat and the directory's MCP profiles cannot read the deal.
+The Deal tab of `npm run dev` is the buyer's form on the same computer. It keeps the deal in `~/.agentic/private/msme-launch/deals/deal.json`, and `--dossier=` opens another file. It covers the arithmetic and hard gates of P1 to P6. The public output has no such tab, and the chat and the directory's MCP profiles cannot read the deal.
 
 | Part | Behavior |
 |---|---|

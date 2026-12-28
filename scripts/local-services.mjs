@@ -2,14 +2,14 @@
 // and the agent tools at /mcp, which never read the deal. The public output has none of them. Each starts on its first request, so the map never waits for them.
 const once = start => { let ready = null; return () => ready ??= start().catch(error => { ready = null; throw error; }); };
 
-/** edition: the composed edition the site shows. saved: the result of openSavedChat, to keep chat records between runs. dossier: the result of openDossier, for a deal kept in a file. */
-export function localServices(edition, {saved = null, dossier = null} = {}) {
+/** edition: the composed edition the site shows. saved: the result of openSavedChat, to keep chat records between runs. dossier: the result of openDossier, for a deal kept in a file. chatNote: why chat records are not kept. */
+export function localServices(edition, {saved = null, dossier = null, chatNote = null} = {}) {
   let base = '', opened = null, upkeep = null;
   const chat = once(async () => {
     const {chatRoutes, createRehearsal, loadChannel} = await import('./place-chat.mjs');
     opened = await createRehearsal({channel: await loadChannel(), edition, mapBase: base, saved});
     upkeep = setInterval(() => opened.upkeep().catch(error => console.error('Chat upkeep failed: ' + error.message)), 60_000).unref();
-    return chatRoutes(opened);
+    return chatRoutes(opened, {kept: Boolean(saved), note: chatNote});
   });
   const tools = once(async () => {
     const [{createMcpRuntime}, {createMcpHandler}] = await Promise.all([import('./mcp.mjs'), import('./mcp-http.mjs')]);

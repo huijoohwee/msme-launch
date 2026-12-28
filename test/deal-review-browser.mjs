@@ -26,7 +26,7 @@ try {
     // A new review is empty. The fictional example fills it.
     await deal.getByText('Not saved to a file.').waitFor(); assert.doesNotMatch(await deal.innerText(), /undefined|NaN|null/);
     await deal.getByRole('button', {name: 'Open the fictional example'}).click(); await page.locator('#deal-about').getByText('Fictional example.').waitFor();
-    assert.equal(await deal.getByRole('button', {name: 'Open the fictional example'}).isVisible(), false);
+    assert.equal(await deal.getByRole('button', {name: 'Close the example'}).isVisible(), true);
     const decision = page.locator('#deal-decision'), numbers = page.locator('#deal-numbers'), status = page.locator('#deal-status'), record = page.locator('#deal-record');
     await decision.getByText('Hold', {exact: true}).waitFor();
     assert.deepEqual(await decision.locator('li b').allTextContents(), ['Sales and margin evidence. ', 'Site tenure and assignment. ', 'Title and condition of the assets. ']);
@@ -105,6 +105,7 @@ try {
     assert.equal(await deal.locator('.wide').evaluateAll(nodes => nodes.some(node => node.scrollWidth > node.clientWidth)), false, 'every column is visible at ' + width);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'no sideways scroll at ' + width);
     const small = await deal.locator(':is(button, input, select, summary):visible').evaluateAll(nodes => nodes.filter(node => (node.closest('label') ?? node).getBoundingClientRect().height < 44).map(node => node.outerHTML.slice(0, 80)));
+    await deal.getByRole('button', {name: 'Close the example'}).click(); await page.locator('#deal-about').getByText('Revision 1. Not saved to a file.').waitFor();
     assert.deepEqual(small, []); assert.deepEqual(problems, []);
     await context.close();
   }));
