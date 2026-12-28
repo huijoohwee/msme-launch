@@ -1,20 +1,20 @@
 ---
 title: "MSME Launch — Acquisition diligence for online and offline MSMEs"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.37.0"
-revision: "0.37.0"
-date: "2026-12-25"
+version: "0.38.0"
+revision: "0.38.0"
+date: "2026-12-28"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "MSME Launch product owner"
 continuity_id: "PRD-TAD-ADR-MSME-LAUNCH-001"
-prior_revision: "0.36.0"
-prd_revision: "0.37.0"
-tad_revision: "0.37.0"
-adr_revision: "0.37.0"
-mvp_revision: "0.37.0"
-gtm_revision: "0.37.0"
-grounding_revision: "0.37.0"
+prior_revision: "0.37.0"
+prd_revision: "0.38.0"
+tad_revision: "0.38.0"
+adr_revision: "0.38.0"
+mvp_revision: "0.38.0"
+gtm_revision: "0.38.0"
+grounding_revision: "0.38.0"
 local_rung: "spec-complete"
 delivered_rung: "spec-complete"
 lifecycle_status: "proposed"
@@ -22,7 +22,7 @@ demand_status: "unvalidated"
 runtime_readiness_policy: "fail-closed"
 lane: "authoring"
 universal_scope: false
-worktree_id: "agent/device-0232231d4a19/one-edition-guard"
+worktree_id: "agent/device-0232231d4a19/prd-refresh-1228"
 agent_id: "claude"
 guideline_revision: "3.6.0"
 load_policy: "on-demand"
@@ -216,15 +216,16 @@ flowchart LR
 
 **Private files.** A curator’s street network or transit feed can add to the local edition. The Info panel and agent results mark it as private to this computer. A file left out reduces what is shown and never switches to other data.
 
-| Owner | Reuse | Change needed | State on 25 December 2026 |
+| Owner | Reuse | Change needed | State on 28 December 2026 |
 |---|---|---|---|
 | Agentic Data | Datasets, manifests and one reader for whole and split files | Done. The Malaysian dataset, the night markets and the reader landed without the listing viewer. | Pinned at `037cc72`, on its pushed main branch. A hosted check runs on every change. The repository is private and its GitHub plan has no branch protection, so LAND and END cannot run there. Merge on GitHub at a checked commit. |
 | Agentic Geo | Planning areas, Malaysian boundaries, distances, routing | None | In use at `223c0d8` |
-| Agentic Base | Table views and the documented place and listing fields | None. Its contract already expects a source, date, licence and verification status on each record. | Documented at `c916ead` |
-| Agentic Design System | Toolbar, map panel, floating panel, collection layout and inline chip | None. The phone sheet and dashboard layout are no longer used here. | In use at `cec17d6` |
+| Agentic Base | Table views and the documented place and listing fields | None. Its contract already expects a source, date, licence and verification status on each record. | Documented at `c916ead`. In use at `fe76b26`. |
+| Agentic Design System | Toolbar, map panel, floating panel, collection layout and inline chip | None. The phone sheet and dashboard layout are no longer used here. | In use at `18b7867` |
 | Agentic Commerce OS | Opening offer rules | None. Its `agentic-msme-mcp` answers from published statistics and stays separate. | In use at `97e30aa` |
 | Agentic Gateway | Source connectors, resolver and chat channel | None | In use at `19dd685` |
-| Agentic OS | Lanes, checks and the managed preview on port 4179 | Done. Agentic Data is registered for the shared release check (`41ebd64`). Keep the revision and instance headers it verifies. | Pinned in `owners.json` |
+| Agentic OS | Lanes, checks and the managed preview on port 4179 | Done. Agentic Data is registered for the shared release check (`41ebd64`). Keep the revision and instance headers it verifies. | In use at `f652bc8`, which lets `npm run setup` replace the older push guard in existing clones. |
+| Agentic Database | Private folder, revisioned file and message store | Done. The three modules moved there from this repository. | In use at `61ebd1d`. Public under the MIT licence since 28 December 2026. |
 | MSME Launch | Launch records, consent, wording, composition and the publication filter | Composer, status, filter, one dataset reader, one layout and the guard are done. | No file in `web/` branches on the edition |
 
 | Command | After the change |
@@ -237,18 +238,18 @@ flowchart LR
 | `dev -- --sample`, `build -- --sample` | Removed. Each is refused with the reason. |
 | `preview:venues`, `--venues` | Removed. A curator’s file goes through `import:venues` into Agentic Data. |
 
-**Guard.** `npm run check` fails when a removed switch returns, a fixture is loaded outside tests and the scripted demo, a place file other than an import manifest appears in `data/`, `web/` branches on an edition, or a pin is missing from its owner’s pushed main branch. A hosted run cannot see Agentic Data. It reports that pin as not checked, and the operator’s run must pass before landing. The fictional kiosk in the private deal review is exempt because it is not a place record. So is one test helper that the parked street lane also changes, until that lane closes. The rules are in `scripts/check-variants.mjs`. They read text, so they catch a variant that returns in a known form and do not replace review.
+**Guard.** `npm run check` fails when a removed switch returns, a fixture is loaded outside tests and the scripted demo, a place file other than an import manifest appears in `data/`, `web/` branches on an edition, or a pin is missing from its owner’s pushed main branch. A hosted run cannot see Agentic Data. It reports that pin as not checked, and the operator’s run must pass before landing. The fictional kiosk in the private deal review is exempt because it is not a place record. So is one test helper, until `test/journeys.test.mjs` stops using it. The rules are in `scripts/check-variants.mjs`. They read text, so they catch a variant that returns in a known form and do not replace review.
 
 ### Directory and routing owners
 
-| Owner | Responsibility for D1–D5 | State on 24 December 2026 |
+| Owner | Responsibility for D1–D5 | State on 28 December 2026 |
 |---|---|---|
 | Agentic Gateway | Compile a supplied OpenStreetMap JSON extract into a street network, with exclusion counts. Makes no request. | Landed at `87640ea`. |
-| Agentic Data | Hold the reviewed network and place editions with digest, bounds, dates, licence and counts. | No network edition. The Malaysian place edition is on main. |
+| Agentic Data | Hold the reviewed network and place editions with digest, bounds, dates, licence and counts. | No network edition. The Malaysian place edition is on main. One Chinatown network is kept in this repository, in `data/streets`, and is marked not field-checked. |
 | Agentic Geo | Validate the network and compute routes, one-to-many times and reachable streets on the device. | Landed at `21b4aa9`. Places beside cut-off paths join a connected street from `223c0d8`. |
-| Agentic Design System | Render the journey list with its basis, markers and route callout. | Route list landed at `cec17d6`. Markers and callout already in use. |
+| Agentic Design System | Render the journey list with its basis, markers and route callout. | Route list landed at `cec17d6` and is in use at `18b7867`. Markers and callout already in use. |
 | Agentic Base | Show listings and stored journey fields in existing table views. | Field contract documented. No code change. |
-| MSME Launch | Choose places, profile and wording. Load routing on demand. Keep publication and consent decisions. | Integrated for the fictional sample edition, with landed owner commits pinned. The private venue review accepts a compiled network kept outside Git. |
+| MSME Launch | Choose places, profile and wording. Load routing on demand. Keep publication and consent decisions. | Integrated in the local edition, with landed owner commits pinned. Journeys need a street file, given with `--streets=` or saved with `--configure`. The public output has none. |
 
 ```mermaid
 flowchart LR
@@ -267,11 +268,11 @@ Pin each owner by commit in `owners.json` and load the routing module and networ
 
 ### Chat channel and place answers
 
-| Owner | Responsibility for W1–W6 | State on 25 December 2026 |
+| Owner | Responsibility for W1–W6 | State on 28 December 2026 |
 |---|---|---|
 | Agentic Gateway | Verify and record each message once, build native WhatsApp replies, and enforce the reply window, opt-out, handoff and free monthly allowance. | F6 is built offline. Its joined document records the checks and the pinned release. |
 | MSME Launch | Turn a message into a place question, answer it from the pinned edition, and own the wording and the curator queue. | Built: `src/place-agent.mjs`, `src/places.mjs`, and the rehearsal. |
-| Agentic Geo and Agentic Data | Supply planning areas, distances, routes and place editions. | In use for the fictional sample and private review. |
+| Agentic Geo and Agentic Data | Supply planning areas, distances, routes and place editions. | In use for the local edition and the scripted demo. |
 | Agentic Database | Keep receipts and the queue on one computer, and own the private folder and the deal's file handling. | Built: `src/message-store.mjs`, `src/private-folder.mjs` and `src/revision-file.mjs`, pinned in `owners.json` (A11). |
 
 ```mermaid
@@ -416,7 +417,7 @@ flowchart LR
 
 | Remove, after approval | Keep |
 |---|---|
-| The public sample site at `demo.msme-launch.pages.dev` | The parked Chinatown street lane, until its routes are walked and publication is approved |
+| The public sample site at `demo.msme-launch.pages.dev` | The Chinatown street network in `data/streets`, marked not field-checked until its routes are walked |
 | Old local servers and cached builds of earlier editions | Lanes with work that has not landed |
 | The unmerged listing viewer, kept on a local Agentic Data branch, and the finished lane’s folder | The private deal review and its fictional kiosk |
 | Fictional files left in `data/` after they move into the tests | The import manifests in `data/venues`, which bind the curator’s source files |
@@ -429,7 +430,7 @@ flowchart LR
 | Should the 59 Penang night markets in Agentic Data join the edition? | Not in this change. They wait for review here. |
 | What replaces the public sample site for demonstrations? | The scripted chat demo and a recorded walkthrough. |
 
-**Release.** Landing these steps publishes nothing. A public release also needs the daily publishing job to work. At least its last eight scheduled runs to 25 December 2026 failed, the latest because the Cloudflare secrets are not set. Only the repository owner can add them.
+**Release.** Landing these steps publishes nothing. A public release also needs the daily publishing job to work. At least its last twelve scheduled runs to 28 December 2026 failed, the latest because the Cloudflare secrets are not set. Only the repository owner can add them.
 
 **Future community contributions.** Invite dated factual checks such as an entrance being open during a stated window, pickup instructions at a public location or the presence of a posted notice. Review the observation, method, permissions, any relationship to the business and corroborating evidence before a public record changes. Keep a correction and withdrawal route with version history. Keep seller files, proprietary comparables and private deal details out of community submissions. Hold unverified reports in review. Exclude ratings, hearsay, inferred footfall and legal or financial assessments. Until R4 is accepted, third-party observations belong in the private case.
 
@@ -566,7 +567,9 @@ In the kiosk fixture the open items are **1. Sales and margin evidence**, **2. S
 
 Use the existing registered lane. Keep files under 600 lines, chunks under 500,000 bytes and initial load within 200,000 gzip bytes. Load private review and MCP views on demand. Record runtime verification, release, deployment and demand separately. Require exact candidate, passing checks, publication authority, enforced CSP and confirmed $0 provider cap before deployment. Unknown quota or spend blocks provider effects. Roll back the private feature independently of the existing directory.
 
-Revision 0.37.0 supersedes 0.36.0. It records step 4 of R-ED as built. `npm run check` refuses a removed switch, a fictional record outside the tests, a place dataset, a second reader or composer, a second layout and a pin that is not on its owner’s main branch. Each rule is broken on purpose in `test/variants.test.mjs`. The commands that opened a custom venue file are gone, so a curator can no longer preview one on the map before it joins Agentic Data. The import still checks it. The records and their digest are unchanged. The source ledger still needs its update, because the parked street lane reserves that file. Step 5 has not started. No published page has changed.
+Revision 0.38.0 supersedes 0.37.0. It records work landed from 26 to 28 December 2026. The place chat, the agent tools and the private deal review are tabs in the port 4179 panel, and the agent tools answer at `/mcp` there. Chat records and the deal are kept between runs in one private folder, and Agentic Database owns the code that stores them. The Chinatown street network is on the main branch, in this public repository. Its routes have not been walked, and the public output does not use it. The owner pins and the state of the publishing job are brought up to date. Step 5 of R-ED has not started. No real deal, buyer or invited chat tester is recorded.
+
+Revision 0.37.0 superseded 0.36.0. It records step 4 of R-ED as built. `npm run check` refuses a removed switch, a fictional record outside the tests, a place dataset, a second reader or composer, a second layout and a pin that is not on its owner’s main branch. Each rule is broken on purpose in `test/variants.test.mjs`. The commands that opened a custom venue file are gone, so a curator can no longer preview one on the map before it joins Agentic Data. The import still checks it. The records and their digest are unchanged. The source ledger still needs its update, because the parked street lane reserves that file. Step 5 has not started. No published page has changed.
 
 Revision 0.36.0 superseded 0.35.0. It records step 3 of R-ED as built. The public and local outputs use one toolbar, map and panel, and no file in `web/` asks which edition it is in. The board, its dates and the planning areas sit in the panel. The launch brief keeps its own page. These things change for a reader. An address without a page opens the map, with the board one click away. The directory page is now the list beside the map, and its links keep their filters. The two sentence-style search boxes became one search that reads the same phrases and shows an example. Category counts appear in every output. On a phone the panel opens over the map in place of the sheet, and a link to one place shows the map first. V7’s layout, offline, keyboard and upgrade cases pass at 360 px and 1280 px on the fictional fixture, from the previous public edition with a saved shortlist. Steps 4 and 5 have not started. No published page has changed.
 
