@@ -4,12 +4,12 @@ import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {hostOf} from './edition.mjs';
 import {ownerFile, ownerImport, root} from './owners.mjs';
-import {bindRoutes} from '../src/routes.mjs';
+import {bindRoutes} from '../src/agent-tools.mjs';
 import {editionWalks} from '../web/walks.mjs';
 
 export function routeIdentity() {
   const revision = execFileSync('git', ['rev-parse', 'HEAD'], {cwd: root, encoding: 'utf8'}).trim();
-  const schemaDigest = createHash('sha256').update(readFileSync(join(root, 'src/routes.mjs'))).digest('hex');
+  const schemaDigest = createHash('sha256').update(readFileSync(join(root, 'src/agent-tools.mjs'))).digest('hex');
   return {revision, schemaDigest};
 }
 
