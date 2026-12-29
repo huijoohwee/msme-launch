@@ -1,12 +1,14 @@
 // The Social tab's searches, served by npm run dev. The gateway's connector asks the networks, so the browser only ever contacts this computer.
 import {createHash} from 'node:crypto';
 import {join, resolve} from 'node:path';
+import {Readable} from 'node:stream';
+import {pipeline} from 'node:stream/promises';
 import {pathToFileURL} from 'node:url';
 import {MAP_PLACE_ID} from '../src/map-places.mjs';
 import {hostOf} from './edition.mjs';
 import {extractAsset, ownerImport} from './owners.mjs';
 
-const MAX_BODY = 2_048, MAX_PICTURES = 600;
+const MAX_BODY = 2_048, MAX_MEDIA = 900;
 const words = (...texts) => texts.map(text => ({words: text.split(' ')}));
 /** What the tab searches for before a place is chosen. The words are fixed, so opening the tab says nothing about the reader. */
 export const TOPICS = Object.freeze({
@@ -62,14 +64,29 @@ export async function loadSocialPosts(gateway = process.env.MSME_GATEWAY_DIR) {
   return {...connector.createSocialPosts(), links: connector.socialSearchLinks, mentions: connector.mentions, hashtag: connector.hashtagOf};
 }
 
-/** Answers under /social/. Results and picture addresses stay in memory. Nothing is written down. */
-export function socialRoutes(edition, {search, thumbnail, links, mentions, hashtag}) {
-  const pictures = new Map();
-  function pictureLink({url, kind, alt}) {
+/** Answers under /social/. Results and the addresses of pictures and clips stay in memory. Nothing is written down. */
+export function socialRoutes(edition, {search, thumbnail, clip, links, mentions, hashtag}) {
+  const media = new Map();
+  /** Remembers an outside address and gives the page a local one. */
+  function keep(url) {
     const key = createHash('sha256').update(url).digest('hex').slice(0, 32);
-    pictures.delete(key); pictures.set(key, url);
-    if (pictures.size > MAX_PICTURES) pictures.delete(pictures.keys().next().value);
-    return {src: '/social/picture/' + key, kind, alt};
+    media.delete(key); media.set(key, url);
+    if (media.size > MAX_MEDIA) media.delete(media.keys().next().value);
+    return key;
+  }
+  const pictureLink = ({url, kind, alt}) => ({src: '/social/picture/' + keep(url), kind, alt});
+  const clipLink = ({url}) => ({src: '/social/clip/' + keep(url)});
+  async function sendClip(url, req, res) {
+    const stop = new AbortController();
+    res.once('close', () => stop.abort());
+    const range = /^bytes=\d{1,12}-\d{0,12}$/.test(req.headers.range ?? '') ? req.headers.range : undefined;
+    const found = await clip(url, {range, signal: stop.signal}), headers = {'Content-Type': found.type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin'};
+    // A playlist is written again with local addresses, so the page still contacts only this computer.
+    if (found.parts) return res.writeHead(200, headers).end(['#EXTM3U', '#EXT-X-VERSION:3', '#EXT-X-PLAYLIST-TYPE:VOD', '#EXT-X-TARGETDURATION:' + Math.ceil(Math.max(...found.parts.map(({seconds}) => seconds))),
+      ...found.parts.flatMap(part => ['#EXTINF:' + part.seconds.toFixed(3) + ',', clipLink(part).src]), '#EXT-X-ENDLIST', ''].join('\n'));
+    res.writeHead(found.status, {...headers, 'Accept-Ranges': 'bytes', ...(found.length ? {'Content-Length': found.length} : {}), ...(found.contentRange ? {'Content-Range': found.contentRange} : {})});
+    // Leaving the tab closes the stream early. That is not a failure.
+    await pipeline(Readable.fromWeb(found.body), res).catch(() => res.destroy());
   }
   async function find(body) {
     if (Object.hasOwn(TOPICS, body?.topic ?? '')) {
@@ -89,7 +106,7 @@ export function socialRoutes(edition, {search, thumbnail, links, mentions, hasht
     const terms = {bluesky: ask.queries.map(({phrase, words: extra = []}) => '“' + [phrase, ...extra].filter(Boolean).join(' ') + '”'), mastodon: ask.tags.map(tag => '#' + hashtag(tag))};
     return {title, days, networks: result.networks, standOut: standOut(result.posts), links: links(link),
       sent: result.networks.filter(({status}) => status !== 'not-asked').map(({network, label}) => ({label, terms: [...new Set(terms[network])]})),
-      posts: result.posts.map(post => ({...post, picture: post.picture && pictureLink(post.picture), nameOnly: Boolean(near) && !near.some(item => mentions(post.text, [item]))}))};
+      posts: result.posts.map(post => ({...post, picture: post.picture && pictureLink(post.picture), clip: post.clip && clipLink(post.clip), nameOnly: Boolean(near) && !near.some(item => mentions(post.text, [item]))}))};
   }
   return async (req, res) => {
     const origin = 'http://127.0.0.1:' + req.socket.localPort, site = req.headers['sec-fetch-site'];
@@ -98,16 +115,19 @@ export function socialRoutes(edition, {search, thumbnail, links, mentions, hasht
     try {
       const picture = req.method === 'GET' && req.url.match(/^\/social\/picture\/([a-f0-9]{32})$/)?.[1];
       if (picture) {
-        if (!pictures.has(picture)) return res.writeHead(404).end();
-        const {type, bytes} = await thumbnail(pictures.get(picture));
+        if (!media.has(picture)) return res.writeHead(404).end();
+        const {type, bytes} = await thumbnail(media.get(picture));
         return res.writeHead(200, {'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin'}).end(bytes);
       }
+      const moving = req.method === 'GET' && req.url.match(/^\/social\/clip\/([a-f0-9]{32})$/)?.[1];
+      if (moving) return media.has(moving) ? await sendClip(media.get(moving), req, res) : res.writeHead(404).end();
       if (req.method !== 'POST' || req.url !== '/social/posts') return res.writeHead(404).end();
       if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) return answer(415, {error: 'Send JSON.'});
       const parts = []; let size = 0;
       for await (const part of req) { size += part.length; if (size > MAX_BODY) return answer(413, {error: 'That is too long.'}); parts.push(part); }
       return answer(200, await posts(JSON.parse(Buffer.concat(parts).toString('utf8'))));
     } catch (error) {
+      if (res.headersSent || res.destroyed) return res.destroy();
       if (req.method === 'GET') return res.writeHead(502, {'Cache-Control': 'no-store'}).end();
       if (error.status || error instanceof SyntaxError) return answer(error.status ?? 400, {error: error.status ? error.message : 'Send JSON.'});
       console.error('Social search failed: ' + error.message);

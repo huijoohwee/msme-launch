@@ -1,6 +1,7 @@
-// Public posts in the panel: a grid of pictures ranked by reactions, for a country or for the place chosen on the map.
+// Public posts in the panel, for a country or for the place chosen on the map: pictures and clips ranked by reactions, on the design system's collection grid.
 import {el, link, button} from './dom.mjs';
 import {MAP_PLACE_ID} from '../src/map-places.mjs';
+import {bindCollectionPreviews} from 'collection-layout-owner';
 
 const COUNTRIES = {singapore: 'Singapore', malaysia: 'Malaysia'};
 const short = new Intl.NumberFormat('en-SG', {notation: 'compact', maximumFractionDigits: 1});
@@ -13,15 +14,20 @@ export function mountSocialPanel(page, {place}) {
   const views = el('div', undefined, 'social-views'), status = el('p', undefined, 'social-status'), sort = el('div', undefined, 'social-bar');
   views.setAttribute('role', 'group'); views.setAttribute('aria-label', 'Show posts for'); status.setAttribute('role', 'status');
   const order = button('Newest first', 'agentic-toolbar-item touch-action', () => { newest = !newest; draw(); });
-  const grid = el('ul', undefined, 'social-grid'), links = el('div', undefined, 'social-links'), note = el('p', undefined, 'social-soft');
-  sort.append(status, order);
+  const pause = button('', 'agentic-toolbar-item touch-action', () => previews.setPlaying(!previews.playing));
+  const grid = el('ul', undefined, 'agentic-collection'), links = el('div', undefined, 'social-links'), note = el('p', undefined, 'social-soft');
+  Object.assign(grid.dataset, {layout: 'grid', content: 'media'});
+  sort.append(status, pause, order);
   page.replaceChildren(views, sort, grid, links, note);
+  // Clips preview by themselves, so this button is there whenever one can play.
+  const previews = bindCollectionPreviews(grid, {onChange: ({playing, count}) => { pause.hidden = !count; pause.textContent = playing ? 'Pause previews' : 'Play previews'; }});
   let view = null, result = null, newest = false, open = null, request = 0;
   // Searches already shown stay for this visit, with their pictures. Reloading the page forgets them.
   const seen = new Map();
 
   function detail(post) {
-    const box = el('li', undefined, 'social-detail'), host = new URL(post.url).hostname;
+    const box = el('li', undefined, 'agentic-collection-item social-detail'), host = new URL(post.url).hostname;
+    box.dataset.agenticCollectionDetail = '';
     const who = el('p'); who.append(el('strong', post.author.name), ' ', el('span', post.author.handle, 'social-soft'));
     const counts = [many(post.likes, 'like'), many(post.reposts, 'repost'), many(post.replies, 'reply', 'replies')].join(' · ');
     const network = post.network === 'bluesky' ? 'Bluesky' : 'Mastodon';
@@ -31,17 +37,20 @@ export function mountSocialPanel(page, {place}) {
     return box;
   }
   function tile(post, over) {
-    const item = el('li', undefined, 'social-tile'), face = button('', undefined, () => toggle(item, face, post));
-    const wordsOnly = () => el('span', post.text, 'social-words');
-    item.toggleAttribute('data-top', post.reactions >= over);
+    const item = el('li'), face = button('', 'agentic-collection-item', () => toggle(item, face, post));
+    const wordsOnly = () => el('span', post.text, 'agentic-collection-title');
+    Object.assign(face.dataset, {content: 'media', emphasis: post.reactions >= over ? 'strong' : 'soft'});
     face.setAttribute('aria-expanded', 'false');
     face.setAttribute('aria-label', post.author.name + ': ' + [...post.text].slice(0, 80).join('') + '. ' + many(post.reactions, 'reaction'));
     if (post.picture) {
       const picture = Object.assign(el('img'), {src: post.picture.src, alt: '', loading: 'lazy', decoding: 'async'});
-      picture.addEventListener('error', () => picture.replaceWith(wordsOnly()), {once: true});
-      face.append(picture);
+      const preview = el('span', undefined, 'agentic-collection-preview');
+      picture.addEventListener('error', () => { preview.replaceWith(wordsOnly()); previews.update(); }, {once: true});
+      preview.append(picture);
+      if (post.clip) { const clip = el('video'); Object.assign(clip.dataset, {agenticPreview: '', src: post.clip.src}); preview.append(clip); }
+      face.append(preview);
     } else face.append(wordsOnly());
-    face.append(el('span', short.format(post.reactions), 'social-count'));
+    face.append(el('span', short.format(post.reactions), 'agentic-collection-trailing'));
     item.append(face);
     return item;
   }
@@ -74,7 +83,7 @@ export function mountSocialPanel(page, {place}) {
     const {posts, tiles, networks, standOut, days} = result;
     const ranked = posts.map((post, index) => ({post, node: tiles[index]}));
     if (newest) ranked.sort((a, b) => Date.parse(b.post.postedAt) - Date.parse(a.post.postedAt));
-    grid.replaceChildren(...ranked.map(({node}) => node));
+    grid.replaceChildren(...ranked.map(({node}) => node)); previews.update();
     const period = days === 365 ? 'the past year' : 'the last ' + days + ' days', down = networks.filter(({status}) => ['unavailable', 'busy'].includes(status)).map(({label}) => label);
     const answered = networks.filter(({status}) => ['ok', 'partial'].includes(status)).map(({label}) => label);
     status.textContent = !answered.length ? names(down) + ' did not answer. Check the connection, then choose ' + view.name + ' again.'
@@ -92,7 +101,7 @@ export function mountSocialPanel(page, {place}) {
     if (!seen.has(choice.key)) {
       closeDetail(); order.hidden = true; links.replaceChildren(); note.textContent = '';
       status.textContent = 'Searching for posts…'; page.setAttribute('aria-busy', 'true');
-      grid.replaceChildren(...Array.from({length: 6}, () => { const blank = el('li', undefined, 'social-tile social-blank'); blank.setAttribute('aria-hidden', 'true'); return blank; }));
+      grid.replaceChildren(...Array.from({length: 6}, () => { const blank = el('li'), face = el('div', undefined, 'agentic-collection-item'); face.dataset.content = 'media'; blank.setAttribute('aria-hidden', 'true'); blank.append(face); return blank; })); previews.update();
       try {
         const response = await fetch('/social/posts', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(choice.body)});
         const answer = await response.json().catch(() => ({}));
@@ -101,7 +110,7 @@ export function mountSocialPanel(page, {place}) {
       } catch (error) {
         if (token !== request) return;
         // fetch reports a stopped server as a TypeError.
-        grid.replaceChildren(); status.textContent = error instanceof TypeError ? 'Social search is not running. Start npm run dev, then try again.' : error.message;
+        grid.replaceChildren(); previews.update(); status.textContent = error instanceof TypeError ? 'Social search is not running. Start npm run dev, then try again.' : error.message;
         return;
       } finally { if (token === request) page.removeAttribute('aria-busy'); }
       if (token !== request) return;

@@ -9,22 +9,12 @@
 .social-views > button { display:block; max-inline-size:100%; overflow:hidden; border-radius:999px; background:var(--kg-kanban-group-bg); text-overflow:ellipsis; white-space:nowrap }
 .social-views > button[aria-pressed="true"] { background:var(--kg-accent-soft-bg); color:var(--agentic-control-selected-foreground) }
 .social-links a { text-decoration:underline; text-underline-offset:3px }
-.social-bar { display:flex; align-items:center; justify-content:space-between; gap:10px }
-.social-status { flex:1; color:var(--kg-text-secondary); font:var(--kg-text-xs)/1.45 var(--kg-font-mono) }
+.social-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px }
+.social-status { flex:1 1 11rem; color:var(--kg-text-secondary); font:var(--kg-text-xs)/1.45 var(--kg-font-mono) }
 .social-bar button { flex:none }
-.social-grid { --social-radius:12px; display:grid; grid-template-columns:repeat(auto-fill,minmax(88px,1fr)); grid-auto-flow:dense; gap:10px; margin:0; padding:0; list-style:none }
-.social-grid:empty { display:none }
-.social-tile { min-inline-size:0; aspect-ratio:3/4 }
-.social-tile > button { position:relative; display:block; inline-size:100%; block-size:100%; padding:0; overflow:hidden; border:0; border-radius:var(--social-radius); background:var(--kg-kanban-group-bg); text-align:start }
-.social-tile img { display:block; inline-size:100%; block-size:100%; object-fit:cover }
-.social-words { position:absolute; inset:10px 10px auto; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden; color:var(--kg-text-secondary); font-size:var(--kg-text-xs); line-height:1.35; overflow-wrap:anywhere }
-.social-count { position:absolute; inset-block-end:10px; inset-inline-start:8px; padding:4px 8px; border-radius:7px; background:var(--kg-surface-bg); color:var(--kg-text-secondary); font:var(--kg-text-xs)/1.3 var(--kg-font-mono); font-variant-numeric:tabular-nums }
-.social-tile[data-top] .social-count { background:var(--agentic-control-selected-foreground); color:var(--kg-accent-contrast) }
-.social-tile[data-top] .social-words { color:var(--kg-text-primary) }
-/* Posts below the line step back until someone reaches for one. */
-.social-tile:not([data-top]) img { filter:grayscale(1); opacity:.5 }
-.social-tile > button:is(:hover, :focus-visible, [aria-expanded="true"]) img { filter:none; opacity:1 }
-.social-tile > button[aria-expanded="true"] { outline:2px solid var(--kg-accent); outline-offset:2px }
-.social-blank { border-radius:var(--social-radius); background:var(--kg-kanban-group-bg) }
-.social-detail { grid-column:1/-1; display:grid; gap:6px; justify-items:start; padding:12px; border:var(--kg-surface-border); border-radius:var(--social-radius); scroll-margin-block:12px }
+.social-bar [hidden] { display:none }
+/* With both buttons there, the words take their own line. */
+.social-bar:has(> button:first-of-type:not([hidden])) .social-status { flex-basis:100% }
+/* The design system owns the grid, its tiles and their previews. This tab styles only the words of an opened post. */
+.social-detail { justify-items:start; scroll-margin-block:12px }
 .social-detail a { text-decoration:underline; text-underline-offset:3px }
