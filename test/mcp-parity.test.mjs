@@ -179,7 +179,8 @@ test('portable skill and plugin/registry manifests satisfy line, byte, and schem
 
   const serverManifest = JSON.parse(readFileSync(join(root, 'server.json'), 'utf8'));
   assert.equal(serverManifest.version, SERVER_VERSION);
-  assert.equal(serverManifest.packages[0].transport.type, 'stdio');
+  // Nothing is published, and a host runs whatever the named package resolves to on its registry.
+  assert.equal(serverManifest.packages, undefined, 'declare a registry package only under a name this project controls');
   assert.doesNotMatch(JSON.stringify(serverManifest), /MSME_EDITION|--sample|--live/);
   assert.equal(serverManifest.remotes[0].type, 'streamable-http');
   assert.match(serverManifest.remotes[0].url, /\/mcp$/);

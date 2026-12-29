@@ -27,7 +27,7 @@ const CASES = {
   'removed-switch': [
     ['the old preview command', 'package.json', command('preview:venues', 'node scripts/serve.mjs')],
     ['a command that chooses an edition', 'package.json', command('demo', 'node scripts/dev.mjs --sample')],
-    ['a manifest that offers an edition', 'server.json', before => before.replace('"--profile"', '"--edition"')],
+    ['a manifest that offers an edition', 'server.json', before => JSON.stringify({...JSON.parse(before), packages: [{packageArguments: [{name: '--edition'}]}]})],
     ['an agent host setting', 'plugins/msme-launch/mcp_config.json', before => before.replace('MSME_MCP_PROFILE', 'MSME_EDITION')],
     ['the live switch', 'scripts/query.mjs', append("if (process.argv.includes('--live')) compose = launchEdition;")],
     ['the sample switch', 'scripts/serve.mjs', append("const sample = process.argv.includes('--sample');")],

@@ -241,7 +241,7 @@ Connecting a real number needs separate approval.
 
 - **Resources:** `msme://edition/info` (edition day, digest, sources and licences, what each verification status means, categories/areas, routes, and `publicCounts: false` governance invariants) and `msme://planning-areas` (all 55 URA planning areas, 5 regions, and licence metadata).
 - **Prompt:** `discover_openings` (optional `area`, `category`, `day`) guiding read-only discovery with attribution and non-ranking guardrails.
-- **Portable skill & host manifests (outside `dist/`):** [SKILL.md](skills/msme-launch/SKILL.md), [server.json](server.json) (`stdio` + loopback `streamable-http`), [.mcp.json](.mcp.json), [plugins/msme-launch/plugin.json](plugins/msme-launch/plugin.json) ([mcp_config.json](plugins/msme-launch/mcp_config.json)), [.claude-plugin/plugin.json](.claude-plugin/plugin.json), and [.cursor-plugin/plugin.json](.cursor-plugin/plugin.json).
+- **Portable skill & host manifests (outside `dist/`):** [SKILL.md](skills/msme-launch/SKILL.md), [server.json](server.json) (loopback `streamable-http`; no package is published), [.mcp.json](.mcp.json) (`stdio` from this checkout), [plugins/msme-launch/plugin.json](plugins/msme-launch/plugin.json) ([mcp_config.json](plugins/msme-launch/mcp_config.json)), [.claude-plugin/plugin.json](.claude-plugin/plugin.json), and [.cursor-plugin/plugin.json](.cursor-plugin/plugin.json).
 
 ### Walking journeys along streets
 
