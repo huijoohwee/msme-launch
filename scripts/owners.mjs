@@ -63,6 +63,12 @@ export async function databaseModule(name) {
   return ownerImport('agentic-database','src/'+name+'.mjs');
 }
 
+/** Sheets' shared currency table: a symbol and decimal places for each code. Only a local deal review reads it. */
+export async function currencyTable() {
+  extractAsset('agentic-sheets','sheets/schema.mjs');
+  return (await ownerImport('agentic-sheets','sheets/schema.mjs')).CURRENCIES;
+}
+
 export function prepareVenueOwners(includePlanning=true) {
   if (includePlanning) for (const path of planningAssets) extractAsset('agentic-geo',path);
   extractAsset('agentic-geo','src/local-poi.mjs');

@@ -15,7 +15,7 @@ The [source ledger](docs/data-sources.md) records reviewed inputs, source licenc
 
 ## Run locally
 
-Use Node 22.22 or later and npm. Place the eight owner repositories named in `owners.json` alongside the primary product checkout, or set `MSME_OWNER_ROOT` to their parent. Each clone must contain its pinned Git object. The build extracts the selected bytes with `git show` and leaves owner checkouts untouched. The lifecycle harness and all third-party tools are pinned in the npm lock.
+Use Node 22.22 or later and npm. Place the nine owner repositories named in `owners.json` alongside the primary product checkout, or set `MSME_OWNER_ROOT` to their parent. Each clone must contain its pinned Git object. The build extracts the selected bytes with `git show` and leaves owner checkouts untouched. The lifecycle harness and all third-party tools are pinned in the npm lock.
 
 ```sh
 npm ci

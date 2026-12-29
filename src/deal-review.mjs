@@ -5,6 +5,8 @@ import {CONDITIONS, ISSUERS, KINDS, assess} from './deal-evidence.mjs';
 export const SCHEMA = 'msme-launch/deal@1', CALCULATOR = '1.1.0';
 const OPTIONS = Object.freeze({resale: 'Resale value of the assets', replacement: 'Same equipment, bought and installed', standalone: 'Your own setup from scratch'});
 const MAX_CENTS = 100_000_000_00;
+/** A dossier keeps whole cents, so each accepted currency has two decimal places. Symbols come from Sheets' shared table. */
+export const ACCEPTED_CURRENCIES = Object.freeze(['SGD', 'MYR']);
 
 const refuse = (path, need) => { throw Object.assign(Error(path + ': ' + need), {code: 'invalid-deal', path}); };
 const text = (max, empty = false) => (value, path) => typeof value === 'string' && value.length <= max && (empty || value.trim()) ? value : refuse(path, 'text of up to ' + max + ' characters');
@@ -40,7 +42,7 @@ const channel = later(['traffic'], shape({id: slug, name: text(80), kind: oneOf(
 const evidence = later(['buyers'], shape({id: slug, condition: oneOf(Object.keys(CONDITIONS).filter(key => key !== 'price')), kind: oneOf(Object.keys(KINDS)), issuer: oneOf(Object.keys(ISSUERS)),
   finding: oneOf(['supports', 'contradicts', 'unclear']), confirmed: flag, disputed: flag, date: day, window: maybe(shape({from: minute, to: minute})), count: maybe(number(1_000_000)), buyers: maybe(number(1_000_000)),
   relationship: text(200, true), reference: text(200, true), note: text(1000, true), access: oneOf(['share', 'private']), replaces: list(slug, 20)}));
-const check = shape({schema: oneOf([SCHEMA]), id: slug, revision: whole(1, 1_000_000), name: text(120), currency: oneOf(['SGD', 'MYR']), sample: flag, structure: oneOf(['assets', 'shares']), usesPremises: flag,
+const check = shape({schema: oneOf([SCHEMA]), id: slug, revision: whole(1, 1_000_000), name: text(120), currency: oneOf(ACCEPTED_CURRENCIES), sample: flag, structure: oneOf(['assets', 'shares']), usesPremises: flag,
   askingCents: cents, capCents: maybe(cents), targetMonths: whole(1, 120), termMonths: maybe(whole(0, 600)),
   channels: list(channel, 8, 1), fixed: list(shape({id: slug, name: text(80), monthlyCents: cents, steps: list(shape({month: whole(2, 120), monthlyCents: cents}), 10)}), 20),
   other: shape({setupCents: cents, workingCapitalCents: cents, exitCents: cents, capexCents: cents, taxCents: cents, debtCents: cents}),
@@ -158,7 +160,7 @@ export function readTool(deal, name, args = {}) {
   } catch (error) { if (!error.code) throw error; return {ok: false, reason: error.code, detail: error.message, ...about}; }
 }
 
-export const money = (value, currency) => value === null ? 'withheld' : (value < 0 ? '−' : '') + {SGD: 'S$', MYR: 'RM'}[currency] + (Math.abs(value) / 100).toLocaleString('en-SG', {minimumFractionDigits: value % 100 ? 2 : 0, maximumFractionDigits: 2});
+const money = (value, symbol) => value === null ? 'withheld' : (value < 0 ? '−' : '') + symbol + (Math.abs(value) / 100).toLocaleString('en-SG', {minimumFractionDigits: value % 100 ? 2 : 0, maximumFractionDigits: 2});
 export const percent = value => value / 100 + '%';
 export function paybackText({month, steadyMonths, reason}) {
   return month !== null ? (steadyMonths ?? month) + ' months' : {'no-price': 'Enter a price', 'no-payback': 'No payback', 'term-ends-first': 'Not before the term ends', 'over-ten-years': 'Over ten years'}[reason];
@@ -166,8 +168,8 @@ export function paybackText({month, steadyMonths, reason}) {
 const plain = value => String(value).replace(/[\r\n]+/g, ' ').replace(/([\\|*_`[\]<>#])/g, '\\$1');
 
 /** What leaves the device when the buyer shares: the result, its sources and the open conditions. Private words are counted and left out. */
-export function brief(deal, today) {
-  const model = modelEconomics(deal), review = assess(deal), cash = value => money(value, deal.currency), kept = deal.evidence.filter(row => row.access === 'private').length;
+export function brief(deal, today, currencies) {
+  const model = modelEconomics(deal), review = assess(deal), cash = value => money(value, currencies[deal.currency].symbol), kept = deal.evidence.filter(row => row.access === 'private').length;
   const named = id => review.conditions.find(row => row.id === id);
   return ['# ' + plain(deal.name) + ' · decision brief', '', ...(deal.sample ? ['**Fictional example.**', ''] : []),
     '**' + {go: 'Go', hold: 'Hold', 'no-go': 'No-go'}[review.decision] + '** under the buyer’s own conditions. Revision ' + deal.revision + ', ' + today + ', calculator ' + CALCULATOR + '.', '',

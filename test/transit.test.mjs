@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
-import {readFileSync, writeFileSync} from 'node:fs';
+import {writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {importVenues} from '../scripts/import-venues.mjs';
-import {workspace} from '../scripts/owners.mjs';
+import {pins, workspace} from '../scripts/owners.mjs';
 import {transitCollection} from '../scripts/transit.mjs';
 import {fixture} from './transit-browser.mjs';
 
@@ -34,6 +34,5 @@ test('service day joins a custom directory without exposing its private columns'
 });
 
 test('the table reader comes from a commit on its owner’s main branch, whatever is checked out',()=>{
-  const [,commit]=/SHEETS = '([a-f0-9]{40})'/.exec(readFileSync(new URL('../scripts/transit.mjs',import.meta.url),'utf8'));
-  execFileSync('git',['-C',join(workspace,'agentic-sheets'),'merge-base','--is-ancestor',commit,'refs/remotes/origin/main']);
+  execFileSync('git',['-C',join(workspace,'agentic-sheets'),'merge-base','--is-ancestor',pins['agentic-sheets'],'refs/remotes/origin/main']);
 });

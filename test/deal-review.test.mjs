@@ -6,10 +6,12 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {assess} from '../src/deal-evidence.mjs';
 import {modelEconomics} from '../src/deal-model.mjs';
-import {brief, changeDeal, compareOptions, dealTools, readDeal, readTool, reprice, reviewEvidence} from '../src/deal-review.mjs';
+import {ACCEPTED_CURRENCIES, brief, changeDeal, compareOptions, dealTools, readDeal, readTool, reprice, reviewEvidence} from '../src/deal-review.mjs';
 import {blankDeal, dealDispatcher, openDossier, sampleDeal} from '../scripts/deal-review.mjs';
 import {serveDeal} from './fixtures/routes-server.mjs';
-import {root} from '../scripts/owners.mjs';
+import {currencyTable, root} from '../scripts/owners.mjs';
+
+const currencies = await currencyTable();
 
 const change = (deal, changes, evidence = []) => changeDeal(deal, {revision: deal.revision, evidence, changes: Object.entries(changes).map(([input, value]) => ({input, value}))});
 const proof = (id, condition, issuer, more = {}) => ({id, condition, kind: 'document', issuer, finding: 'supports', confirmed: true, disputed: false, date: '2026-12-20', window: null, count: null, buyers: null, relationship: '', reference: '', note: '', access: 'share', replaces: [], ...more});
@@ -113,7 +115,7 @@ test('an observed conversion keeps its own window, and private counts stay priva
   assert.deepEqual(rates({everything: true}), {'seller-sales-claim': null, noon: 750, evening: 0, empty: null});
   assert.deepEqual(rates({}), {'seller-sales-claim': null, noon: 750, evening: null, empty: null});
   assert.deepEqual(reviewEvidence(deal).evidence.find(row => row.id === 'evening').withheld, ['buyers', 'count', 'window']);
-  const words = brief(deal, '2026-12-25');
+  const words = brief(deal, '2026-12-25', currencies);
   assert.match(words, /estimated from 1,000 people a day and 3\.5% buying, giving 35 sales a day\. This is an estimate/);
   assert.match(words, /`noon`.*counted 40, of whom 3 bought from 2026-12-20 12:00 to 2026-12-20 12:30/); assert.doesNotMatch(words, /counted 25/);
   assert.deepEqual(modelEconomics(deal), modelEconomics(estimated(sampleDeal())), 'a count never changes an input by itself');
@@ -202,7 +204,7 @@ test('V4 fixture: a visit keeps its scope, a contrary visit stays visible and a 
   const row = review.evidence.find(item => item.id === 'frontage-count');
   assert.deepEqual([row.limits, row.relationship, row.count], ['Covers only the time it was observed.', 'Paid by the seller', 41]);
   assert.deepEqual(modelEconomics(deal), modelEconomics(sampleDeal()), 'a count never changes an input by itself');
-  assert.match(brief(deal, '2026-12-25'), /`brochure`[\s\S]*`frontage-count`.*relationship: Paid by the seller/);
+  assert.match(brief(deal, '2026-12-25', currencies), /`brochure`[\s\S]*`frontage-count`.*relationship: Paid by the seller/);
   // A later record can replace an earlier one, which stays in the file.
   const resolved = change(deal, {}, [proof('recount', 'cash', 'independent', {kind: 'observation', confirmed: false, window: {from: '2026-12-21T12:00', to: '2026-12-21T18:00'}, replaces: ['frontage-count']})]);
   assert.equal(reviewEvidence(resolved).evidence.find(item => item.id === 'frontage-count').replacedBy, 'recount');
@@ -288,7 +290,16 @@ test('the dossier file is private, survives a damaged write and refuses unsafe p
 test('a new deal starts empty and on hold, and tools refuse unknown names', () => {
   const deal = blankDeal(), model = modelEconomics(deal);
   assert.deepEqual([assess(deal).decision, model.scenarios.base.payback.reason, model.breakEven.reason], ['hold', 'no-price', 'no-positive-contribution']);
-  assert.doesNotMatch(brief(deal, '2026-12-25'), /undefined|NaN|null/);
+  assert.doesNotMatch(brief(deal, '2026-12-25', currencies), /undefined|NaN|null/);
   assert.equal(readTool(deal, 'constructor').reason, 'unknown-tool');
   assert.equal(readTool(deal, 'review_business_evidence', {condition: 'toString'}).reason, 'unknown-condition');
+});
+
+test('amounts use the shared currency table, and every accepted currency keeps whole cents', async () => {
+  assert.deepEqual(ACCEPTED_CURRENCIES.map(code => [code, currencies[code].symbol, currencies[code].decimals]), [['SGD', 'S$', 2], ['MYR', 'RM', 2]]);
+  const ringgit = change(sampleDeal(), {currency: 'MYR'});
+  assert.match(brief(ringgit, '2026-12-25', currencies), /Asking price: RM/); assert.doesNotMatch(brief(ringgit, '2026-12-25', currencies), /S\$/);
+  assert.throws(() => change(sampleDeal(), {currency: 'EUR'}), {code: 'invalid-deal'}, 'a currency in the table is accepted only when this product lists it');
+  const {server, url} = await serveDeal(await openDossier(null, {start: () => ringgit}));
+  try { assert.equal((await (await fetch(url + '/deal/state')).json()).symbol, 'RM'); } finally { server.close(); }
 });

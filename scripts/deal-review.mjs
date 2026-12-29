@@ -6,7 +6,7 @@ import {pathToFileURL} from 'node:url';
 import {brief, changeDeal, compareOptions, dealTools, readDeal, readTool, reprice, reviewEvidence} from '../src/deal-review.mjs';
 import {CONDITIONS, ISSUERS, KINDS, assess} from '../src/deal-evidence.mjs';
 import {modelEconomics} from '../src/deal-model.mjs';
-import {databaseModule, root} from './owners.mjs';
+import {currencyTable, databaseModule, root} from './owners.mjs';
 
 const KEEP = 20, MAX_BODY = 262_144;
 const today = () => new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Singapore'});
@@ -44,8 +44,8 @@ export async function openDossier(filename = null, {start = blankDeal, create = 
 /** Stands in for a dossier that could not be opened, so the tab gives the reason and never an empty deal. */
 export const closedDossier = error => { const refuse = async () => { throw error; }; return {saved: true, read: refuse, write: refuse}; };
 
-function view({current: deal, earlier}, saved) {
-  return {deal, saved, economics: modelEconomics(deal), assessment: assess(deal), options: compareOptions(deal), evidence: reviewEvidence(deal, {everything: true}).evidence, brief: brief(deal, today()),
+function view({current: deal, earlier}, saved, currencies) {
+  return {deal, saved, symbol: currencies[deal.currency].symbol, economics: modelEconomics(deal), assessment: assess(deal), options: compareOptions(deal), evidence: reviewEvidence(deal, {everything: true}).evidence, brief: brief(deal, today(), currencies),
     last: earlier.length ? reprice(earlier.at(-1), deal) : null, labels: {issuers: ISSUERS, kinds: KINDS, conditions: Object.fromEntries(Object.entries(CONDITIONS).map(([id, row]) => [id, row.name]))}};
 }
 
@@ -53,7 +53,7 @@ function view({current: deal, earlier}, saved) {
 export function dealRoutes(own) {
   // The example is a separate review in memory. Opening it never touches the deal, and closing it brings the deal back.
   let example = null;
-  const shown = async () => { const from = example ?? own; return {...view(await from.read(), from.saved), example: Boolean(example)}; };
+  const shown = async () => { const from = example ?? own; return {...view(await from.read(), from.saved, await currencyTable()), example: Boolean(example)}; };
   // A window left on the other review must not save into this one.
   const current = async body => {
     if (Boolean(body.example) !== Boolean(example)) fail('stale-revision', example ? 'The example is open in another window.' : 'The example has been closed.');
