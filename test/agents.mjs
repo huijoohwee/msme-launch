@@ -5,7 +5,7 @@ import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 import {prepareOwners, root} from '../scripts/owners.mjs';
 import {fixtureEdition} from './fixtures/edition.mjs';
 import {board} from '../src/launches.mjs';
-import {READ_ONLY_ANNOTATIONS} from '../src/routes.mjs';
+import {READ_ONLY_ANNOTATIONS} from '../src/agent-tools.mjs';
 
 prepareOwners();
 const snapshot = await fixtureEdition();

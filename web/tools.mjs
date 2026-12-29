@@ -7,7 +7,7 @@ import identity from 'route-identity';
 import network from 'edition-streets';
 import {indexRouting} from 'street-routing';
 import {createMapPlaces} from '../src/map-places.mjs';
-import {READ_ONLY_ANNOTATIONS, bindRoutes, directoryTool, journeysTool, listingTool, placeTools, planningAreasTool} from '../src/routes.mjs';
+import {READ_ONLY_ANNOTATIONS, bindRoutes, directoryTool, journeysTool, listingTool, placeTools, planningAreasTool} from '../src/agent-tools.mjs';
 
 export function register(host, snapshot) {
   const boundaryIndex = typeof createSgPlanningAreaIndex === 'function' ? createSgPlanningAreaIndex(directory.areas) : null;

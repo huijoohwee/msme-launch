@@ -9,7 +9,7 @@ import {bindDirectory} from '../scripts/gateway.mjs';
 import {createMcpRuntime, parseMcpArgs} from '../scripts/mcp.mjs';
 import {runQuery} from '../scripts/query.mjs';
 import {MODERN_PROTOCOL_VERSION, createMsmeMcpDispatcher} from '../src/mcp-protocol.mjs';
-import {READ_ONLY_ANNOTATIONS, SERVER_VERSION, mcpTools} from '../src/routes.mjs';
+import {READ_ONLY_ANNOTATIONS, SERVER_VERSION, mcpTools} from '../src/agent-tools.mjs';
 import {board, filterListings, sortListings} from '../src/launches.mjs';
 import {phraseFilters} from '../src/phrase.mjs';
 import {queryPlanningAreas, planningAreasResourcePayload} from '../src/planning-areas.mjs';
