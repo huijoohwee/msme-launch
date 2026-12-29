@@ -20,7 +20,7 @@ export function mountDealPanel(page) {
   const $ = id => page.querySelector('#deal-' + id);
   const VERDICT = {go: 'Go', hold: 'Hold', 'no-go': 'No-go'}, WORD = {passed: 'Settled', open: 'Open', failed: 'Failed', 'not applicable': 'Not applicable'}, FINDING = {supports: 'Supports', contradicts: 'Contradicts', unclear: 'Unclear'};
   let state, busy = false;
-  const money = value => value === null ? 'Withheld' : (value < 0 ? '−' : '') + {SGD: 'S$', MYR: 'RM'}[state.deal.currency] + (Math.abs(value) / 100).toLocaleString('en-SG', {minimumFractionDigits: value % 100 ? 2 : 0, maximumFractionDigits: 2});
+  const money = value => value === null ? 'Withheld' : (value < 0 ? '−' : '') + state.symbol + (Math.abs(value) / 100).toLocaleString('en-SG', {minimumFractionDigits: value % 100 ? 2 : 0, maximumFractionDigits: 2});
   const payback = ({month, steadyMonths, reason}) => month !== null ? (steadyMonths ?? month) + ' months' : {'no-price': 'Enter a price', 'no-payback': 'No payback', 'term-ends-first': 'Not before the term ends', 'over-ten-years': 'Over ten years'}[reason];
   const channelName = id => state.deal.channels.find(row => row.id === id)?.name ?? id;
   const percent = value => value / 100 + '%', people = value => value.toLocaleString('en-SG') + ' people a day';
