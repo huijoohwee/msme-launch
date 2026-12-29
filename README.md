@@ -136,6 +136,18 @@ The file is readable only by your user account and is not encrypted. It keeps th
 - One process can use the chat records at a time. A second one starts without them and gives the reason in the Chat tab.
 - A deal file that cannot be read is never replaced. The Deal tab gives the reason.
 
+## See public posts about a place
+
+Run `npm run dev`, open **Listings** and choose the **Social** tab. It opens on public food posts from Singapore or Malaysia over the last 30 days, as a grid of pictures with the most reactions first. Open a listing and choose **Social posts** to search for that place over the past year. Select a picture to read the post, then open it on its own site.
+
+- **Sources.** Bluesky's public post search and Mastodon's public hashtags. Neither needs an account, a key or a fee. TikTok, Instagram, YouTube and Reddit do, so the tab only links to a search there.
+- **Numbers.** Each badge adds likes, reposts and replies. Neither network reports views. Posts that stand out are in colour. The line above the grid gives the number they reached.
+- **What leaves this computer.** The local server sends the words and hashtags listed under the grid, and each network sees this computer's address. Opening the tab sends fixed words about food. A place's name is sent only when you choose that place. Stall registrations are never searched, because a registered name can be a person's name.
+- **What stays.** Results and pictures are held in memory until `npm run dev` stops. The browser contacts no outside host. The public site has no Social tab, and the agent tools cannot read these posts.
+- **Limits.** A post can match a name and be about another place, and the tab says so when nothing in it names the area. Reactions are not footfall or sales, and few posts does not mean few customers. Do not use them as evidence in a deal review.
+
+`npm run check:social` checks the tab in a browser with made-up posts. The search itself lives in `agentic-gateway` as `connectors/social-posts`. Set `MSME_GATEWAY_DIR=/absolute/checkout` to try a gateway change before its commit is pinned.
+
 ## Publish a concierge listing
 
 1. A founder can open **Prepare a launch brief**, choose a free launch or an Opening Pack, and download the details for their curator. The brief is prepared on the device. The operator receives it through an agreed private channel.

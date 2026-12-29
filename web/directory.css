@@ -3,6 +3,7 @@
 @import 'chat-theme';
 @import 'tools-theme';
 @import 'deal-theme';
+@import 'social-theme';
 
 .shop-mark { font-weight:650; pointer-events:none }
 .row .listing-meta { margin-bottom:.35rem }
