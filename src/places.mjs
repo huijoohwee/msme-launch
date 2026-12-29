@@ -28,7 +28,7 @@ const read = (name, title, description, properties, required = []) => Object.fre
 // The tool registry adds the shared read-only annotations.
 export const placeTools = Object.freeze([
   read('search_pois', 'Search Places',
-    'Find up to ten places by category, area or phrase, or list the places nearest a [longitude, latitude] point. An area is a Singapore planning area, a listed neighbourhood or a Malaysian state. Malaysian map places need a state or a point. Distances are straight lines. Every place carries its source, date and verification status.',
+    'Find up to ten places by category, area or phrase, or list the places nearest a [longitude, latitude] point. An area is a Singapore planning area, a listed neighbourhood or a Malaysian state. Malaysian map places need a state or a point, and their category can be a group from inspect_coverage, such as food-court or grocery. Distances are straight lines. Every place carries its source, date and verification status.',
     {category: label, area: label, phrase: {type: 'string', maxLength: 200},
       point: {type: 'array', items: {type: 'number'}, minItems: 2, maxItems: 2},
       limit: {type: 'integer', minimum: 1, maximum: PLACE_LIMIT}}),
@@ -92,13 +92,20 @@ export function createPlaces({listings, stallStatus = null, sources = [], day, d
     if (point !== undefined && !validPoint(point)) return {ok: false, reason: 'invalid-coordinates'};
     if (point !== undefined && !distanceMeters) return {ok: false, reason: 'distance-unavailable'};
     const own = labels();
-    const parsed = phrase ? phraseFilters(phrase, {...own, areas: [...own.areas, ...await stateWords()]}) : {category: '', area: '', query: ''};
+    const words = [...own.areas, ...await stateWords()];
+    const read = categories => phrase ? phraseFilters(phrase, {categories, areas: words}) : {category: '', area: '', query: ''};
+    const parsed = read(own.categories);
     const filters = {category: category || parsed.category, area: area || parsed.area, query: parsed.query};
     const state = await stateNamed(filters.area);
     if (state) filters.area = state;
     const common = {ok: true, filters, order: point ? 'distance' : 'name', editionDay: day};
     const containing = point && index ? index.lookupPoint(point) : null;
     const stateHere = point && index && !containing && mapPlaces ? await mapPlaces.lookupRegion(point) : null;
+    if (stateHere || state && point === undefined) {
+      // Malaysian map places have groups, so “food courts in Johor” filters by the group.
+      const grouped = read([...own.categories, ...(await mapPlaces.groups()).map(group => group.label)]);
+      Object.assign(filters, {category: category || grouped.category, query: grouped.query});
+    }
     if (stateHere) {
       const found = await mapPlaces.near(point, {limit, category: filters.category, query: filters.query, region: filters.area});
       return {...common, basis: await mapBasis(), regionsRead: found.regionsRead, unlocated: 0, withheld, coverage: 'inside',
@@ -179,7 +186,8 @@ export function createPlaces({listings, stallStatus = null, sources = [], day, d
     const found = await mapPlaces.inRegion(state), source = await mapPlaces.source(), counts = new Map();
     for (const row of found.rows) counts.set(row[2], (counts.get(row[2]) ?? 0) + 1);
     const categories = [...counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
-    return {ok: true, area: state, editionDay: day, regionsRead: found.regionsRead, admitted: found.total, unlocated: 0, withheld: null,
+    const groups = (await mapPlaces.groups()).map(({id, label, tags}) => ({id, label, admitted: tags.reduce((sum, tag) => sum + (counts.get(tag) ?? 0), 0)}));
+    return {ok: true, area: state, editionDay: day, regionsRead: found.regionsRead, admitted: found.total, unlocated: 0, withheld: null, groups,
       kinds: [{...(await mapBasis())[0], admitted: found.total, unlocated: 0}],
       categories: categories.slice(0, NAMED_CATEGORIES).map(([name, admitted]) => ({name, label: plainCategory(name), admitted, unlocated: 0})),
       categoriesOmitted: Math.max(0, categories.length - NAMED_CATEGORIES), recordDates: {earliest: source.asOf, latest: source.asOf},

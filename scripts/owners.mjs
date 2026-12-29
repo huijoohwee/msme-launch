@@ -69,6 +69,14 @@ export async function currencyTable() {
   return (await ownerImport('agentic-sheets','sheets/schema.mjs')).CURRENCIES;
 }
 
+/** Gateway's place groups, each with the OpenStreetMap tags it covers. The Malaysian view carries them to every reader. */
+export async function placeGroups() {
+  for (const path of ['connectors/open-data-http.mjs','connectors/osm-businesses.mjs']) extractAsset('agentic-gateway',path);
+  const {OSM_BUSINESS_CATEGORIES} = await ownerImport('agentic-gateway','connectors/osm-businesses.mjs');
+  return Object.entries(OSM_BUSINESS_CATEGORIES).map(([id,{label,tags}]) =>
+    ({id, label, tags:Object.entries(tags).flatMap(([key,values]) => values.map(value => key + ':' + value))}));
+}
+
 export function prepareVenueOwners(includePlanning=true) {
   if (includePlanning) for (const path of planningAssets) extractAsset('agentic-geo',path);
   extractAsset('agentic-geo','src/local-poi.mjs');

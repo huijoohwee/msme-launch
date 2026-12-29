@@ -4,7 +4,7 @@ import {existsSync} from 'node:fs';
 import {mkdir, mkdtemp, readFile, rename, rm, writeFile} from 'node:fs/promises';
 import {dirname, join} from 'node:path';
 import {ID_SHARDS, VIEW_SCHEMA, idShard} from '../src/map-places.mjs';
-import {ownerFile, ownerImport, pins, root} from './owners.mjs';
+import {ownerFile, ownerImport, pins, placeGroups, root} from './owners.mjs';
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const DATASET = 'my-osm-poi';
@@ -21,8 +21,8 @@ export function projectPoiPart(collection, centroid) {
   });
 }
 
-/** parts: the dataset's verified files. regionNames: source code to state name, as recorded by the dataset. */
-export async function writeMapView({manifest, parts, centroid, states}, directory) {
+/** parts: the dataset's verified files. groups: the place groups a reader can filter by. */
+export async function writeMapView({manifest, parts, centroid, states, groups = []}, directory) {
   await mkdir(directory, {recursive:true});
   const tiles = new Map(), ids = new Set(), coarse = new Map(), regions = [], codes = new Map();
   let count = 0;
@@ -74,20 +74,21 @@ export async function writeMapView({manifest, parts, centroid, states}, director
   await save('states', states);
   const idFiles = await Promise.all(shards.map((shard, i) => save('ids-' + i, shard)));
   const sha256 = await save('index', {schema:VIEW_SCHEMA, count, withheld:manifest.review.withheldCount, attribution:manifest.attribution,
-    regions, parts:detail, mediumParts, overviewParts, idsSha256:digest(idFiles.join('\n'))});
+    regions, groups, parts:detail, mediumParts, overviewParts, idsSha256:digest(idFiles.join('\n'))});
   return {sha256, count, attribution:manifest.attribution, offline:['index.json', ...overviewParts.map(({id}) => id + '.json')]};
 }
 
 /** Built once for each pinned manifest and kept in the cache. Returns the folder and its summary. */
 export async function mapView(data, cache = join(root, '.cache/map-places')) {
-  const key = data.manifestSha256(DATASET).slice(0, 20) + '-' + digest(VIEW_SCHEMA + pins['agentic-geo'] + writeMapView + projectPoiPart).slice(0, 8);
+  const groups = await placeGroups();
+  const key = data.manifestSha256(DATASET).slice(0, 20) + '-' + digest(VIEW_SCHEMA + JSON.stringify(groups) + pins['agentic-geo'] + writeMapView + projectPoiPart).slice(0, 8);
   const directory = join(cache, key), receipt = join(directory, 'view.json');
   if (!existsSync(receipt)) {
     const {featureCentroid} = await ownerImport('agentic-geo', 'src/boundaries.mjs');
     await mkdir(dirname(directory), {recursive:true});
     const stage = await mkdtemp(directory + '.');
     try {
-      const summary = await writeMapView({manifest:data.manifest(DATASET), parts:data.parts(DATASET), centroid:featureCentroid,
+      const summary = await writeMapView({manifest:data.manifest(DATASET), parts:data.parts(DATASET), centroid:featureCentroid, groups,
         states:JSON.parse(await readFile(ownerFile('agentic-geo', 'data/my/administrative/states.json'), 'utf8'))}, join(stage, 'my-poi'));
       await writeFile(join(stage, 'view.json'), JSON.stringify(summary));
       try { await rename(stage, directory); } catch (error) { if (!['EEXIST','ENOTEMPTY'].includes(error.code)) throw error; }

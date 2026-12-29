@@ -5,6 +5,8 @@ import {mkdtemp, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createMapPlaces} from '../src/map-places.mjs';
+import {createPlaces} from '../src/places.mjs';
+import {placeGroups} from '../scripts/owners.mjs';
 import {intersection, selectPoiRows} from '../web/malaysia-poi.mjs';
 import {validMalaysiaPoi, readMalaysiaSelections, writeMalaysiaSelections} from '../web/malaysia-saved.mjs';
 
@@ -47,6 +49,30 @@ test('the view reader finds places by point, state, words and ID, and says what 
     assert.equal((await places.get('osm-way-3')).name, 'Menara'); assert.equal(await places.get('osm-node-9'), null); assert.equal(await places.get('../index'), null);
     assert.equal(await places.lookupRegion([103.7,1.5]), 'Johor'); assert.equal(await places.lookupRegion([2,48]), null);
     assert.equal(await places.inRegion('Atlantis'), null);
+  } finally { await rm(directory, {recursive:true, force:true}); }
+});
+test('Malaysian places filter by Gateway’s groups on every surface', async () => {
+  const groups = await placeGroups(), directory = await mkdtemp(join(tmpdir(), 'msme-map-groups-'));
+  assert.deepEqual(groups.find(({id}) => id === 'food-court'), {id:'food-court', label:'Food courts', tags:['amenity:food_court']});
+  try {
+    const kinds = ['amenity:food_court','shop:bakery','shop:pastry','amenity:cafe','amenity:parking'];
+    const features = kinds.map((category, i) => ({id:'osm-node-' + (i+1), properties:{name:'Place ' + (i+1), category, sourceArea:{state:'Johor'}}, geometry:{type:'Point', coordinates:[103.7+i/1000,1.5]}}));
+    await writeMapView({manifest:{review:{featureCount:5, withheldCount:0}, attribution:{source:'Test map', asOf:'2026-01-01', licence:'Test only', credit:'© Test'}},
+      parts:[{part:{region:'MY01', featureCount:5}, data:{type:'FeatureCollection', features}}], centroid:null, states:{}, groups}, directory);
+    const distanceMeters = (a, b) => Math.hypot(a[0]-b[0], a[1]-b[1]) * 111_000;
+    const mapPlaces = createMapPlaces({readJson:async name => JSON.parse(await readFile(join(directory, name), 'utf8')), createBoundaryIndex:() => ({lookupPoint:() => ({name:'Johor'})}), distanceMeters});
+    const places = createPlaces({listings:[], day:'2026-12-30', distanceMeters, mapPlaces, planningAreas:{boundaryIndex:{lookupPoint:() => null, list:() => []}}});
+    const found = async query => (await places.search_pois(query)).places.map(row => row.id);
+    for (const category of ['food-court','Food courts','food court']) assert.deepEqual(await found({area:'Johor', category}), ['osm-node-1'], category);
+    assert.deepEqual(await found({area:'Johor', category:'bakery'}), ['osm-node-2','osm-node-3'], 'a group covers all its tags');
+    assert.deepEqual(await found({area:'Johor', category:'shop:bakery'}), ['osm-node-2'], 'a full tag stays exact');
+    assert.deepEqual(await found({area:'Johor', category:'cafes'}), ['osm-node-4']); assert.deepEqual(await found({area:'Johor', category:'parking'}), ['osm-node-5']);
+    assert.deepEqual(await found({phrase:'food courts in Johor'}), ['osm-node-1']); assert.deepEqual(await found({point:[103.7,1.5], phrase:'bakeries and sweets'}), ['osm-node-2','osm-node-3']);
+    const {groups:counted, categories} = await places.inspect_coverage({area:'Johor'});
+    assert.deepEqual(counted.filter(row => row.admitted).map(({id, admitted}) => [id, admitted]), [['cafe',1],['food-court',1],['bakery',2]]);
+    assert.equal(categories.length, 5, 'exact tags are still listed');
+    const [row] = selectPoiRows([[['osm-node-1','A','amenity:food_court',102,3]]], [[101,2],[103,4]], undefined, 1, groups);
+    assert.deepEqual([row.category, row.summary], ['Food courts','OpenStreetMap · amenity:food_court']);
   } finally { await rm(directory, {recursive:true, force:true}); }
 });
 test('selected Malaysian POIs survive device storage with invalid entries discarded', () => {

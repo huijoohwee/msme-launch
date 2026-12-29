@@ -23,8 +23,8 @@ function moduleBytes(file) {
   return readFileSync(ownerFile(owner,path));
 }
 function stage() {
-  for (const name of ['open-data-sg-rail','open-data-catalog','open-data-http'])
-    extractAsset('agentic-gateway','connectors/'+name+'.mjs');
+  const rail=['open-data-sg-rail.mjs','open-data-sg-rail-stations.json','open-data-catalog.mjs','open-data-http.mjs'];
+  for (const name of rail) extractAsset('agentic-gateway','connectors/'+name);
   const dest=join(root,'.cache','owners','transit',sha(JSON.stringify(modules)));
   mkdirSync(dest,{recursive:true});
   const paths={};
@@ -40,8 +40,7 @@ function stage() {
     if (sha(bytes)!==digest) throw Error('Transit owner digest mismatch for '+file);
     put(file.split('/').at(-1),bytes);
   }
-  for (const name of ['open-data-sg-rail','open-data-catalog','open-data-http'])
-    put(name+'.mjs',readFileSync(ownerFile('agentic-gateway','connectors/'+name+'.mjs')));
+  for (const name of rail) put(name,readFileSync(ownerFile('agentic-gateway','connectors/'+name)));
   put('core.mjs',readFileSync(ownerFile('agentic-geo','src/core.mjs')));
   return paths;
 }

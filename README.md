@@ -222,10 +222,10 @@ The four place reads below live in `src/places.mjs`. Every place carries its kin
 
 | Tool | Profiles | Inputs and result |
 |---|---|---|
-| `search_pois` | `all`, `places` | Optional `category`, `area`, `phrase`, `point` (`[lng, lat]`) and `limit` (`1..10`). With a point, lists the nearest places by straight line and names the planning area. `area` accepts a published label or a planning area. States how many matching places have no location. `area` also accepts a Malaysian state. Malaysian map places are read by state or by a point there, so an answer without either says they were not searched. A centre matched by a stall name lists that stall. |
+| `search_pois` | `all`, `places` | Optional `category`, `area`, `phrase`, `point` (`[lng, lat]`) and `limit` (`1..10`). With a point, lists the nearest places by straight line and names the planning area. `area` accepts a published label or a planning area. States how many matching places have no location. `area` also accepts a Malaysian state. Malaysian map places are read by state or by a point there, so an answer without either says they were not searched. There, `category` also accepts a place group from Agentic Gateway by ID or name, such as `food-court`. A full tag, such as `shop:bakery`, stays exact. A centre matched by a stall name lists that stall. |
 | `get_poi` | `all`, `places` | Required `id` of a launch, centre, stall registration or Malaysian map place. Returns each field with its source and date, and names the missing ones. |
 | `compare_pois` | `all`, `places` | Required `ids`, two to four. Returns the same fields side by side with no score or ranking. |
-| `inspect_coverage` | `all`, `places` | Optional `area` or Malaysian state. Returns each kind of record with its source, licence and counts, then categories, record dates and known gaps. `withheld` is a count on a local host and `null` in the browser or for one area. |
+| `inspect_coverage` | `all`, `places` | Optional `area` or Malaysian state. Returns each kind of record with its source, licence and counts, then categories, record dates and known gaps. A Malaysian state also lists its place groups with counts. `withheld` is a count on a local host and `null` in the browser or for one area. |
 
 #### Rehearse the place chat
 

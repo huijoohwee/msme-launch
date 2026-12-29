@@ -1,5 +1,5 @@
 // The view is generated from the pinned shared edition. Fetch only parts intersecting the camera.
-import {VIEW_SCHEMA, idShard} from '../src/map-places.mjs';
+import {VIEW_SCHEMA, groupOf, idShard} from '../src/map-places.mjs';
 const indexUrl = new URL('./my-poi/index.json', import.meta.url);
 const cache = new Map(), boundaries = new WeakMap();
 let indexPromise;
@@ -22,21 +22,22 @@ function part(id) {
   }
   return cache.get(id);
 }
-const listing = ([id, name, category, x, y]) => ({id, name, category, area:'Malaysia', coords:[x,y], summary:'OpenStreetMap · ' + category});
+// The category filter offers the group, as in “Food courts”. The summary keeps the exact tag.
+const listing = ([id, name, category, x, y], groups) => ({id, name, category:groupOf(groups, category)?.label ?? category, area:'Malaysia', coords:[x,y], summary:'OpenStreetMap · ' + category});
 /** One file of the view, for the browser tools. */
 export const readView = name => part(name.replace(/\.json$/, ''));
 /** One place by its ID, so a link from chat or an agent opens it wherever the map is. */
 export async function loadMalaysiaPlace(id) {
   const data = await index(), at = (await part('ids-' + idShard(id)))[id];
   const row = at === undefined ? null : (await part(data.parts[at].id)).find(item => item[0] === id);
-  return row ? listing(row) : null;
+  return row ? listing(row, data.groups) : null;
 }
 export function intersection(a, b) {
   const west = Math.max(a[0][0], b[0][0]), south = Math.max(a[0][1], b[0][1]);
   const east = Math.min(a[1][0], b[1][0]), north = Math.min(a[1][1], b[1][1]);
   return west <= east && south <= north ? [[west,south],[east,north]] : null;
 }
-export function selectPoiRows(parts, bounds, accepts = () => true, limit = 180) {
+export function selectPoiRows(parts, bounds, accepts = () => true, limit = 180, groups = []) {
   const [[west,south],[east,north]] = bounds;
   const cells = new Map();
   for (const rows of parts) for (const [id,name,category,x,y] of rows) {
@@ -46,7 +47,7 @@ export function selectPoiRows(parts, bounds, accepts = () => true, limit = 180) 
     const row = Math.min(11, Math.floor((y-south) / Math.max(north-south, 1e-9) * 12));
     const key = row * 15 + col;
     if (!cells.has(key)) cells.set(key, []);
-    cells.get(key).push(listing([id, name, category, x, y]));
+    cells.get(key).push(listing([id, name, category, x, y], groups));
   }
   const result = [];
   for (let i = 0; result.length < limit; i++) {
@@ -78,7 +79,7 @@ export async function loadMalaysiaPoi(bounds, feature, zoom = 10) {
     const parts = [];
     for (let i = 0; i < selected.length; i += 8)
       parts.push(...await Promise.all(selected.slice(i, i+8).map(({id}) => part(id))));
-    return selectPoiRows(parts, bounds, accepts);
+    return selectPoiRows(parts, bounds, accepts, undefined, data.groups);
   }
   try {
     let rows = await readParts(selected);
