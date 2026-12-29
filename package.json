@@ -43,7 +43,7 @@
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "1.32.1",
-    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/6c354126987fcebaa91c1af6924b364aa0856e49",
+    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/4f8c63eed16184541a5c1793e8615f95f5e88e44",
     "esbuild": "0.25.12",
     "maplibre-gl": "6.4.1",
     "playwright-core": "1.62.1",
