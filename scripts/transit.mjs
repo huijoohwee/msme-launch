@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import {mkdirSync,readFileSync,readdirSync,renameSync,writeFileSync} from 'node:fs';
 import {dirname,join} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {ownerFile,root,workspace,extractAsset} from './owners.mjs';
+import {ownerFile,ownerImport,root,workspace,extractAsset} from './owners.mjs';
 import {validDay,singaporeDay} from '../src/launches.mjs';
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -108,16 +108,12 @@ export async function connectTransit(project,option,read) {
   return {...project,network,paths,walkSpeed:transitAssumptions.walkMetersPerMinute};
 }
 
-// A stop-only exchange keeps the on-device point reader independent of venue and timetable data.
-export function transitCollection(network) {
+// A stop-only exchange keeps the on-device point reader independent of venue and timetable data. Geo owns its format.
+export async function transitCollection(network) {
   if (!network) throw Error('Choose a transit source for the stop export');
-  const {kind,credit,routes,stops,serviceDate}=network;
-  const result={type:'FeatureCollection',attribution:credit,
-    transit:{schema:'transit-stops/v1',kind,routes,...(serviceDate?{serviceDate}:{})},
-    features:stops.map(({id,name,coords,codes})=>({type:'Feature',id,
-      properties:{name,category:'Transit',codes},geometry:{type:'Point',coordinates:coords}}))};
-  if (Buffer.byteLength(JSON.stringify(result))>=500000) throw Error('Stop exchange exceeds byte budget');
-  return result;
+  extractAsset('agentic-geo','src/transit-stops.mjs');
+  const {writeTransitStops}=await ownerImport('agentic-geo','src/transit-stops.mjs');
+  return writeTransitStops(network);
 }
 
 // Rehydrate the reviewed model without re-reading or re-matching source downloads.

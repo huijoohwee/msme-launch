@@ -104,7 +104,7 @@ The map and list work offline once the local service worker finishes installing.
   Live, frequency, flex, cross-stop transfer, fare and accessibility data are outside this importer.
 - **Exports.** The default handoff adds the network and a nullable nearest-stop link per venue. Use the receipt digest
   to import it into a new private database. The separate `--stops` output carries stop points, source credit and
-  ordered routes in `transit-stops/v1`. Graph resolves route segments. Commerce searches direct distances for up to
+  ordered routes in `transit-stops/v1`, written by Agentic Geo. Graph resolves route segments. Commerce searches direct distances for up to
   250 stops in a 64 KiB file. Neither output includes the raw timetable. Keep all local data outside Git.
 - **Replay.** With the linked rail review open, run `node test/transit-browser.mjs http://127.0.0.1:4179` using
   the actual loopback port. The default `check:transit` uses a fictional local service day and private test venues.
