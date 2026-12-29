@@ -18,7 +18,7 @@ function addTab(previous, {key, label, icon, cls, load}) {
   return {page, get content() { return shown; }};
 }
 
-/** The tabs for what npm run dev serves beside the site: public social posts, the place chat, the agent tools and the private deal review. */
+/** The tabs for what npm run dev serves beside the site: public social posts, the place chat, the agent tools, local prospects and the private deal review. */
 export function addServiceTabs(previous, options) {
   const social = addTab(previous, {key: 'social', label: 'Social', icon: 'Share2', cls: 'social-posts',
     load: page => import('social-panel').then(({mountSocialPanel}) => mountSocialPanel(page, options))});
@@ -26,7 +26,9 @@ export function addServiceTabs(previous, options) {
     load: page => import('chat-panel').then(({mountChatPanel}) => mountChatPanel(page, options))});
   const tools = addTab(chat.page, {key: 'agent-tools', label: 'Tools', icon: 'Plug', cls: 'agent-tools',
     load: page => import('tools-panel').then(({mountToolsPanel}) => mountToolsPanel(page))});
-  addTab(tools.page, {key: 'deal', label: 'Deal', icon: 'FileText', cls: 'deal-review',
+  const prospects = addTab(tools.page, {key: 'prospects', label: 'Prospects', icon: 'LocateFixed', cls: 'prospects',
+    load: page => import('prospects-panel').then(({mountProspectsPanel}) => mountProspectsPanel(page, options))});
+  addTab(prospects.page, {key: 'deal', label: 'Deal', icon: 'FileText', cls: 'deal-review',
     load: page => import('deal-panel').then(({mountDealPanel}) => mountDealPanel(page))});
-  return {placeChanged: () => social.content?.placeChanged()};
+  return {placeChanged() { social.content?.placeChanged(); prospects.content?.placeChanged(); }};
 }

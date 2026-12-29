@@ -8,6 +8,7 @@ Discover independent Singapore openings on a dated board and on one local map wi
 | Local map, chat and agent tools | Everything above plus reviewed Singapore hawker centres, stall registrations and unverified Malaysian map places. Stays on your computer. |
 | Curator’s import | Checks a venue, stall or transit file and prepares it for Agentic Data. |
 | Private deal review | Test the price of a small business, record evidence and see which conditions are still open. Runs on one computer. See [Review a deal](#review-a-deal-privately). |
+| Local prospects | Find nearby businesses whose public map record has gaps, check them and prepare a call. Runs on one computer. See [Find local prospects](#find-local-prospects). |
 | Singapore–Malaysia POI agent | Read-only tools find and compare places and show coverage gaps. Checking evidence for a purchase is still proposed. See the [product specification](prd-tad-adr-mvp-gtm-msme-launch.md). |
 
 The [source ledger](docs/data-sources.md) records reviewed inputs, source licences and candidate datasets for both countries.
@@ -129,12 +130,12 @@ The file is readable only by your user account and is not encrypted. It keeps th
 
 ### Where private records are kept
 
-`npm run dev` keeps chat records and your deal in `~/.agentic/private/msme-launch/`, in `chat-log/` and `deals/deal.json`. Only your user account can read the folder. It is outside every repository and is not encrypted. `agentic-database` owns the folder and the file handling.
+`npm run dev` keeps chat records, your deal and your prospects in `~/.agentic/private/msme-launch/`, in `chat-log/`, `deals/deal.json` and `prospects/prospects.json`. Only your user account can read the folder. It is outside every repository and is not encrypted. `agentic-database` owns the folder and the file handling.
 
 - A linked worktree previews unfinished code, so it keeps nothing and says so when it starts.
 - `npm run dev -- --unsaved` keeps nothing for that run. `MSME_PRIVATE_ROOT=/absolute/folder` moves the whole folder.
 - One process can use the chat records at a time. A second one starts without them and gives the reason in the Chat tab.
-- A deal file that cannot be read is never replaced. The Deal tab gives the reason.
+- A deal or prospects file that cannot be read is never replaced. Its tab gives the reason.
 
 ## See public posts about a place
 
@@ -147,6 +148,22 @@ Run `npm run dev`, open **Listings** and choose the **Social** tab. It opens on 
 - **Limits.** A post can match a name and be about another place, and the tab says so when nothing in it names the area. Reactions are not footfall or sales, and few posts does not mean few customers. Do not use them as evidence in a deal review.
 
 `npm run check:social` checks the tab in a browser with made-up posts. The search itself lives in `agentic-gateway` as `connectors/social-posts`. Set `MSME_GATEWAY_DIR=/absolute/checkout` to try a gateway change before its commit is pinned.
+
+## Find local prospects
+
+Run `npm run dev`, open **Listings** and choose the **Prospects** tab. Pick a kind of business and a place: the middle of the map, the place you have open, or a Singapore planning area. It works wherever OpenStreetMap has businesses, including Malaysia.
+
+- **Search.** The list shows businesses whose public OpenStreetMap record lacks a website, phone number, opening hours, address, order link or social page. Records updated in the last three years come first, then the most gaps, then the nearest. Known chains are left out unless you include them. A small chain that is not marked as one can still appear.
+- **Score.** Each item has fixed points in [`src/prospects.mjs`](src/prospects.mjs). The score is the share held among the items that could be answered. Photos, reviews and owner replies are not on the record, so they count only after you check them.
+- **Gaps are questions.** A gap means the record lacks the item. The business may have it. It becomes a confirmed gap only when you answer it under **What you checked**.
+- **Neighbours.** Each gap shows how many of the ten nearest businesses of the same kind list that item.
+- **Who is closest.** A grid of 25 points across one kilometre shows how many businesses of the same kind are closer in a straight line. It is not a search ranking. No free source gives search positions, ratings or reviews, so the tab does not show them.
+- **Follow up.** **Save** keeps a stage, a private note and your answers in [the private folder](#where-private-records-are-kept). **Download the brief** makes one page for the call, without your note or stage. Nothing here contacts a business. Check the rules on marketing calls and messages first.
+- **What leaves this computer.** The local server sends the place, rounded to about 100 metres, the distance and the kind of business to the public Overpass search service. Opening a business sends its map ID and position. The service sees this computer's address. The browser contacts no outside host, and the public site has no Prospects tab.
+
+To let an MCP host search, use `npm run --silent prospects -- --mcp`. It offers `find_prospects`, `audit_prospect` and `map_prospect_reach`, all read-only. They cannot read your list. The tools at `/mcp` do not include them.
+
+`npm run check:prospects` checks the tab in a browser with made-up businesses. The search lives in `agentic-gateway` as `connectors/osm-businesses`. Results carry [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and the ODbL. Review its share-alike terms before publishing a list.
 
 ## Publish a concierge listing
 

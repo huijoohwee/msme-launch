@@ -26,6 +26,7 @@ The rail model averages matched exit coordinates and estimates rides, boarding a
 - When an edition includes saved OpenStreetMap-derived walking paths, it carries their attribution separately. The public branch's [walking-path input](../data/walks.json) is empty in this checkout. Local venue and transit review uses bundled geometry and direct-distance estimates.
 
 - The local edition's **Social** tab reads public posts from [Bluesky](../README.md#see-public-posts-about-a-place) and Mastodon while a reader looks at them. Authors keep the rights to their posts. The posts are never saved, published, exported or added to a dataset, and each one links to its original.
+- The local edition's [**Prospects** tab](../README.md#find-local-prospects) reads named businesses from the live OpenStreetMap record through the public Overpass service, under the [Open Database Licence](https://opendatacommons.org/licenses/odbl/1-0/). Results stay in memory for an hour. Only a business someone saves is kept, as its ID, name, kind, address and position in a private file. Nothing joins the edition or a dataset. A missing item is a gap in the record, not a finding about the business.
 
 ## Street networks
 

@@ -30,7 +30,8 @@ const landing = location.hash ? null : rows.find(row => row.id === snapshot.land
 mountInfoPanel(snapshot);
 // A server that answers chat, social posts, the agent tools and the deal review says so in the build data. On a phone the panel covers the map, so a map link closes it.
 const serviceTabs = snapshot.services ? addServiceTabs($('shortlist'), {onMap: () => { if (phone.matches) listingView.closePanel(); },
-  place: () => rows.find(row => row.id === listingView.currentId) ?? rows.find(row => row.id === state.selected)}) : null;
+  place: () => rows.find(row => row.id === listingView.currentId) ?? rows.find(row => row.id === state.selected),
+  centre: () => mapSession.camera()?.center ?? null}) : null;
 const reachPanel = Object.assign(el('div', 'Loading travel-time controls…', 'transit-filter'), {hidden: true});
 let reachView, routeRevision = 0, sinceDay = '', groupIds = null, panelShown = false;
 $('filters').after(reachPanel);

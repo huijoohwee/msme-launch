@@ -52,6 +52,9 @@ Use the deterministic read-only MCP, WebMCP, or CLI tools so agent answers match
   `stall-registration` is an address record, not proof of trading. A `map-place` is an unverified
   OpenStreetMap contribution in Malaysia. Only a launch may be called approved. Name a state such
   as Johor, or give a point, to search Malaysia, and state the `regionsRead`.
+- **Prospects (`npm run --silent prospects -- --mcp`):** A separate read-only server with
+  `find_prospects`, `audit_prospect` and `map_prospect_reach` over the live OpenStreetMap record. Call
+  a missing item a question to check, never a fact. Reach is straight-line distance, not a search rank.
 - **Closed public intake (`/launch`):** Public submission returns `concierge-only` until pilot
   gates pass. Never fabricate public intake endpoints.
 
