@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
+import {readFileSync, readdirSync} from 'node:fs';
 import {after, before, test} from 'node:test';
 import {placeSearch, socialRoutes, standOut, TOPICS} from '../scripts/social-posts.mjs';
 import {withHost} from '../scripts/edition.mjs';
+import {extractAsset, ownerImport} from '../scripts/owners.mjs';
 
 const phrases = row => placeSearch(row).queries.map(({phrase, words = []}) => [phrase, ...words].join(' + '));
 const centre = name => ({id: 'centre', name, area: 'Outram'});
@@ -38,11 +40,17 @@ test('posts stand out at a round number that a few of them reach', () => {
 });
 
 const post = {id: 'bluesky-1', network: 'bluesky', url: 'https://social.example/1', text: 'Laksa at Maxwell Food Centre', author: {name: 'A', handle: '@a'},
-  postedAt: '2026-12-01T00:00:00Z', likes: 6, reposts: 0, replies: 0, reactions: 6, picture: {url: 'https://social.example/a.jpg', kind: 'photo', alt: ''}};
-const asked = [], fetched = [];
+  postedAt: '2026-12-01T00:00:00Z', likes: 6, reposts: 0, replies: 0, reactions: 6, picture: {url: 'https://social.example/a.jpg', kind: 'video', alt: ''}, clip: {url: 'https://social.example/a.m3u8'}};
+const asked = [], fetched = [], played = [];
 const connector = {
-  async search(query) { asked.push(query); if (query.queries[0].phrase === 'Broken One Food Centre') throw Error('secret detail'); return {posts: [post, {...post, id: '2', text: 'Hawker lunch', picture: null}], networks: [{network: 'bluesky', label: 'Bluesky', status: 'ok'}, {network: 'mastodon', label: 'Mastodon', status: query.tags.length ? 'ok' : 'not-asked'}]}; },
+  async search(query) { asked.push(query); if (query.queries[0].phrase === 'Broken One Food Centre') throw Error('secret detail'); return {posts: [post, {...post, id: '2', text: 'Hawker lunch', picture: null, clip: null}], networks: [{network: 'bluesky', label: 'Bluesky', status: 'ok'}, {network: 'mastodon', label: 'Mastodon', status: query.tags.length ? 'ok' : 'not-asked'}]}; },
   async thumbnail(url) { fetched.push(url); return {type: 'image/webp', bytes: new Uint8Array([1, 2])}; },
+  async clip(url, {range}) {
+    played.push([url, range]);
+    if (url.endsWith('.m3u8')) return {type: 'application/vnd.apple.mpegurl', parts: [{url: 'https://social.example/0.ts', seconds: 6}, {url: 'https://social.example/gone.ts', seconds: 4.5}]};
+    if (url.endsWith('/gone.ts')) throw Error('secret detail');
+    return {type: 'video/mp2t', status: range ? 206 : 200, length: 3, contentRange: range ? 'bytes 0-2/9' : null, body: new Response(new Uint8Array([1, 2, 3])).body};
+  },
   links: text => [{label: 'TikTok', url: 'https://social.example/?q=' + text}],
   hashtag: tag => tag.toLowerCase().replaceAll(' ', ''),
   mentions: (text, [term]) => text.toLowerCase().includes(term.toLowerCase()),
@@ -69,6 +77,31 @@ test('a place is found by its ID, so no other words can leave this computer', as
   assert.equal((await fetch(base + '/social/picture/' + '0'.repeat(32))).status, 404);
   assert.deepEqual(fetched, ['https://social.example/a.jpg']);
   assert.equal((await (await ask({place: 'osm-node-7'})).json()).title, 'Line Clear');
+});
+
+test('a clip is played through this computer, and its playlist names no outside address', async () => {
+  const result = await (await ask({place: 'centre'})).json(), {src} = result.posts[0].clip;
+  assert.match(src, /^\/social\/clip\/[a-f0-9]{32}$/); assert.equal(result.posts[1].clip, null);
+  const reply = await fetch(base + src), lines = (await reply.text()).split('\n');
+  assert.deepEqual([reply.status, reply.headers.get('content-type'), reply.headers.get('cache-control')], [200, 'application/vnd.apple.mpegurl', 'no-store']);
+  assert.deepEqual(lines.filter(line => line.startsWith('#')), ['#EXTM3U', '#EXT-X-VERSION:3', '#EXT-X-PLAYLIST-TYPE:VOD', '#EXT-X-TARGETDURATION:6', '#EXTINF:6.000,', '#EXTINF:4.500,', '#EXT-X-ENDLIST']);
+  const parts = lines.filter(line => line && !line.startsWith('#'));
+  assert.equal(parts.length, 2); assert.ok(parts.every(line => /^\/social\/clip\/[a-f0-9]{32}$/.test(line)));
+  const part = await fetch(base + parts[0], {headers: {Range: 'bytes=0-2'}});
+  assert.deepEqual([part.status, part.headers.get('content-range'), part.headers.get('content-type'), (await part.arrayBuffer()).byteLength], [206, 'bytes 0-2/9', 'video/mp2t', 3]);
+  const gone = await fetch(base + parts[1]); assert.equal(gone.status, 502); assert.equal(await gone.text(), '');
+  await fetch(base + parts[0], {headers: {Range: 'bytes=0-1,3-4'}}).then(answer => answer.arrayBuffer());
+  assert.deepEqual(played.map(([, range]) => range), [undefined, 'bytes=0-2', undefined, undefined], 'only a plain range is passed on');
+  assert.equal((await fetch(base + '/social/clip/' + '0'.repeat(32))).status, 404);
+});
+
+test('no stylesheet here starts a second picture grid or changes the shared one', async () => {
+  for (const file of ['collection-layout.js', 'toolbar-icons.js', 'icons.json']) extractAsset('agentic-design-system', 'site/' + file);
+  const {collectionStyleConflicts} = await ownerImport('agentic-design-system', 'site/collection-layout.js'), web = new URL('../web/', import.meta.url);
+  const sheets = readdirSync(web).filter(name => name.endsWith('.css')).map(name => [name, readFileSync(new URL(name, web), 'utf8')]);
+  assert.ok(sheets.length > 5);
+  for (const [name, css] of sheets) assert.deepEqual(collectionStyleConflicts(css), [], name);
+  assert.doesNotMatch(Object.fromEntries(sheets)['social-posts.css'], /grid-template|aspect-ratio|object-fit|grayscale/);
 });
 
 test('a country search uses fixed words and only posts with pictures', async () => {

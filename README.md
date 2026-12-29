@@ -139,15 +139,16 @@ The file is readable only by your user account and is not encrypted. It keeps th
 
 ## See public posts about a place
 
-Run `npm run dev`, open **Listings** and choose the **Social** tab. It opens on public food posts from Singapore or Malaysia over the last 30 days, as a grid of pictures with the most reactions first. Open a listing and choose **Social posts** to search for that place over the past year. Select a picture to read the post, then open it on its own site.
+Run `npm run dev`, open **Listings** and choose the **Social** tab. It opens on public food posts from Singapore or Malaysia over the last 30 days, as a grid of pictures with the most reactions first. Open a listing and choose **Social posts** to search for that place over the past year. Select a picture to read the post, then open it on its own site. Posts with a video play a silent preview in place while they are in view. **Pause previews** stops them all, and they start paused when your system asks for less motion.
 
 - **Sources.** Bluesky's public post search and Mastodon's public hashtags. Neither needs an account, a key or a fee. TikTok, Instagram, YouTube and Reddit do, so the tab only links to a search there.
 - **Numbers.** Each badge adds likes, reposts and replies. Neither network reports views. Posts that stand out are in colour. The line above the grid gives the number they reached.
 - **What leaves this computer.** The local server sends the words and hashtags listed under the grid, and each network sees this computer's address. Opening the tab sends fixed words about food. A place's name is sent only when you choose that place. Stall registrations are never searched, because a registered name can be a person's name.
-- **What stays.** Results and pictures are held in memory until `npm run dev` stops. The browser contacts no outside host. The public site has no Social tab, and the agent tools cannot read these posts.
+- **Previews.** A clip plays through the local server. A Bluesky clip shows its first 12 seconds at the smallest size. A Mastodon clip loops in full. Most food posts are photos or links, so a search may have no clip. A browser that cannot play a clip shows its picture.
+- **What stays.** Results, pictures and clip addresses are held in memory until `npm run dev` stops. The browser contacts no outside host. The public site has no Social tab, and the agent tools cannot read these posts.
 - **Limits.** A post can match a name and be about another place, and the tab says so when nothing in it names the area. Reactions are not footfall or sales, and few posts does not mean few customers. Do not use them as evidence in a deal review.
 
-`npm run check:social` checks the tab in a browser with made-up posts. The search itself lives in `agentic-gateway` as `connectors/social-posts`. Set `MSME_GATEWAY_DIR=/absolute/checkout` to try a gateway change before its commit is pinned.
+`npm run check:social` checks the tab in a browser with made-up posts. The grid, its tiles and the previews come from `agentic-design-system`, and `npm run check` refuses a stylesheet here that changes them. The search itself lives in `agentic-gateway` as `connectors/social-posts`. Set `MSME_GATEWAY_DIR=/absolute/checkout` to try a gateway change before its commit is pinned.
 
 ## Find local prospects
 
