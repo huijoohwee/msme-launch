@@ -56,7 +56,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   const args=process.argv.slice(2,stops?-1:undefined);
   if (args.length>3) throw Error('Unexpected argument');
   const result = await importVenues(args[0],args[1],undefined,args[2]);
-  const json=JSON.stringify(stops ? (await import('./transit.mjs')).transitCollection(result.network) : result.featureCollection);
+  const json=JSON.stringify(stops ? await (await import('./transit.mjs')).transitCollection(result.network) : result.featureCollection);
   console.error(JSON.stringify({...result.provenance, excluded:result.excluded,...(stops?{
     scope:'transit-stops/v1',pointCount:result.network.stops.length,outputBytes:Buffer.byteLength(json),
     outputSha256:createHash('sha256').update(json).digest('hex'),
