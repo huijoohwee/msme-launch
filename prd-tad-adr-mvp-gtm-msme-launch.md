@@ -1,20 +1,20 @@
 ---
 title: "MSME Launch — Acquisition diligence for online and offline MSMEs"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.38.0"
-revision: "0.38.0"
+version: "0.39.0"
+revision: "0.39.0"
 date: "2026-12-28"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "MSME Launch product owner"
 continuity_id: "PRD-TAD-ADR-MSME-LAUNCH-001"
-prior_revision: "0.37.0"
-prd_revision: "0.38.0"
-tad_revision: "0.38.0"
-adr_revision: "0.38.0"
-mvp_revision: "0.38.0"
-gtm_revision: "0.38.0"
-grounding_revision: "0.38.0"
+prior_revision: "0.38.0"
+prd_revision: "0.39.0"
+tad_revision: "0.39.0"
+adr_revision: "0.39.0"
+mvp_revision: "0.39.0"
+gtm_revision: "0.39.0"
+grounding_revision: "0.39.0"
 local_rung: "spec-complete"
 delivered_rung: "spec-complete"
 lifecycle_status: "proposed"
@@ -230,7 +230,7 @@ flowchart LR
 
 | Command | After the change |
 |---|---|
-| `npm run dev` | Serves the one local edition on port 4179 from committed pins, with the Chat, Tools and Deal tabs in the panel and the agent tools at `/mcp`. The public output has none of them. `--configure` saves a private street file and nothing else. A custom venue file is refused, because chat and the agent tools could not match that map. |
+| `npm run dev` | Serves the one local edition on port 4179 from committed pins, with the Social, Chat, Tools, Prospects and Deal tabs in the panel and the agent tools at `/mcp`. The public output has none of them. `--configure` saves a private street file and nothing else. A custom venue file is refused, because chat and the agent tools could not match that map. |
 | `npm run build`, `npm run preview` | Build and serve the public output. |
 | `npm run place-chat -- --script` | Plays the chat demo in the terminal on fictional places. The chat page itself is the Chat tab on port 4179 and has no server of its own. |
 | `npm run mcp`, `npm run query` | Read the local edition. `--live`, `--sample`, `--edition`, `MSME_EDITION` and the `edition` input are refused with the reason. This is a breaking change to the tools, so raise the version to 0.3.0. |
@@ -381,6 +381,7 @@ flowchart LR
 | A14 · Publish by filter and default to local | One rule decides what leaves the computer, and forgetting to set it publishes nothing. Publishing every openly licensed record was rejected: open data terms do not settle consent, OpenStreetMap share-alike duties or personal names in registrations. Revisit per source after a rights and privacy review. |
 | A15 · Keep fictional businesses in tests | A fictional fallback hides missing data and reads like an answer. Stopping with a clear message is safer. Cost: a first run needs access to Agentic Data, and the public demo site has no successor. Revisit if a prospect needs a hosted demonstration. |
 | A16 · Keep the venue review layout | It already handles the larger set, the listings panel, travel times and Malaysian areas on phone and desktop. Keeping both layouts was rejected because every fix must be made twice. Undo by reverting that step alone. Revisit if buyers cannot find the launch board in the first trial. |
+| A17 · Prospect from the open map record, on one computer | A curator or adviser needs businesses to approach, and most have gaps on their public record. OpenStreetMap is free and covers both countries. It has no ratings, reviews or search positions, and paid sources break the $0 cap. A missing item stays a question until a person confirms it. Prospects are private leads and never join the edition. Revisit if fewer than half of the checked gaps prove real. |
 
 ## MVP
 
@@ -392,6 +393,7 @@ flowchart LR
 | R-MY · Malaysian pilot | After source review, select one bounded locality and a small category sample. Reuse the shared edition and existing map/list path. Cap import size and record excluded or ambiguous matches. | Verify map, offline list and MCP agree on IDs, attribution and unverified status. Check sampled locations and document coverage gaps. Hold public commercial listings until rights and independent evidence are reviewed. |
 | R-RT · Street journeys | One Singapore locality, walking only, up to five reviewed venues and one network file under 500,000 bytes. Obtain the extract only after its source and rights are reviewed. | V5 passes. Three routes are walked and compared with the computed line and time. Record mismatches before wider coverage. |
 | R-WA · Place chat | Offline first. Up to two local build days, three authored modules, fictional places and no provider call. Built on 25 December 2026. Invited testing on a test number needs separate approval. | V6 passes offline and the demo below runs in the Chat tab of `npm run dev`. |
+| R-PR · Local prospects | One tab, one connector and no paid call. Built on 28 December 2026. The person decides whom to contact, and nothing is sent. | V8 passes. Then check 20 listed gaps by phone or on site and record how many are real. |
 | R-ED · One edition | Five steps in order, each landing separately, at $0 and with no publication of new records. See [the steps](#one-edition--steps). | V7 passes. The public site still shows approved launches only. |
 | R4 · Future community contributions | Defer until private reviews show that field checks produce useful, verifiable findings and a curator can handle permissions, review and disputes. Start with invited contributors checking a narrowly defined public POI fact. | Trial evidence must show dated observations with known scope, screened for duplication and source relationships, correctable by the affected party and retractable. Reassess capacity and privacy before expanding collection or visibility. |
 
@@ -404,6 +406,7 @@ flowchart LR
 | V5 · Journeys | Totals equal the drawn line within 1 m. The map, list and MCP agree on IDs, seconds and basis. Test a barrier, a one-way passage, stairs avoidance, a place off the network, an unreachable place and an area without data. Journeys work offline after first load, on a 360 px phone and by keyboard. Record query time on a named phone against a proposed 200 ms target. Initial load stays within budget with routing closed. |
 | V6 · Place chat | The scripted conversation returns the same IDs, order, metres and seconds as the map, list and MCP. A repeated message gets one reply. Test an unknown phrase, a pin outside coverage, a place with no location, an outdated list, a withdrawn place, “Ask a person”, “Stop”, a closed window and a used-up allowance. Every place reply states its basis, date and sample or verification status. No external call or private dossier read occurs, and no pin remains after the answer. With `--store`, the same cases pass from the file. Kill the process while it handles a message and while it sends, then restart: the first is answered once and the second is never repeated. Search the raw file for deleted text and numbers. |
 | V7 · One edition | Ask the same questions, at least ten, of the map, list, chat, MCP and command line, covering each record kind, an empty area and an unknown ID. IDs, order, counts, verification and digest agree. Scan the public output for local records and expect none. Remove access to Agentic Data: the local commands stop with the reason and the public output still builds. Try each removed switch and expect a refusal. Upgrade a browser holding the previous public edition and a saved shortlist, offline and online. Repeat at 360 px, 1280 px and by keyboard, within the 200,000-byte initial load. |
+| V8 · Local prospects | Unanswered items never lower a score. Only a person’s dated answer confirms a gap. Chains are left out and old records come last. The grid is withheld when a closer business could be missing. The brief and the MCP reads omit private notes. A damaged list is never replaced. The browser contacts no outside host. The public output has no such tab. Repeat at 360 px, 1280 px and by keyboard. |
 
 ### One edition · steps
 
@@ -567,7 +570,9 @@ In the kiosk fixture the open items are **1. Sales and margin evidence**, **2. S
 
 Use the existing registered lane. Keep files under 600 lines, chunks under 500,000 bytes and initial load within 200,000 gzip bytes. Load private review and MCP views on demand. Record runtime verification, release, deployment and demand separately. Require exact candidate, passing checks, publication authority, enforced CSP and confirmed $0 provider cap before deployment. Unknown quota or spend blocks provider effects. Roll back the private feature independently of the existing directory.
 
-Revision 0.38.0 supersedes 0.37.0. It records work landed from 26 to 28 December 2026. The place chat, the agent tools and the private deal review are tabs in the port 4179 panel, and the agent tools answer at `/mcp` there. Chat records and the deal are kept between runs in one private folder, and Agentic Database owns the code that stores them. The Chinatown street network is on the main branch, in this public repository. Its routes have not been walked, and the public output does not use it. The owner pins and the state of the publishing job are brought up to date. Step 5 of R-ED has not started. No real deal, buyer or invited chat tester is recorded.
+Revision 0.39.0 supersedes 0.38.0. It adds local prospecting: decision A17, cycle R-PR and check V8. The search, score, comparison and private list are built, and V8 passes on made-up businesses. No listed gap has been checked with a real business, and no one has been contacted. Whether prospects lead to Opening Packs or paid reviews is unvalidated.
+
+Revision 0.38.0 superseded 0.37.0. It records work landed from 26 to 28 December 2026. The place chat, the agent tools and the private deal review are tabs in the port 4179 panel, and the agent tools answer at `/mcp` there. Chat records and the deal are kept between runs in one private folder, and Agentic Database owns the code that stores them. The Chinatown street network is on the main branch, in this public repository. Its routes have not been walked, and the public output does not use it. The owner pins and the state of the publishing job are brought up to date. Step 5 of R-ED has not started. No real deal, buyer or invited chat tester is recorded.
 
 Revision 0.37.0 superseded 0.36.0. It records step 4 of R-ED as built. `npm run check` refuses a removed switch, a fictional record outside the tests, a place dataset, a second reader or composer, a second layout and a pin that is not on its owner’s main branch. Each rule is broken on purpose in `test/variants.test.mjs`. The commands that opened a custom venue file are gone, so a curator can no longer preview one on the map before it joins Agentic Data. The import still checks it. The records and their digest are unchanged. The source ledger still needs its update, because the parked street lane reserves that file. Step 5 has not started. No published page has changed.
 

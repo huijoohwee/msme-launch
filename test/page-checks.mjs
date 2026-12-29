@@ -2,4 +2,5 @@
 await import('./deal-review-browser.mjs');
 await import('./place-chat-browser.mjs');
 await import('./social-posts-browser.mjs');
+await import('./prospects-browser.mjs');
 await import('./journeys-browser.mjs');

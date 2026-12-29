@@ -21,7 +21,7 @@ try {
     page.on('console', message => { if (message.type() === 'error') problems.push(message.text()); });
     context.on('request', request => { if (/^https?:/.test(request.url()) && !request.url().startsWith(url + '/')) problems.push(request.url()); });
     await visit(page, url);
-    assert.deepEqual(await panel(page).getByRole('tab').allTextContents(), ['Listings', 'Shortlist', 'Social', 'Chat', 'Tools', 'Deal', 'Info']);
+    assert.deepEqual(await panel(page).getByRole('tab').allTextContents(), ['Listings', 'Shortlist', 'Social', 'Chat', 'Tools', 'Prospects', 'Deal', 'Info']);
     await panel(page).getByRole('tab', {name: 'Chat', exact: true}).click();
     await panel(page).getByRole('dialog', {name: 'Chat'}).waitFor();
     const records = page.locator('#chat-records > summary'); await records.click();

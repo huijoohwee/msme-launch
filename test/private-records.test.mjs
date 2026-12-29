@@ -13,7 +13,8 @@ const mode = path => statSync(path).mode & 0o777;
 
 test('the records sit in named folders outside the repository', async () => {
   assert.deepEqual(await privatePaths({}, '/home/me'), {root: '/home/me/.agentic/private', folder: '/home/me/.agentic/private/msme-launch',
-    chat: '/home/me/.agentic/private/msme-launch/chat-log', deals: '/home/me/.agentic/private/msme-launch/deals', deal: '/home/me/.agentic/private/msme-launch/deals/deal.json'});
+    chat: '/home/me/.agentic/private/msme-launch/chat-log', deals: '/home/me/.agentic/private/msme-launch/deals', deal: '/home/me/.agentic/private/msme-launch/deals/deal.json',
+    prospects: '/home/me/.agentic/private/msme-launch/prospects/prospects.json'});
   await assert.rejects(privatePaths({MSME_PRIVATE_ROOT: 'here'}), /absolute folder/);
 });
 
@@ -27,7 +28,7 @@ test('a default run keeps chat and deal records privately, and writes no deal un
   const dir = folder(t), options = {checkout: root, env: {MSME_PRIVATE_ROOT: dir}}, paths = await privatePaths(options.env);
   const first = await openRecords({}, options);
   assert.deepEqual([paths.root, paths.folder, paths.chat, paths.deals].map(mode), [0o700, 0o700, 0o700, 0o700]);
-  assert.equal(existsSync(paths.deal), false);
+  assert.equal(existsSync(paths.deal), false); assert.deepEqual([existsSync(paths.prospects), (await first.prospects.read()).current.saved], [false, []]);
   const {current} = await first.dossier.read(); assert.equal((await first.dossier.read()).current.id, current.id, 'an unsaved deal stays the same deal');
   await first.dossier.write(changeDeal(current, {revision: 1, changes: [{input: 'name', value: 'Corner shop'}]}), current);
   assert.equal(mode(paths.deal), 0o600);
@@ -36,6 +37,13 @@ test('a default run keeps chat and deal records privately, and writes no deal un
   assert.deepEqual([second.saved, (await second.dossier.read()).current.name], [null, 'Corner shop']); assert.match(second.chatNote, /another process is using that folder/);
   first.saved.store.close();
   const third = await openRecords({}, options); assert.ok(third.saved); third.saved.store.close();
+});
+
+test('a damaged prospect list is reported and never replaced', async t => {
+  const dir = folder(t), options = {checkout: root, env: {MSME_PRIVATE_ROOT: dir}}, paths = await privatePaths(options.env);
+  mkdirSync(join(paths.folder, 'prospects'), {recursive: true}); writeFileSync(paths.prospects, '{');
+  const {saved, prospects, lines} = await openRecords({}, options); saved.store.close();
+  await assert.rejects(prospects.read(), /could not be read/); assert.match(lines.join('\n'), /Prospects: not opened\. Your saved list could not be read/); assert.equal(readFileSync(paths.prospects, 'utf8'), '{');
 });
 
 test('a damaged default deal is reported and never replaced, and --unsaved writes nothing', async t => {
