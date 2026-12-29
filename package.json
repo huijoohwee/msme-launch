@@ -37,11 +37,13 @@
     "check:prospects": "node test/prospects-browser.mjs",
     "check:journeys": "node test/journeys-browser.mjs",
     "check:edition": "node test/edition-local.mjs && node test/edition-browser.mjs",
-    "check:malaysia-poi": "node test/malaysia-poi-browser.mjs"
+    "check:malaysia-poi": "node test/malaysia-poi-browser.mjs",
+    "predev": "node node_modules/agentic-os/bin/installed-dependencies.mjs",
+    "prepreview": "node node_modules/agentic-os/bin/installed-dependencies.mjs"
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "1.32.1",
-    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/5fcc687ad3845e615f4c403d8bb87a0e69554885",
+    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/cd13cce4ea8f0bc6d15b4a3f5a3311a0ced39c68",
     "esbuild": "0.25.12",
     "maplibre-gl": "6.4.1",
     "playwright-core": "1.62.1",
