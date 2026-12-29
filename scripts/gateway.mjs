@@ -21,14 +21,13 @@ export async function bindDirectory(edition) {
   const {indexRouting} = await ownerImport('agentic-geo', 'src/routing.mjs');
   const {createSgPlanningAreaIndex} = await ownerImport('agentic-geo', 'src/boundaries.mjs');
   const featureCollection = JSON.parse(readFileSync(ownerFile('agentic-geo', 'data/sg/planning-areas/planning-areas.geojson'), 'utf8'));
-  const manifest = JSON.parse(readFileSync(ownerFile('agentic-geo', 'data/sg/planning-areas/manifest.json'), 'utf8'));
   const {walks = [], network = null, privateNetwork = false, submitted = null, mapPlaces = null} = hostOf(edition);
   const launches = edition.listings.filter(row => row.status.kind === 'launch').length;
   return bindRoutes(edition, createResolver, routeIdentity(), {
     walks: editionWalks(walks, edition.listings, decodePolyline6ToLngLatPairs, sphericalDistanceMeters),
     network, privateNetwork, indexRouting, mapPlaces, openStreetMapPointLink,
     distanceMeters: (a, b) => sphericalDistanceMeters(a, b, 6371008.8),
-    planningAreas: {boundaryIndex: createSgPlanningAreaIndex(featureCollection), featureCollection, manifest},
+    planningAreas: {boundaryIndex: createSgPlanningAreaIndex(featureCollection), featureCollection},
     // Local hosts can state how many launch records the curator holds back. Public builds do not carry this count.
     withheld: submitted === null ? null : Math.max(0, submitted - launches),
   });

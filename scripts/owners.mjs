@@ -9,7 +9,7 @@ const common = execFileSync('git', ['rev-parse','--path-format=absolute','--git-
 export const workspace = process.env.MSME_OWNER_ROOT || dirname(dirname(common));
 export const pins = JSON.parse(readFileSync(join(root,'owners.json'),'utf8'));
 const planningAssets = ['src/core.mjs','src/boundaries.mjs','data/sg/planning-areas/planning-areas.geojson',
-  'data/sg/planning-areas/manifest.json'];
+  'data/manifests/sg-planning-areas.json'];
 const assets = {
   'agentic-base': [
     'src/projectors.mjs','src/query.mjs','src/record-links.mjs','src/schema.mjs','src/errors.mjs',
@@ -72,9 +72,9 @@ export function prepareVenueOwners(includePlanning=true) {
 }
 
 export function planningPack() {
-  const pack = path => readFileSync(ownerFile('agentic-geo','data/sg/planning-areas/' + path));
-  const bytes = pack('planning-areas.geojson');
-  if (createHash('sha256').update(bytes).digest('hex') !== JSON.parse(pack('manifest.json')).artifact.sha256)
+  const manifest = JSON.parse(readFileSync(ownerFile('agentic-geo','data/manifests/sg-planning-areas.json')));
+  const bytes = readFileSync(ownerFile('agentic-geo',manifest.path));
+  if (createHash('sha256').update(bytes).digest('hex') !== manifest.sha256)
     throw Error('planning-area-owner-digest-mismatch');
   return JSON.parse(bytes);
 }
