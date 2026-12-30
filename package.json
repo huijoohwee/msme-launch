@@ -13,7 +13,7 @@
     "land": "agentic-os land",
     "end": "agentic-os release-common complete-adlc --apply --timeout-ms=300000",
     "budgets:check": "node scripts/check-budgets.mjs",
-    "check": "node scripts/check-budgets.mjs && node scripts/check-variants.mjs && node --test test/variants.test.mjs test/dev-preview.test.mjs test/malaysia-poi.test.mjs test/venues.test.mjs test/budgets.test.mjs test/url-allowlist.test.mjs test/domain.test.mjs test/edition.test.mjs test/concierge.test.mjs test/phrase.test.mjs test/daily-rebuild.test.mjs test/mcp-parity.test.mjs test/mcp-http.test.mjs test/journeys.test.mjs test/places.test.mjs test/place-agent.test.mjs test/place-chat.test.mjs test/place-chat-restart.test.mjs test/deal-review.test.mjs test/private-records.test.mjs test/prospects.test.mjs test/social-posts.test.mjs && node scripts/build.mjs && node test/agents.mjs && node test/edition-local.mjs",
+    "check": "node scripts/check-budgets.mjs && node scripts/check-variants.mjs && node --test test/variants.test.mjs test/dev-preview.test.mjs test/malaysia-poi.test.mjs test/venues.test.mjs test/budgets.test.mjs test/checks-workflow.test.mjs test/url-allowlist.test.mjs test/domain.test.mjs test/edition.test.mjs test/concierge.test.mjs test/phrase.test.mjs test/daily-rebuild.test.mjs test/mcp-parity.test.mjs test/mcp-http.test.mjs test/journeys.test.mjs test/places.test.mjs test/place-agent.test.mjs test/place-chat.test.mjs test/place-chat-restart.test.mjs test/deal-review.test.mjs test/private-records.test.mjs test/prospects.test.mjs test/social-posts.test.mjs && node scripts/build.mjs && node test/agents.mjs && node test/edition-local.mjs",
     "build": "node scripts/build.mjs",
     "dev": "node scripts/dev.mjs",
     "preview": "node scripts/serve.mjs",
@@ -43,7 +43,7 @@
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "1.32.1",
-    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/e9dc9bc42f6d008d9637d53a544e69b69ff1a57e",
+    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/c2f38b45b9cea1137deb79092a27bbad879c4753",
     "esbuild": "0.25.12",
     "maplibre-gl": "6.4.1",
     "playwright-core": "1.62.1",

@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Enforce shared Agentic OS LAND contract
-        uses: huijoohwee/agentic-os/.github/actions/owner-reuse@e9dc9bc42f6d008d9637d53a544e69b69ff1a57e
+        uses: huijoohwee/agentic-os/.github/actions/owner-reuse@c2f38b45b9cea1137deb79092a27bbad879c4753
         with:
           baseline: 2d1f79f7e3cd1c63275a0b605419e9ec95674813
       - name: Fetch owner repositories at pinned commits
@@ -66,6 +66,10 @@ jobs:
   browser:
     name: Checks / Browser tests
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v4
       - name: Fetch owner repositories at pinned commits
@@ -82,7 +86,19 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run check:browser
+      # A merge normally puts on main exactly the content its pull request already tested. Git's tree ID proves
+      # that. A difference, a failed lookup or any doubt runs the browser tests here as well.
+      - name: Look for this content's passed pull request test
+        id: tested
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          node node_modules/agentic-os/bin/agentic-os-ci-evidence.mjs tree --workflow=.github/workflows/checks.yml
+          "--job=Checks / Browser tests" "--step=Run the browser tests" "--output=$RUNNER_TEMP/tested-tree.json"
+      - name: Run the browser tests
+        if: steps.tested.outputs.reused != 'true'
+        run: npm run check:browser
 
   doctor:
     name: Repository health
