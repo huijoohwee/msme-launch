@@ -1,8 +1,8 @@
 {
   "schema": "msme-launch/shared-data/v2",
-  "revision": "037cc7208818f4b198ddfcf496c07d9ba811bc67",
+  "revision": "49589023eb035d8ef80234c14a61f807692577c8",
   "datasets": {
-    "sg-hawker-centres": {"manifestSha256": "b86ed33ac149fed816ed28ea3a5791c37f815fd945838b1d5752010f1eed0910"},
+    "sg-hawker-centres": {"manifestSha256": "6013f59e9aa0993ed6cdc4de463938f4a5016b6f7b57c91ae521db9c6cd870ce"},
     "my-osm-poi": {"manifestSha256": "0bfbc8d0c92418763b51075f13e3fcdf953bbc3adcc138afb9f8ca1bb30a85a5"}
   }
 }
