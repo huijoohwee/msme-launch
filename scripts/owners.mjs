@@ -30,31 +30,43 @@ const assets = {
 export function ownerFile(owner,path) {
   return resolve(root,'.cache','owners',owner,pins[owner],path);
 }
-export function extractAsset(owner, path) {
-  const repo = join(workspace, owner);
-  const target = ownerFile(owner, path);
-  const bytes = execFileSync('git', ['-C', repo, 'show', pins[owner] + ':' + path], {maxBuffer: 1_000_000});
-  mkdirSync(dirname(target), {recursive: true});
-  if (existsSync(target) && readFileSync(target).equals(bytes)) return true;
-  const stage = target + '.' + process.pid + '.tmp';
-  writeFileSync(stage, bytes);
-  renameSync(stage, target);
-  return true;
+const BATCH = 64;
+/** Reads many files of one commit with one Git process, a batch at a time. Starting one for each file took most of a start. */
+export function* gitFiles(repository, revision, paths) {
+  for (let i = 0; i < paths.length; i += BATCH) {
+    const batch = paths.slice(i, i + BATCH);
+    const output = execFileSync('git', ['-C', repository, 'cat-file', '--batch'], {maxBuffer: BATCH * 1_000_000,
+      input: batch.map(path => revision + ':' + path + '\n').join(''), stdio: ['pipe', 'pipe', 'inherit']});
+    let at = 0;
+    for (const path of batch) {
+      const end = output.indexOf(10, at), size = Number(/^[a-f0-9]+ blob (\d+)$/.exec(output.toString('latin1', at, end))?.[1]);
+      if (!Number.isSafeInteger(size)) throw Error('Pinned file is missing: ' + path + ' at ' + revision.slice(0, 7) + ' in ' + repository);
+      yield [path, output.subarray(end + 1, end + 1 + size)];
+      at = end + 2 + size;
+    }
+  }
 }
+export function extractAssets(owner, paths) {
+  for (const [path, bytes] of gitFiles(join(workspace, owner), pins[owner], paths)) {
+    const target = ownerFile(owner, path);
+    if (existsSync(target) && readFileSync(target).equals(bytes)) continue;
+    mkdirSync(dirname(target), {recursive: true});
+    const stage = target + '.' + process.pid + '.tmp';
+    writeFileSync(stage, bytes);
+    renameSync(stage, target);
+  }
+}
+export const extractAsset = (owner, path) => extractAssets(owner, [path]);
 export function prepareOwners() {
-  for (const [owner, paths] of Object.entries(assets)) {
-    for (const path of paths) extractAsset(owner, path);
-  }
+  for (const [owner, paths] of Object.entries(assets)) extractAssets(owner, paths);
   const {states} = JSON.parse(readFileSync(ownerFile('agentic-geo','data/my/explorer.json')));
-  for (const {name} of states) {
+  extractAssets('agentic-geo', states.flatMap(({name}) => {
     const slug = name.toLowerCase().replaceAll(' ', '-');
-    extractAsset('agentic-geo', 'data/my/administrative/districts/' + slug + '.json');
-    extractAsset('agentic-geo', 'data/my/boundaries/districts/' + slug + '.json');
-    if (['Kuala Lumpur','Labuan','Putrajaya'].includes(name)) continue;
-    for (const part of name === 'Sarawak' ? [slug+'-1',slug+'-2'] : [slug])
-      extractAsset('agentic-geo', 'data/my/constituencies/' + part + '.json');
-    extractAsset('agentic-geo', 'data/my/constituency-boundaries/' + slug + '.json');
-  }
+    const districts = ['data/my/administrative/districts/' + slug + '.json', 'data/my/boundaries/districts/' + slug + '.json'];
+    if (['Kuala Lumpur','Labuan','Putrajaya'].includes(name)) return districts;
+    return [...districts, ...(name === 'Sarawak' ? [slug+'-1',slug+'-2'] : [slug]).map(part => 'data/my/constituencies/' + part + '.json'),
+      'data/my/constituency-boundaries/' + slug + '.json'];
+  }));
 }
 export const ownerImport = (owner,path) => import(pathToFileURL(ownerFile(owner,path)));
 /** Private folders, the revisioned file and the message store. Only a local run with chat or a deal needs them, so no build does. */
@@ -71,18 +83,16 @@ export async function currencyTable() {
 
 /** Gateway's place groups, each with the OpenStreetMap tags it covers. The Malaysian view carries them to every reader. */
 export async function placeGroups() {
-  for (const path of ['connectors/open-data-http.mjs','connectors/osm-businesses.mjs']) extractAsset('agentic-gateway',path);
+  extractAssets('agentic-gateway',['connectors/open-data-http.mjs','connectors/osm-businesses.mjs']);
   const {OSM_BUSINESS_CATEGORIES} = await ownerImport('agentic-gateway','connectors/osm-businesses.mjs');
   return Object.entries(OSM_BUSINESS_CATEGORIES).map(([id,{label,tags}]) =>
     ({id, label, tags:Object.entries(tags).flatMap(([key,values]) => values.map(value => key + ':' + value))}));
 }
 
 export function prepareVenueOwners(includePlanning=true) {
-  if (includePlanning) for (const path of planningAssets) extractAsset('agentic-geo',path);
-  extractAsset('agentic-geo','src/local-poi.mjs');
-  extractAsset('agentic-base','src/record-links.mjs');
-  for (const path of ['connectors/open-data-catalog.mjs','connectors/open-data-http.mjs'])
-    extractAsset('agentic-gateway',path);
+  extractAssets('agentic-geo',[...(includePlanning ? planningAssets : []),'src/local-poi.mjs']);
+  extractAssets('agentic-base',['src/record-links.mjs']);
+  extractAssets('agentic-gateway',['connectors/open-data-catalog.mjs','connectors/open-data-http.mjs']);
 }
 
 export function planningPack() {

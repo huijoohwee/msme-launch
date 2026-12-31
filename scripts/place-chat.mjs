@@ -11,7 +11,7 @@ import {shortDigest} from '../src/edition-name.mjs';
 import {createPlaceAgent} from '../src/place-agent.mjs';
 import {createSelectionLinks} from '../web/selection-link.mjs';
 import {bindDirectory} from './gateway.mjs';
-import {databaseModule, extractAsset, ownerImport, prepareOwners} from './owners.mjs';
+import {databaseModule, extractAssets, ownerImport, prepareOwners} from './owners.mjs';
 
 const SENDER = '6500000001', NUMBER = '100000000000001', ACCOUNT = '200000000000002', PERSON_MS = 24 * 3600_000, QUESTION_MS = 8 * PERSON_MS;
 // What the curator sees of a message that got no automatic reply. A shared pin is named but its coordinates are not kept.
@@ -26,7 +26,7 @@ export const DEMO_PIN = Object.freeze({latitude: 1.285, longitude: 103.83});
 export async function loadChannel(gateway = process.env.MSME_GATEWAY_DIR) {
   const paths = ['whatsapp-interactive', 'whatsapp-webhook', 'whatsapp-cloud', 'message-channel-store', 'message-channel'].map(name => 'connectors/' + name + '.mjs');
   // Only the chat needs these files, so other commands never depend on them.
-  if (!gateway) for (const path of paths) extractAsset('agentic-gateway', path);
+  if (!gateway) extractAssets('agentic-gateway', paths);
   return Object.assign({}, ...await Promise.all(paths.map(path => gateway ? import(pathToFileURL(join(resolve(gateway), path))) : ownerImport('agentic-gateway', path))));
 }
 

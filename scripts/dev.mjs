@@ -24,7 +24,8 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   console.log('Dev checkout: ' + checkout.path + ' @ ' + checkout.revision + (checkout.dirty ? ' (modified)' : ''));
   const {openRecords} = await import('./private-records.mjs');
   const {saved, dossier, chatNote, prospects, lines} = await openRecords(options, {checkout: root}).catch(stop);
-  const {url, services} = await serveDev({inputs: options.inputs, saved, dossier, chatNote, prospects}, Number(process.env.PORT ?? 4179)).catch(error => {
+  const port = Number(process.env.PORT ?? 4179);
+  const {url, services} = await serveDev({inputs: options.inputs, saved, dossier, chatNote, prospects}, port).catch(error => {
     if (error.code !== 'agentic-data-unavailable') throw error;
     stop(error);
   });
@@ -33,4 +34,10 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   if (saved) for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, async () => { await services.close(); process.exit(0); });
   for (const line of ['Agent tools: ' + url + '/mcp', ...lines]) console.log(line);
   console.log('Open venue map: ' + url + '/#map');
+  // Only the usual port cleans up. A preview started before this version leaves no note, and it would hold that port.
+  if (port === 4179) {
+    const {DEV_CACHE, removeOldPreviews} = await import('./serve.mjs');
+    const removed = await removeOldPreviews(DEV_CACHE).catch(error => console.error('Old previews were not removed: ' + error.message));
+    if (removed) console.log('Removed ' + removed + ' old preview' + (removed === 1 ? '' : 's'));
+  }
 }

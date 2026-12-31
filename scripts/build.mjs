@@ -7,7 +7,7 @@ import {dirname,join,relative,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {gzipSync} from 'node:zlib';
 import {formatContentSecurityPolicyHeader} from 'agentic-os/content-security-policy';
-import {extractAsset,ownerFile,ownerImport,planningPack,prepareOwners,root} from './owners.mjs';
+import {extractAssets,ownerFile,ownerImport,planningPack,prepareOwners,root} from './owners.mjs';
 import {editionWalks} from '../web/walks.mjs';
 import {publicEdition} from '../src/edition.mjs';
 import {editionLabel} from '../src/edition-name.mjs';
@@ -28,7 +28,7 @@ export async function buildEdition({edition=null, local=null, dev=false, service
   if (edition && local) throw Error('conflicting-editions');
   if (local && local.scope!=='local') throw Error('Expected a local edition');
   prepareOwners();
-  for (const path of ['site/panel-section.js','site/panel-section.css','site/skills-commands.css']) extractAsset('agentic-design-system',path);
+  extractAssets('agentic-design-system',['site/panel-section.js','site/panel-section.css','site/skills-commands.css']);
   const areas=planningPack();
   const chosen=local ?? edition ?? await launchEdition(), host=hostOf(chosen);
   const staged=local ? await host.transit() : null, credits=local ? venueCredits(host.centres) : [];
