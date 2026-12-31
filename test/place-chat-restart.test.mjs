@@ -31,10 +31,11 @@ test('a handoff and its questions survive a restart, and the curator can still a
 });
 
 test('a stop, the reply count and the time already skipped survive a restart', async t => {
-  const folder = place(t), chat = await start(folder, {monthlyCap: 2});
+  // The cap counts replies in one calendar month, so the clock starts mid-month and half a day later is still in it.
+  const options = {monthlyCap: 2, now: Date.UTC(2026, 0, 15)}, folder = place(t), chat = await start(folder, options);
   await chat.send(text('kopi')); chat.advance(DAY / 2); await chat.send(text('stop'));
   const time = chat.time(); await chat.close();
-  const again = await start(folder, {monthlyCap: 2});
+  const again = await start(folder, options);
   assert.ok(again.time() >= time - 1000);
   assert.equal((await again.send(text('kopi'))).reason, 'stopped');
   const back = await again.send(text('start'));
