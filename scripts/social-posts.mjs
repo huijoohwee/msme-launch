@@ -6,7 +6,7 @@ import {pipeline} from 'node:stream/promises';
 import {pathToFileURL} from 'node:url';
 import {MAP_PLACE_ID} from '../src/map-places.mjs';
 import {hostOf} from './edition.mjs';
-import {extractAsset, ownerImport} from './owners.mjs';
+import {extractAssets, ownerImport} from './owners.mjs';
 
 const MAX_BODY = 2_048, MAX_MEDIA = 900;
 const words = (...texts) => texts.map(text => ({words: text.split(' ')}));
@@ -59,7 +59,7 @@ export function standOut(posts) {
 /** Reads the pinned connector. MSME_GATEWAY_DIR names a checkout to try before its commit is pinned, as it does for the chat. */
 export async function loadSocialPosts(gateway = process.env.MSME_GATEWAY_DIR) {
   const paths = ['connectors/open-data-http.mjs', 'connectors/social-posts.mjs'];
-  if (!gateway) for (const path of paths) extractAsset('agentic-gateway', path);
+  if (!gateway) extractAssets('agentic-gateway', paths);
   const connector = await (gateway ? import(pathToFileURL(join(resolve(gateway), paths[1]))) : ownerImport('agentic-gateway', paths[1]));
   return {...connector.createSocialPosts(), links: connector.socialSearchLinks, mentions: connector.mentions, hashtag: connector.hashtagOf};
 }

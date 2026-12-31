@@ -4,7 +4,7 @@ import {pathToFileURL} from 'node:url';
 import {singaporeDay} from '../src/launches.mjs';
 import {CHECKS, GRID_SIZES, MAX_FOUND, SPANS, auditProspect, prospectBrief, rankProspects, reachRadius} from '../src/prospects.mjs';
 import {MAX_NOTE, STAGES, emptyBook, readBook, removeProspect, saveProspect} from '../src/prospect-book.mjs';
-import {databaseModule, extractAsset, ownerImport, planningPack, prepareOwners, root} from './owners.mjs';
+import {databaseModule, extractAssets, ownerImport, planningPack, prepareOwners, root} from './owners.mjs';
 
 const KEEP = 20, MAX_BODY = 16_384;
 export const RADII = Object.freeze([500, 1000, 2000, 5000]);
@@ -14,7 +14,7 @@ const fail = (code, message, status = 400) => { throw Object.assign(Error(messag
 /** Reads the pinned connector. MSME_GATEWAY_DIR names a checkout to try before its commit is pinned, as it does for the chat. */
 export async function loadBusinesses(gateway = process.env.MSME_GATEWAY_DIR) {
   const paths = ['connectors/open-data-http.mjs', 'connectors/osm-businesses.mjs'];
-  if (!gateway) for (const path of paths) extractAsset('agentic-gateway', path);
+  if (!gateway) extractAssets('agentic-gateway', paths);
   const connector = await (gateway ? import(pathToFileURL(join(resolve(gateway), paths[1]))) : ownerImport('agentic-gateway', paths[1]));
   return {...connector.createOsmBusinesses(), categories: Object.fromEntries(Object.entries(connector.OSM_BUSINESS_CATEGORIES).map(([id, {label}]) => [id, label]))};
 }

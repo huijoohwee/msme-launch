@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import {mkdirSync,readFileSync,readdirSync,renameSync,writeFileSync} from 'node:fs';
 import {dirname,join} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {ownerFile,ownerImport,root,extractAsset} from './owners.mjs';
+import {ownerFile,ownerImport,root,extractAsset,extractAssets} from './owners.mjs';
 import {validDay,singaporeDay} from '../src/launches.mjs';
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -24,7 +24,7 @@ function moduleBytes(file) {
 }
 function stage() {
   const rail=['open-data-sg-rail.mjs','open-data-sg-rail-stations.json','open-data-catalog.mjs','open-data-http.mjs'];
-  for (const name of rail) extractAsset('agentic-gateway','connectors/'+name);
+  extractAssets('agentic-gateway',rail.map(name=>'connectors/'+name));
   const dest=join(root,'.cache','owners','transit',sha(JSON.stringify(modules)));
   mkdirSync(dest,{recursive:true});
   const paths={};

@@ -22,7 +22,7 @@ npm ci
 npm run dev
 ```
 
-Open the printed loopback URL on port 4179, then the printed `/#map` link. Dev serves the one local edition from the commits pinned in `data/shared-data.json` and `owners.json`. It needs the private Agentic Data repository beside this one ([setup](#shared-places)) and stops with the reason when that is missing. Each run builds the current checkout and prints its Git revision, edition day and digest. Settings are shared by this checkout and its worktrees under the primary checkout’s ignored `.cache/msme-dev.json`.
+Open the printed loopback URL on port 4179, then the printed `/#map` link. Dev serves the one local edition from the commits pinned in `data/shared-data.json` and `owners.json`. It needs the private Agentic Data repository beside this one ([setup](#shared-places)) and stops with the reason when that is missing. Each run builds the current checkout and prints its Git revision, edition day and digest. On port 4179 it then removes older previews that no running dev server serves. Settings are shared by this checkout and its worktrees under the primary checkout’s ignored `.cache/msme-dev.json`.
 
 Add a private street network once, then run `npm run dev` without arguments. The map, chat and agent tools all read the same saved setting.
 

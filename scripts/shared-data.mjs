@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {existsSync, mkdirSync, readFileSync, renameSync, writeFileSync} from 'node:fs';
 import {dirname, join, resolve, sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {root, workspace} from './owners.mjs';
+import {gitFiles, root, workspace} from './owners.mjs';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const pinFile = join(root, 'data/shared-data.json');
@@ -38,21 +38,9 @@ export async function openSharedData({pin = sharedPin(), repository = process.en
     return target;
   }
   const extract = path => save(path, git(['show', pin.revision + ':' + path]));
-  /** Copy many data files with one Git process. Starting one for each of 324 files took most of a preview's start-up time. */
   function extractAll(paths) {
     const missing = paths.filter(path => !existsSync(resolve(cache, path)));
-    for (let i = 0; i < missing.length; i += 64) {
-      const batch = missing.slice(i, i + 64);
-      const output = execFileSync('git', ['-C', repository, 'cat-file', '--batch'], {maxBuffer: 64 * 500_000 + 65_536,
-        input: batch.map(path => pin.revision + ':' + path + '\n').join(''), stdio: ['pipe', 'pipe', 'ignore']});
-      let at = 0;
-      for (const path of batch) {
-        const end = output.indexOf(10, at), size = Number(/^[a-f0-9]+ blob (\d+)$/.exec(output.toString('latin1', at, end))?.[1]);
-        if (!Number.isSafeInteger(size)) throw Error('Shared data file is missing: ' + path);
-        save(path, output.subarray(end + 1, end + 1 + size));
-        at = end + 2 + size;
-      }
-    }
+    for (const [path, bytes] of gitFiles(repository, pin.revision, missing)) save(path, bytes);
   }
   const catalog = JSON.parse(readFileSync(extract(CATALOG)));
   const reader = await import(pathToFileURL(extract(READER)));
