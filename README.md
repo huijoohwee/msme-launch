@@ -91,7 +91,7 @@ The existing search and filters narrow the reachable venues and linked registrat
 The map and list work offline once the local service worker finishes installing.
 
 - **Rail estimates.** Use the [LTA station exit file](https://data.gov.sg/datasets/d_b39d3a0871985372d7e1637193335da5/view)
-  accessed on 20 December 2026 under the [Singapore Open Data Licence](https://data.gov.sg/open-data-licence).
+  dated 29 December 2026 under the [Singapore Open Data Licence](https://data.gov.sg/open-data-licence).
   Gateway checks the exact file and uses a reviewed station sequence. The model allows travel both ways.
   Allow four minutes to board, six per change and 35 seconds per stop. Ride speeds are 11 m/s on MRT and 7 m/s on LRT.
   Final walking uses 75 m/min in a straight line up to 1,500 m. Water, entrances and street barriers can invalidate an estimate.
