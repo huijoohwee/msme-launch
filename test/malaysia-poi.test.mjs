@@ -6,9 +6,12 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createMapPlaces} from '../src/map-places.mjs';
 import {createPlaces} from '../src/places.mjs';
-import {placeGroups} from '../scripts/owners.mjs';
+import {extractAsset, ownerImport, placeGroups} from '../scripts/owners.mjs';
 import {intersection, selectPoiRows} from '../web/malaysia-poi.mjs';
 import {validMalaysiaPoi, readMalaysiaSelections, writeMalaysiaSelections} from '../web/malaysia-saved.mjs';
+
+extractAsset('agentic-geo', 'src/malaysia-areas.mjs');
+const {malaysiaState} = await ownerImport('agentic-geo', 'src/malaysia-areas.mjs');
 
 test('project points and polygon representatives with stable IDs', () => {
   const collection = {type:'FeatureCollection',features:[
@@ -38,7 +41,7 @@ test('the view reader finds places by point, state, words and ID, and says what 
     const part = (region, features) => ({part:{region, featureCount:features.length}, data:{type:'FeatureCollection', features}});
     const manifest = {review:{featureCount:3, withheldCount:1}, attribution:{source:'Test map', asOf:'2026-01-01', licence:'Test only', credit:'© Test'}};
     await writeMapView({manifest, parts:[part('MY01', johor), part('MY14', kl)], centroid:null, states:{}}, directory);
-    const read = [], places = createMapPlaces({readJson:async name => { read.push(name); return JSON.parse(await readFile(join(directory, name), 'utf8')); },
+    const read = [], places = createMapPlaces({malaysiaState, readJson:async name => { read.push(name); return JSON.parse(await readFile(join(directory, name), 'utf8')); },
       createBoundaryIndex:() => ({lookupPoint:([x]) => x > 103 ? {name:'Johor'} : null}), distanceMeters:(a, b) => Math.hypot(a[0]-b[0], a[1]-b[1]) * 111_000});
     assert.deepEqual(await places.regions(), ['Johor', 'Kuala Lumpur']);
     const near = await places.near([103.7,1.5], {limit:1});
@@ -49,6 +52,8 @@ test('the view reader finds places by point, state, words and ID, and says what 
     assert.equal((await places.get('osm-way-3')).name, 'Menara'); assert.equal(await places.get('osm-node-9'), null); assert.equal(await places.get('../index'), null);
     assert.equal(await places.lookupRegion([103.7,1.5]), 'Johor'); assert.equal(await places.lookupRegion([2,48]), null);
     assert.equal(await places.inRegion('Atlantis'), null);
+    for (const name of ['kl', 'W.P. Kuala Lumpur', 'Wilayah Persekutuan Kuala Lumpur']) assert.equal((await places.inRegion(name)).region, 'Kuala Lumpur', name);
+    assert.equal(places.regionId('Penang'), 'my-state:pulau-pinang'); assert.equal(places.regionId('Malaysia'), null);
   } finally { await rm(directory, {recursive:true, force:true}); }
 });
 test('Malaysian places filter by Gateway’s groups on every surface', async () => {
@@ -60,7 +65,7 @@ test('Malaysian places filter by Gateway’s groups on every surface', async () 
     await writeMapView({manifest:{review:{featureCount:5, withheldCount:0}, attribution:{source:'Test map', asOf:'2026-01-01', licence:'Test only', credit:'© Test'}},
       parts:[{part:{region:'MY01', featureCount:5}, data:{type:'FeatureCollection', features}}], centroid:null, states:{}, groups}, directory);
     const distanceMeters = (a, b) => Math.hypot(a[0]-b[0], a[1]-b[1]) * 111_000;
-    const mapPlaces = createMapPlaces({readJson:async name => JSON.parse(await readFile(join(directory, name), 'utf8')), createBoundaryIndex:() => ({lookupPoint:() => ({name:'Johor'})}), distanceMeters});
+    const mapPlaces = createMapPlaces({malaysiaState, readJson:async name => JSON.parse(await readFile(join(directory, name), 'utf8')), createBoundaryIndex:() => ({lookupPoint:() => ({name:'Johor'})}), distanceMeters});
     const places = createPlaces({listings:[], day:'2026-12-30', distanceMeters, mapPlaces, planningAreas:{boundaryIndex:{lookupPoint:() => null, list:() => []}}});
     const found = async query => (await places.search_pois(query)).places.map(row => row.id);
     for (const category of ['food-court','Food courts','food court']) assert.deepEqual(await found({area:'Johor', category}), ['osm-node-1'], category);

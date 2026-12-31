@@ -109,7 +109,7 @@ export function createPlaces({listings, stallStatus = null, sources = [], day, d
     if (stateHere) {
       const found = await mapPlaces.near(point, {limit, category: filters.category, query: filters.query, region: filters.area});
       return {...common, basis: await mapBasis(), regionsRead: found.regionsRead, unlocated: 0, withheld, coverage: 'inside',
-        containingArea: {id: 'my-state:' + fold(stateHere).replaceAll(' ', '-'), name: stateHere}, withinKm: found.withinKm, truncated: found.truncated,
+        containingArea: {id: mapPlaces.regionId(stateHere), name: stateHere}, withinKm: found.withinKm, truncated: found.truncated,
         places: found.places.map(({row, meters}) => measured(row, meters))};
     }
     if (state && point === undefined) {

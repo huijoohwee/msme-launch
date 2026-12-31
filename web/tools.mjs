@@ -1,6 +1,7 @@
 import {createResolver} from 'gateway-owner';
 import {openStreetMapPointLink, sphericalDistanceMeters} from 'geo-owner';
 import {createBoundaryIndex, createSgPlanningAreaIndex} from 'boundaries-owner';
+import {malaysiaState} from 'malaysia-areas-owner';
 import directory from 'singapore-directory';
 import walks from 'edition-walks';
 import identity from 'route-identity';
@@ -13,7 +14,7 @@ export function register(host, snapshot) {
   const boundaryIndex = typeof createSgPlanningAreaIndex === 'function' ? createSgPlanningAreaIndex(directory.areas) : null;
   const distanceMeters = (a, b) => sphericalDistanceMeters(a, b, 6371008.8);
   // The same files and the same reader as the local agents, fetched from this site when a question needs them.
-  const mapPlaces = snapshot.mapPlaces ? createMapPlaces({createBoundaryIndex, distanceMeters,
+  const mapPlaces = snapshot.mapPlaces ? createMapPlaces({createBoundaryIndex, malaysiaState, distanceMeters,
     readJson: async name => (await import('./malaysia-poi.mjs')).readView(name)}) : null;
   const api = bindRoutes(snapshot, createResolver, identity, {
     walks,

@@ -19,20 +19,19 @@ export function categoryMatcher(groups, wanted) {
 }
 const byName = new Intl.Collator('en-SG', {usage: 'sort', sensitivity: 'base'});
 
-// The dataset writes federal territories as “W.P. Kuala Lumpur”. People type the plain or the English name.
-const plainRegion = name => name.replace(/^W\.P\. /, '');
-const REGION_ALIASES = Object.freeze({penang: 'Pulau Pinang', malacca: 'Melaka', 'w.p. kuala lumpur': 'Kuala Lumpur', 'w.p. labuan': 'Labuan', 'w.p. putrajaya': 'Putrajaya', kl: 'Kuala Lumpur'});
+/** Short names people type for a state. Agentic Geo resolves them, and the dataset's own spellings, to one state. */
 export const REGION_NAMES = Object.freeze(['Penang', 'Malacca', 'KL']);
 
-/** readJson(name) returns one parsed file of the view. createBoundaryIndex is the shared boundary reader for its states file. */
-export function createMapPlaces({readJson, createBoundaryIndex, distanceMeters, keep = 96}) {
+/** readJson(name) returns one parsed file of the view. createBoundaryIndex and malaysiaState are Agentic Geo's boundary reader and state names. */
+export function createMapPlaces({readJson, createBoundaryIndex, malaysiaState, distanceMeters, keep = 96}) {
+  const canonical = name => malaysiaState(name)?.name ?? name;
   let indexed = null, states = null;
   const lookupRegion = async point => (await (states ??= Promise.resolve(readJson('states.json')).then(createBoundaryIndex)
     .catch(error => { states = null; throw error; }))).lookupPoint(point)?.name ?? null;
   const cache = new Map();
   const index = () => indexed ??= Promise.resolve(readJson('index.json')).then(value => {
     if (value.schema !== VIEW_SCHEMA) throw Error('Unexpected Malaysian map view');
-    return {...value, regions: value.regions.map(item => ({...item, name: plainRegion(item.name)}))};
+    return {...value, regions: value.regions.map(item => ({...item, name: canonical(item.name)}))};
   }).catch(error => { indexed = null; throw error; });
   function file(name) {
     if (!cache.has(name)) {
@@ -51,7 +50,6 @@ export function createMapPlaces({readJson, createBoundaryIndex, distanceMeters, 
     return {id, name, category, area: regions[region]?.name ?? 'Malaysia', coords: [x, y], status: {kind: 'map-place', source: source.source,
       sourceDate: source.asOf, licence: source.licence, verification: 'unverified', visibility: 'local'}};
   }
-  const canonical = name => REGION_ALIASES[fold(name)] ?? name;
   const codeOf = (data, name) => data.regions.findIndex(item => fold(item.name) === fold(canonical(name)));
   const regionsOf = (data, parts) => [...new Set(parts.flatMap(part => part.regions))].map(code => data.regions[code].name).sort();
   const accepts = ({groups}, {category = '', query = ''}, matches = categoryMatcher(groups, category)) => row => matches(row[2]) &&
@@ -59,6 +57,8 @@ export function createMapPlaces({readJson, createBoundaryIndex, distanceMeters, 
 
   return Object.freeze({
     index, lookupRegion, canonical,
+    /** The shared ID of a state, such as my-state:johor. */
+    regionId: name => malaysiaState(name)?.id ?? null,
     async regions() { return (await index()).regions.filter(item => item.code !== 'unassigned').map(item => item.name); },
     /** The groups a search can filter by. */
     async groups() { return (await index()).groups; },
