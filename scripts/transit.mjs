@@ -10,7 +10,7 @@ const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 // The operator may name another folder with MSME_TRANSIT_OWNERS, never other bytes.
 const modules = {
   "agentic-geo/src/transit.mjs": "6dd0292e2a74d3916f8ff91afb19253ef81c6ad9ffecd208f4f7fe767db455c3",
-  "agentic-gateway/connectors/open-data-sg-network.mjs": "0a13ea75becfa2ccbd8c96f66240fa34157f3cae4e177390571739759fd80a4d",
+  "agentic-gateway/connectors/open-data-sg-network.mjs": "40230d9382e6c7361926f31e388dd8c67b7770cbc08d3f89e3e2ed7d6b7c5736",
   "agentic-gateway/connectors/transit-feed.mjs": "259af9dec8b0a191bf7f08c69aeb024dc1a096b76d83d8b329883d6c11d1e61f",
   "agentic-sheets/sheets/csv.mjs": "7661debf1881a7bba00110e249eed2062a08714b2fef3be254537c23919333e5",
   "agentic-design-system/site/transit-control.mjs": "0405d439f2724678ea48e6531e49b7795425b90c2296b7845e7758791395edf9",
