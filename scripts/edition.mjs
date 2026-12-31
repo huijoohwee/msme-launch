@@ -43,9 +43,10 @@ export async function openMapPlaces(data) {
   let prepared = null;
   const view = () => prepared ??= mapView(data).catch(error => { prepared = null; throw error; });
   const {createBoundaryIndex} = await ownerImport('agentic-geo', 'src/boundaries.mjs');
+  const {malaysiaState} = await ownerImport('agentic-geo', 'src/malaysia-areas.mjs');
   const {sphericalDistanceMeters} = await ownerImport('agentic-geo', 'src/core.mjs');
   return {view, places: createMapPlaces({readJson: async name => JSON.parse(await readFile(join((await view()).directory, name), 'utf8')),
-    createBoundaryIndex, distanceMeters: (a, b) => sphericalDistanceMeters(a, b, 6371008.8)})};
+    createBoundaryIndex, malaysiaState, distanceMeters: (a, b) => sphericalDistanceMeters(a, b, 6371008.8)})};
 }
 
 /** Every record on this computer. Stops with the reason when Agentic Data is missing. */

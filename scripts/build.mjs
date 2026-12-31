@@ -118,6 +118,7 @@ export async function buildEdition({edition=null, local=null, dev=false, service
         'geo-routes':ownerFile('agentic-geo','src/routes.mjs'),
         'street-routing':ownerFile('agentic-geo','src/routing.mjs'),
         'boundaries-owner':ownerFile('agentic-geo','src/boundaries.mjs'),
+        'malaysia-areas-owner':ownerFile('agentic-geo','src/malaysia-areas.mjs'),
         ...Object.fromEntries(Object.entries({'shared-profile':'vendor/shared-ui-profile','shared-type':'vendor/typography','graph-profile':'vendor/graph-profile','base-profile':'vendor/base-profile','shared-collection':'collection-layout','shared-panel':'floating-panel','shared-section':'panel-section','shared-panel-tabs':'skills-commands','shared-calendar':'calendar'})
           .map(([key,file])=>[key,ownerFile('agentic-design-system','site/'+file+'.css')]))},
       plugins:[{name:'owner-inputs',setup(ctx){
