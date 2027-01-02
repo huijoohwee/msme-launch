@@ -31,7 +31,7 @@ const defaultClient = new Client({name: 'launch-check-default', version: '1.0'})
 try {
   await defaultClient.connect(new StdioClientTransport({command: process.execPath, args: ['test/fixtures/mcp.mjs'], cwd: root}));
   const {tools} = await defaultClient.listTools();
-  assert.equal(tools.length, 8);
+  assert.equal(tools.length, 9);
   for (const tool of tools) assert.deepEqual(tool.annotations, READ_ONLY_ANNOTATIONS);
 
   const edition = {day: snapshot.day, digest: snapshot.digest};
