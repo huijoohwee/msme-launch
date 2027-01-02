@@ -55,7 +55,7 @@ button:where(:not(.agentic-form-control, .agentic-toolbar-item)) { font:inherit;
 .calendar-day small { font-size:.6rem; line-height:1.05 }
 .calendar-day strong { font-size:.8rem; line-height:1.1; font-variant-numeric:tabular-nums }
 .panel-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 10px 12px }
-.panel-heading h2 { margin:0; font:600 var(--kg-text-lg)/1.25 var(--agentic-font-sans); letter-spacing:-.02em }
+.panel-heading h2 { margin:0 }
 .panel-heading-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px }
 .filters { display:flex; flex-wrap:wrap; gap:8px 12px; padding:0 10px 14px; border-bottom:var(--kg-surface-border) }
 .filters > label, .filter-field { display:grid; min-width:0; gap:4px; font-size:var(--kg-text-xs); font-weight:550; color:var(--kg-text-secondary) }
@@ -63,7 +63,7 @@ button:where(:not(.agentic-form-control, .agentic-toolbar-item)) { font:inherit;
 .row + .row { border-top:var(--kg-surface-border) }
 .row[data-selected] { background:var(--kg-table-row-selected-bg) }
 .row[data-preview]:not([data-selected]) { background:var(--kg-table-row-hover-bg) }
-.row-title { font-size:var(--kg-text-base); letter-spacing:-.015em; font-weight:650; text-decoration:none }
+.row-title { font-size:var(--agentic-font-size-body); font-weight:600; text-decoration:none }
 .row-title:hover { text-decoration:underline }
 .row p { margin:4px 0 8px; color:var(--kg-text-secondary); line-height:1.5 }
 .listing-meta { flex-wrap:wrap; color:var(--kg-text-tertiary); font-size:var(--kg-text-xs) }

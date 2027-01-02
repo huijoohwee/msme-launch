@@ -1,6 +1,6 @@
 .place-chat { overflow:hidden; gap:var(--agentic-menu-gap); padding-block:10px; line-height:1.45 }
 .place-chat p, .place-chat h3 { margin:0; overflow-wrap:anywhere }
-.place-chat h3 { margin-block-start:10px; font:600 var(--kg-text-sm)/1.3 var(--agentic-font-sans) }
+.place-chat h3 { margin-block-start:10px }
 .place-chat .chat-soft, .place-chat small, .chat-message footer { color:var(--kg-text-secondary); font-size:var(--kg-text-xs) }
 #chat-log { flex:1 1 auto; min-block-size:6rem; overflow:auto; overscroll-behavior:contain; display:flex; flex-direction:column; gap:10px; padding-block:4px }
 #chat-log:focus-visible { outline:var(--agentic-control-focus-width) solid var(--agentic-control-focus) }
