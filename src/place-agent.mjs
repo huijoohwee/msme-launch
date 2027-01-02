@@ -230,6 +230,12 @@ export function createPlaceAgent({read, digest, day, sample = false, labels, map
     if (written) return note(turn, written[1]);
     if (PERSON.test(text)) return handoff(turn);
     if (!text || START.test(text)) return welcome(lead);
+    // Demo trigger: ask for the Lark PMFdb overview through the agentic-gateway lark-doc connector.
+    if (/\b(?:lark|feishu|pmf|knowledge|overview)\b/.test(text)) {
+      const found = await read('query_lark_overview', {});
+      if (!found?.ok) return plain('I could not reach the Lark overview right now (' + (found?.reason ?? 'unavailable') + ').', {}, []);
+      return plain('Lark PMFdb overview\n\nDocument: ' + found.documentId + '\nCharacters: ' + found.chars + '\nLines: ' + found.lines + '\n\n' + found.head, {}, []);
+    }
     const nearby = NEAR.test(text); NEAR.lastIndex = 0;
     const parsed = phraseFilters(text.replace(NEAR, ' '), {categories, areas: [...areas, ...states]});
     const words = parsed.query.split(' ').filter(word => word && !FILLERS.has(word));

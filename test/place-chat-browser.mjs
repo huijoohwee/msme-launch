@@ -61,7 +61,7 @@ try {
     assert.ok((await page.locator('#chat button:visible, #chat input:visible').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height))).every(height => height >= 44));
     // The Tools tab shows what an agent connected to the same address would see.
     await panel(page).getByRole('tab', {name: 'Tools', exact: true}).click();
-    const tools = page.locator('#agent-tools'); await tools.getByText('8 tools. Open one to try it.').waitFor();
+    const tools = page.locator('#agent-tools'); await tools.getByText('9 tools. Open one to try it.').waitFor();
     assert.equal(await tools.locator('.tools-address code').textContent(), url + '/mcp');
     const poi = tools.locator('.tools-list > details').filter({has: page.locator('summary code', {hasText: /^get_poi$/})}); await poi.locator('summary').click();
     await poi.getByRole('button', {name: 'Run'}).click();
