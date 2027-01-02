@@ -217,7 +217,7 @@ export async function checkSinceCalendar(browser, url, width) {
   assert.deepEqual(await month.evaluate(node => {
     const css = getComputedStyle(node), width = css.getPropertyValue('--agentic-control-border-width').trim();
     return [css.borderTopWidth, css.outlineWidth, css.outlineOffset, css.boxShadow, width, css.borderTopColor, css.outlineColor];
-  }), ['1px', '1px', '-1px', 'none', '1px', 'rgb(59, 130, 246)', 'rgb(59, 130, 246)']);
+  }), ['1px', '1px', '-1px', 'none', '1px', 'oklch(0.623 0.214 259.815)', 'oklch(0.623 0.214 259.815)']);
   assert.equal(await picker.getByRole('button', {name: '2026-12-03', exact: true}).isDisabled(), true);
   assert.deepEqual(await picker.locator('th').allTextContents(), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
   await mkdir('.cache/checks', {recursive: true});

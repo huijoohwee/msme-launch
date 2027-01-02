@@ -172,7 +172,7 @@ export async function checkVenueReview(browser) {
         await areaButton.click(); await page.keyboard.press('Escape');
         assert.equal(await areaButton.evaluate(node=>document.activeElement===node),true);
         await venuesPanel.getByRole('tab',{name:'Info',exact:true}).click();
-        const spacing=await page.locator('.venue-credit').evaluate(node=>{const body=getComputedStyle(node), header=getComputedStyle(node.parentElement.querySelector('header')), content=getComputedStyle(node.querySelector('.agentic-panel-tab-body')), px=name=>{const token=body.getPropertyValue(name).trim(); return parseFloat(token)*(token.endsWith('rem')?parseFloat(getComputedStyle(document.documentElement).fontSize):1)}; return {left:body.paddingLeft,right:body.paddingRight,headerLeft:header.paddingLeft,headerRight:header.paddingRight,gap:parseFloat(content.gap),token:px('--agentic-menu-gap'),contentLeft:parseFloat(content.paddingLeft),contentRight:parseFloat(content.paddingRight),inset:px('--agentic-menu-padding'),font:content.font,panelFont:body.font};});
+        const spacing=await page.locator('.venue-credit').evaluate(node=>{const body=getComputedStyle(node), header=getComputedStyle(node.parentElement.querySelector('header')), content=getComputedStyle(node.querySelector('.agentic-panel-tab-body')), px=name=>{const token=body.getPropertyValue(name).trim(); return parseFloat(token)*(token.endsWith('rem')?parseFloat(getComputedStyle(document.documentElement).fontSize):1)}; return {left:body.paddingLeft,right:body.paddingRight,headerLeft:header.paddingLeft,headerRight:header.paddingRight,gap:parseFloat(content.gap),token:px('--agentic-menu-gap'),contentLeft:parseFloat(content.paddingLeft),contentRight:parseFloat(content.paddingRight),inset:px('--agentic-control-padding-block'),font:content.font,panelFont:body.font};});
         assert.deepEqual([spacing.left,spacing.right],[spacing.headerLeft,spacing.headerRight]);
         assert.equal(spacing.gap,spacing.token);
         assert.deepEqual([spacing.contentLeft,spacing.contentRight],[spacing.inset,spacing.inset]);
@@ -293,7 +293,7 @@ export async function checkVenueReview(browser) {
             probe.style.width='var('+name+')'; menu.append(probe); const width=probe.getBoundingClientRect().width; probe.remove(); return width;};
           const rows=[...menu.querySelectorAll('button')].map(row=>row.getBoundingClientRect());
           return {gap:parseFloat(style.rowGap), padding:parseFloat(style.paddingTop), bottom:parseFloat(style.paddingBottom),
-            sharedGap:token('--agentic-menu-gap'), sharedPadding:token('--agentic-menu-padding'),
+            sharedGap:token('--agentic-menu-gap'), sharedPadding:token('--agentic-control-padding-block'),
             rowGaps:rows.slice(1).map((row,i)=>row.top-rows[i].bottom)};
         });
         assert.equal(menuSpacing.gap,menuSpacing.sharedGap);
