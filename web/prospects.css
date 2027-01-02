@@ -4,8 +4,8 @@
 .prospects > * { flex:none; min-inline-size:0 }
 .prospects > :first-child { margin-block-start:12px }
 .prospects [hidden] { display:none !important }
-.prospects :is(h2, h3) { margin:0; font:600 var(--kg-text-lg)/1.3 var(--agentic-font-sans); overflow-wrap:anywhere }
-.prospects h3 { margin-block:4px 6px; font-size:var(--kg-text-sm) }
+.prospects :is(h2, h3) { margin:0; overflow-wrap:anywhere }
+.prospects h3 { margin-block:4px 6px }
 .prospects p { margin:0; overflow-wrap:anywhere }
 .prospects small { display:block; color:var(--kg-text-secondary); font-size:var(--kg-text-xs); font-weight:400 }
 .prospects .soft { color:var(--kg-text-secondary); font-size:var(--kg-text-xs) }
