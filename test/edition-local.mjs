@@ -9,6 +9,7 @@ import {join} from 'node:path';
 import {promisify} from 'node:util';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
+import {mcpTools} from '../src/agent-tools.mjs';
 import {hostOf, localEdition} from '../scripts/edition.mjs';
 import {bindDirectory} from '../scripts/gateway.mjs';
 import {prepareOwners, root} from '../scripts/owners.mjs';
@@ -120,7 +121,8 @@ async function checkDev(edition) {
     assert.equal((await (await fetch(url + '/deal/state')).json()).saved, true);
     assert.equal(chat.kept, true, 'Plain npm run dev keeps the chat records');
     const offered = await (await fetch(url + '/mcp', {...call, body: JSON.stringify({jsonrpc: '2.0', id: 2, method: 'tools/list', params: {}})})).json();
-    assert.ok(offered.result.tools.length === 8 && !JSON.stringify(offered).includes('deal'), 'No agent tool reads the deal');
+    assert.deepEqual(offered.result.tools.map(tool => tool.name), mcpTools().map(tool => tool.name), 'Dev offers the registered agent tools');
+    assert.ok(!JSON.stringify(offered).includes('deal'), 'No agent tool reads the deal');
     assert.equal((await fetch(url + '/', {method: 'POST'})).status, 405, 'The site itself stays read-only');
     assert.equal((await fetch(url + '/chat/send', {...call, headers: {...call.headers, Origin: 'http://127.0.0.1:1'}})).status, 403);
   } finally { child.removeAllListeners('exit'); child.kill('SIGTERM'); if (child.exitCode === null) await once(child, 'exit'); rmSync(kept, {recursive: true, force: true}); }
