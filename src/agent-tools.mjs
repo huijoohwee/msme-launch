@@ -100,13 +100,25 @@ export const planningAreasTool = {
   },
 };
 
+export const larkOverviewTool = {
+  name: 'query_lark_overview',
+  title: 'Query Lark PMFdb Overview',
+  description: 'Read the PMFdb overview document from Lark (Feishu) Docs through the agentic-gateway lark-doc connector. Returns the document id, character and line counts, and the first lines. Available only in local dev with MSME_GATEWAY_DIR set.',
+  annotations: READ_ONLY_ANNOTATIONS,
+  inputSchema: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {},
+  },
+};
+
 export const placeTools = Object.freeze(placeReads.map(tool => ({...tool, annotations: READ_ONLY_ANNOTATIONS})));
 
 export function mcpTools(profile = 'all') {
   if (profile === 'directory') return [directoryTool, listingTool, journeysTool];
   if (profile === 'spatial') return [planningAreasTool];
   if (profile === 'places') return [...placeTools, journeysTool];
-  if (profile === 'all') return [directoryTool, listingTool, journeysTool, planningAreasTool, ...placeTools];
+  if (profile === 'all') return [directoryTool, listingTool, journeysTool, planningAreasTool, larkOverviewTool, ...placeTools];
   throw new RangeError(`Unsupported MCP tool profile: ${profile}`);
 }
 
@@ -157,9 +169,9 @@ function resolveSearchFilters(rows, {area = '', category = '', query = '', phras
 }
 
 export function bindRoutes(snapshot, createResolver, {revision, schemaDigest}, helpers = {}) {
-  const {walks = [], distanceMeters = null, openStreetMapPointLink = null, planningAreas = null, network = null, privateNetwork = false, indexRouting = null, withheld = null, mapPlaces = null} = helpers;
+  const {walks = [], distanceMeters = null, openStreetMapPointLink = null, planningAreas = null, network = null, privateNetwork = false, indexRouting = null, withheld = null, mapPlaces = null, larkOverview = null} = helpers;
   const launches = snapshot.listings.filter(isLaunch);
-  const routes = ['@today', '#directory', '#category', '#listing', '#journeys', '#planning-areas', '/launch', ...Object.values(PLACE_ROUTES)];
+  const routes = ['@today', '#directory', '#category', '#listing', '#journeys', '#planning-areas', '#lark-overview', '/launch', ...Object.values(PLACE_ROUTES)];
   const manifest = {
     id: 'msme-launch/directory', owner: 'msme-launch', major: 1, revision, schemaDigest, routes,
     features: ['read-snapshot', 'planning-areas', 'listing-alternatives', 'walking-journeys', 'place-reads'], losses: [],
@@ -228,6 +240,13 @@ export function bindRoutes(snapshot, createResolver, {revision, schemaDigest}, h
         ? {ok: false, reason: 'use-the-centre', centreId: found.row.id} : {ok: false, reason: 'no-street-network'};
     },
     '#planning-areas': (input = {}) => queryPlanningAreas(planningAreas ?? {}, input),
+    '#lark-overview': async () => {
+      if (!larkOverview) return {ok: false, reason: 'lark-unavailable'};
+      const result = await larkOverview();
+      if (!result) return {ok: false, reason: 'lark-unavailable'};
+      if (result.error) return {ok: false, reason: 'lark-error', message: result.error};
+      return {ok: true, ...result};
+    },
     '/launch': () => ({ok: false, reason: 'concierge-only'}),
     ...Object.fromEntries(Object.entries(PLACE_ROUTES).map(([name, route]) => [route, (input = {}) => places[name](input)])),
   };
@@ -254,6 +273,7 @@ export function bindRoutes(snapshot, createResolver, {revision, schemaDigest}, h
         return decorateEditionEnvelope(await invoke(editionRoutes[name], args), snapshot);
       }
       if (name === planningAreasTool.name) return invoke('#planning-areas', args);
+      if (name === larkOverviewTool.name) return invoke('#lark-overview', args);
       return {ok: false, reason: 'unknown-tool'};
     },
     readResource(uri) {
