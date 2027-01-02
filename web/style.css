@@ -61,8 +61,8 @@ button:where(:not(.agentic-form-control, .agentic-toolbar-item)) { font:inherit;
 .filters > label, .filter-field { display:grid; min-width:0; gap:4px; font-size:var(--kg-text-xs); font-weight:550; color:var(--kg-text-secondary) }
 .row { display:grid; align-items:start; gap:10px; padding:16px 10px; scroll-margin-block-start:var(--agentic-toolbar-dock-height) }
 .row + .row { border-top:var(--kg-surface-border) }
-.row[data-selected] { background:var(--kg-table-row-selected-bg) }
-.row[data-preview]:not([data-selected]) { background:var(--kg-table-row-hover-bg) }
+.row[data-selected] { background:var(--kg-accent-soft-bg) }
+.row[data-preview]:not([data-selected]) { background:var(--kg-panel-bg-hover) }
 .row-title { font-size:var(--agentic-font-size-body); font-weight:600; text-decoration:none }
 .row-title:hover { text-decoration:underline }
 .row p { margin:4px 0 8px; color:var(--kg-text-secondary); line-height:1.5 }
